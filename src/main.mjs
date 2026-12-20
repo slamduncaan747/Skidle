@@ -1,6 +1,7 @@
 import { createEdgeAudio } from './view/EdgeAudio.mjs'
 import { cometPass } from './levels/Comet.mjs'
 import { sunridge } from './levels/Sunridge.mjs'
+import { dailyTrack, trackById } from './tracks/Daily.mjs'
 import { Run, tick } from './race/Run.mjs'
 import { input } from './player/Input.mjs'
 import { world } from './view/World.mjs'
@@ -9,15 +10,27 @@ import { createLocker } from './view/Locker.mjs'
 
 const $ = (id) => document.getElementById(id)
 const edgeAudio = createEdgeAudio($('sound'))
-const [route = 'comet'] = location.hash
+// #daily (default), #comet, #full, #sprint, or #track/<id>[/mirror] to practise.
+const [route = 'daily', trackId, flip] = location.hash
   .slice(1)
   .split('/')
   .map((v) => v || undefined)
 const sprint = route === 'sprint',
   arcade = route === 'comet'
-const course = arcade ? cometPass() : sunridge(sprint)
-const key = 'skiddle.v3.surf.' + course.name
+const today = dailyTrack()
+const course =
+  route === 'track'
+    ? trackById(trackId, flip === 'mirror') ?? today
+    : arcade
+      ? cometPass()
+      : route === 'full' || sprint
+        ? sunridge(sprint)
+        : today
+const track = !!course.lanes
+const key = 'skiddle.v3.surf.' + (course.recordKey ?? course.name)
 const target = arcade ? ' rings' : ' gates'
+$('dailyName').textContent = 'Today  ·  #' + today.daily + '  ' + today.name
+$('dailyInfo').textContent = today.tagline
 let best,
   storage = null
 try {
@@ -67,9 +80,12 @@ function menu() {
   $('full').setAttribute('aria-pressed', route === 'full')
   $('short').setAttribute('aria-pressed', sprint)
   $('comet').setAttribute('aria-pressed', arcade)
-  $('best').textContent = best
-    ? 'Best  ' + best.total.toFixed(2) + ' s   ·   Ghost on'
-    : course.gates.length + target + '   ·   +2 s per miss'
+  $('daily').setAttribute('aria-pressed', course === today)
+  $('best').textContent =
+    (track && course !== today ? course.name + '   ·   ' : '') +
+    (best
+      ? 'Best  ' + best.total.toFixed(2) + ' s   ·   Ghost on'
+      : course.gates.length + target + '   ·   +2 s per miss')
   view.snow.reset()
   view.follow.reset(run.player)
   view.draw(run, 0, true)
@@ -90,9 +106,11 @@ function pause() {
   $('status').textContent = course.name.toUpperCase()
   $('result').textContent = 'Paused'
   $('details').textContent =
-    (arcade
-      ? 'Thread the gold rings. Violet strips boost speed.'
-      : 'Left of red, right of blue.') +
+    (track
+      ? 'Pass between each pair of flags. ' + course.tip
+      : arcade
+        ? 'Thread the gold rings. Violet strips boost speed.'
+        : 'Left of red, right of blue.') +
     ' Hold a turn, release briefly, then turn the other way to link. Brake and turn for a quick pivot.'
   $('resume').hidden = false
 }
@@ -122,7 +140,13 @@ function finish() {
     '  ·  ' +
     Math.round(run.peak) +
     ' MPH' +
-    (arcade
+    (track
+      ? '  ·  ' +
+        run.lanes.size +
+        '/' +
+        (course.lanes.length - 1) +
+        ' shortcuts'
+      : arcade
       ? '  ·  ' + run.boosts + ' boosts'
       : sprint
         ? ''
@@ -166,7 +190,8 @@ function hud() {
   else if (!sprint && d > 938)
     hint = 'Finish  ·  ' + Math.ceil(course.length - d) + ' m'
   else if (p.surface !== 'GROOMED') hint = p.surface
-  if (arcade) {
+  if (track) hint = course.hint(run)
+  else if (arcade) {
     const dx = g ? g.x - p.x : 0
     hint = !g
       ? 'Finish · ' + Math.max(0, Math.ceil(course.length - d)) + ' m'
@@ -242,6 +267,7 @@ function frame(now) {
   if (run.done) finish()
 }
 for (const [id, name] of [
+  ['daily', 'daily'],
   ['short', 'sprint'],
   ['full', 'full'],
   ['comet', 'comet'],

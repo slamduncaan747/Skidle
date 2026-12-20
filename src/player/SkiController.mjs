@@ -164,10 +164,14 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
   // Limit travel relative to the moving centre of the piste.
   const middle = terrain.center?.(-skier.z) ?? 0
   const half = WORLD_HALF_WIDTH - 6
-  const side = Math.sign(skier.x - middle)
-  if (Math.abs(skier.x - middle) > half) {
+  // Tracks with several lanes supply their own limit; others use one corridor.
+  const bound = terrain.limit
+    ? terrain.limit(skier.x, -skier.z)
+    : Math.max(middle - half, Math.min(middle + half, skier.x))
+  const side = Math.sign(skier.x - bound)
+  if (bound !== skier.x) {
     clearEdges(skier)
-    skier.x = middle + side * half
+    skier.x = bound
     if (side * skier.heading > 0) skier.heading = 0
     if (terrain.center && skier.grounded) {
       skier.velAngle = -side * 0.18
