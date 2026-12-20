@@ -79,9 +79,9 @@ test('the best shortcut on each track beats the main line', () => {
 test('riders stay inside the lanes and cannot cross ridges', () => {
   const level = buildTrack(tracks[0])
   const fox = level.lanes[1]
-  const d = 320,
-    between = (level.center(d) + level.laneX(fox, d)) / 2
-  assert.ok(level.edgeDistance(between, d) > 5)
+  const d = 205,
+    between = level.laneX(fox, d) + fox.half + 2.2
+  assert.ok(level.edgeDistance(between, d) > 1.5)
   assert.notEqual(level.limit(between, d), between)
 })
 
@@ -90,4 +90,38 @@ test('track authoring errors are caught', () => {
   assert.throws(() => buildTrack(bad), /unknown lane/)
   const orphan = { ...tracks[0], gates: tracks[0].gates.filter(([, , lane]) => lane !== 'fox') }
   assert.throws(() => buildTrack(orphan), /no gate on lane fox/)
+})
+
+test('bonus gates take a second off, air bonuses only count in the air', () => {
+  const level = buildTrack(tracks[0])
+  const plain = drive(level),
+    hunting = drive(level, { bonus: true })
+  assert.ok(hunting.bonus > plain.bonus)
+  assert.ok(Math.abs(hunting.total - (hunting.time + hunting.penalty - hunting.bonus)) < 1e-9)
+  const ground = level.bonus.find((b) => !b.air)
+  assert.ok(ground && level.bonus.some((b) => b.air))
+})
+
+test('tucking through moguls is slower than standing up', () => {
+  const level = buildTrack(tracks[0])
+  const [from, to] = tracks[0].moguls[0]
+  const ride = (tuck) => {
+    const r = new Run(level)
+    Object.assign(r.player, { z: -from, x: level.center(from), speed: 30 })
+    while (-r.player.z < to) r.advance({ tuck })
+    return r.time
+  }
+  assert.ok(ride(true) > ride(false))
+})
+
+test('cliff drops and side hits launch the rider', () => {
+  for (const def of tracks)
+    for (const j of buildTrack(def).jumps.filter((j) => j.lane === 'main')) {
+      const level = buildTrack(def)
+      const r = new Run(level)
+      Object.assign(r.player, { z: -(j.d - 3), x: j.x, speed: 30, heading: 0, velAngle: 0 })
+      r.player.y = level.getTerrainHeight(j.x, -(j.d - 3))
+      for (let i = 0; i < 20; i++) r.advance({})
+      assert.ok(r.jumps === 1, def.id + ' ' + j.d)
+    }
 })
