@@ -81,6 +81,7 @@ export function world(course) {
     model.bodyGroup.rotation.x = -0.1 - p.crouch * 0.245
   }
   const follow = new FollowCamera(course)
+  const anchor = new THREE.Vector3()
   function draw(run, alpha, intro) {
     const p = follow.sample(alpha)
     pose(rider, p)
@@ -104,6 +105,7 @@ export function world(course) {
     }
     cull(-p.z, range)
     renderer.render(scene, camera)
+    anchor.set(p.x, p.y + 0.15, p.z).project(camera)
   }
-  return { draw, snow, resize, adapt, follow }
+  return { draw, snow, resize, adapt, follow, anchor }
 }

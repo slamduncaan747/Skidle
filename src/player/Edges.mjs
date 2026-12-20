@@ -1,8 +1,8 @@
 // Steering is digital. Use the time spent turning and the distance the skis
 // actually rotate to distinguish small corrections from loaded edges.
 const releaseMin = 0.05
-const releaseMax = 0.32
-const linkThreshold = 0.56
+export const releaseMax = 10 / 60
+export const linkThreshold = 0.56
 export function freshEdges() {
   return {
     pressure: 0,
@@ -10,6 +10,8 @@ export function freshEdges() {
     neutral: 0,
     skid: 0,
     transfer: 0,
+    entrySpeed: 0,
+    recoveryLimit: 0,
     carveEnergy: 0,
     technique: 'Glide',
   }
@@ -48,11 +50,13 @@ export function setEdge(p, steer, dt) {
     if (p.edgeDir && p.carveEnergy >= linkThreshold) {
       if (p.neutral >= releaseMin && p.neutral <= releaseMax) {
         p.transfer = p.carveEnergy
+        p.recoveryLimit = p.entrySpeed
       } else {
         // Force the skis across the line of travel for an emergency pivot.
         p.skid = 0.19
       }
     } else p.transfer = 0
+    p.entrySpeed = p.speed
     p.edgeDir = steer
     p.pressure = 0
     p.carveEnergy = 0

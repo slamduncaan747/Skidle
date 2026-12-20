@@ -51,7 +51,7 @@ export class Run {
     const d = -p.z
     if (events.rebound) {
       this.links++
-      events.message = 'Linked carve'
+      this.linkFrame = this.frames + 1
     }
     for (const crest of c.rollers) {
       if (

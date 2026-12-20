@@ -15,7 +15,7 @@ test('Powder Surf values are locked', () => {
     edgeGrip: 0.8,
     iceGrip: 0.5,
     tuckBoost: 1.18,
-    carveRebound: 2.1,
+    carveRebound: 0.36,
   })
   assert.ok(Object.isFrozen(powderSurf))
 })

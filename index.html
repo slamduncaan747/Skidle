@@ -22,12 +22,32 @@
         <button id="full">Sunridge <small>1,120 m</small></button
         ><button id="short">Sprint <small>400 m</small></button>
       </div>
-      <div id="tip">Hold to carve · Release briefly to switch edges</div>
+      <div id="tip">Mint arrow · Release, then turn the other way</div>
       <button class="go" id="start">Race <b>→</b></button>
       <div id="best"></div>
     </section>
   </main>
   <div id="hud" hidden>
+    <div id="cue" aria-hidden="true">
+      <svg viewBox="0 0 200 66" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <g id="wing">
+          <path d="M64 33 Q39 35 20 15" stroke="#112e51" stroke-width="9" />
+          <path id="charge" pathLength="1" d="M64 33 Q39 35 20 15" stroke-width="5" />
+          <path id="arrow" d="M153 16l11 9-11 9m15-18 11 9-11 9" stroke-width="6" />
+        </g>
+        <g id="spark" stroke="#06afad" stroke-width="4">
+          <path d="M66 27L28 53M134 27l38 26M58 22L12 34M142 22l46 12" />
+          <path d="M86 34l9 9 18-19" stroke-width="7" stroke="#0a435c" />
+          <path d="M86 34l9 9 18-19" stroke-width="4" stroke="#68ffdc" />
+        </g>
+        <path
+          id="scrub"
+          d="M28 18l19 13-15 4 22 11M172 18l-19 13 15 4-22 11"
+          stroke="#ff602d"
+          stroke-width="5"
+        />
+      </svg>
+    </div>
     <div id="distance"><div id="progress"></div></div>
     <div id="clock">
       <div id="zone"></div>
@@ -68,6 +88,20 @@
       ><button id="home">Courses</button>
     </article>
   </aside>
+  <button id="sound" aria-label="Sound" aria-pressed="true">
+    <svg
+      viewBox="0 0 24 24"
+      width="22"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+    >
+      <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor" />
+      <path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14" />
+      <path id="muted" d="M16 9l6 6m0-6-6 6" />
+    </svg>
+  </button>
   <script src="vendor/three.min.js"></script>
   <script type="module" src="src/main.mjs"></script>
 </html>

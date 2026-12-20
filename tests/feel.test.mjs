@@ -26,7 +26,9 @@ test('release then switch retains speed while pushing across turns sooner', () =
   for (const r of [clean, push]) hold(r, { right: true }, 15)
   assert.equal(clean.links, 1)
   assert.equal(push.links, 0)
-  assert.ok(clean.player.speed > push.player.speed + 2)
+  // Reversal still costs speed even without the former additive boost.
+  assert.ok(clean.player.speed > push.player.speed + 1)
+  assert.ok(clean.player.speed < 26)
   assert.ok(push.player.heading > clean.player.heading + 0.25)
 })
 test('tiny corrections, late switches and steering at the stop cannot earn links', () => {
@@ -89,4 +91,36 @@ test('30, 60, 90, 120 and 144 Hz sample the same continuous follow path', () => 
   }
   const reference = trace(60)
   for (const hz of [30, 90, 120, 144]) assert.deepEqual(trace(hz), reference)
+})
+
+test('only 3–10 neutral ticks qualify for a link', () => {
+  for (let gap = 0; gap <= 20; gap++) {
+    const r = runAtSpeed()
+    hold(r, { left: true }, 15)
+    hold(r, {}, gap)
+    hold(r, { right: true }, 6)
+    assert.equal(r.links, Number(gap >= 3 && gap <= 10), 'gap ' + gap)
+  }
+})
+
+test('links refund lost speed up to 0.36 m/s and cannot boost an accelerating skier', () => {
+  for (const initial of [17, 34]) {
+    const r = runAtSpeed()
+    r.player.speed = initial
+    hold(r, { left: true }, 15)
+    hold(r, {}, 6)
+    hold(r, { right: true }, 4)
+    const reference = runAtSpeed()
+    Object.assign(reference.player, r.player, { transfer: 0 })
+    reference.advance({ right: true })
+    r.advance({ right: true })
+    assert.equal(r.links, 1)
+    const recovered = r.player.speed - reference.player.speed
+    assert.ok(recovered >= 0 && recovered <= 0.360001)
+    if (initial === 17) assert.equal(recovered, 0)
+    else {
+      assert.ok(recovered > 0)
+      assert.ok(r.player.speed <= initial)
+    }
+  }
 })

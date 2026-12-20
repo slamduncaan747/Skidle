@@ -5,7 +5,7 @@ export const powderSurf = Object.freeze({
   edgeGrip: 0.8,
   iceGrip: 0.5,
   tuckBoost: 1.18,
-  carveRebound: 2.1,
+  carveRebound: 0.36,
 })
 
 const MAX_HEADING = (70 * Math.PI) / 180
@@ -120,7 +120,9 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
     )
     const link = finishEdge(skier, steer, rotation, dt)
     if (link) {
-      skier.speed = Math.min(43, skier.speed + params.carveRebound * link)
+      // Only return momentum lost on the last edge. Never add power to a glide.
+      const loss = Math.max(0, skier.recoveryLimit - skier.speed)
+      skier.speed += Math.min(loss, params.carveRebound * link)
       rebound = true
     }
 

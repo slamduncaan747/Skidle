@@ -632,3 +632,54 @@ em {
     height: 3px;
   }
 }
+#sound {
+  position: fixed;
+  right: max(15px, 3vw);
+  top: max(12px, env(safe-area-inset-top));
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: #10203ef2;
+  color: white;
+  border-radius: 50%;
+}
+#sound[aria-pressed="true"] #muted,
+#sound[aria-pressed="false"] #waves {
+  display: none;
+}
+#cue {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: clamp(128px, 25vh, 215px);
+  will-change: transform;
+}
+#cue svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 1px 1px #13325aaa);
+}
+#cue[data-side="right"] #wing {
+  transform: translateX(200px) scaleX(-1);
+}
+#cue #arrow {
+  stroke: #39ffd2;
+  filter: drop-shadow(0 0 2px #08243d);
+}
+#cue #charge {
+  stroke: #4bffdf;
+}
+#cue[data-kind="Switch"] #arrow {
+  stroke: #ffcb30;
+}
+#cue:not([data-kind="Loaded"]):not([data-kind="Switch"]) #arrow,
+#cue:not([data-kind="Link"]) #spark,
+#cue:not([data-kind="Slide"]) #scrub,
+#cue[data-kind="Link"] #wing,
+#cue[data-kind="Slide"] #wing {
+  display: none;
+}

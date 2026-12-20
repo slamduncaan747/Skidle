@@ -33,7 +33,9 @@ Run `node --test tests/*.test.mjs` with modern Node.js. Edit source files, then 
 All three courses use Powder Surf. Each course has its own new best-time and ghost slot so earlier experiments remain separate. Try the opening of Sprint to practise an edge change.
 
 - **Carve.** Hold a turn. Pressure builds progressively. A short tap makes a correction. Releasing holds your current heading.
-- **Link.** When the dial says Loaded, release for 50–320 ms. Turn the other way when it says Switch and hold for at least five simulation ticks. The new edge gives a small rebound. Holding against the steering stop drains the stored pressure.
+- **Link.** The mint arc beside the skis fills as the edge loads. When the double arrow appears, release your turn for 3–10 simulation ticks (about 50–167 ms). Steer in the arrow direction as it turns gold. Hold the new turn for at least five ticks. A split snow plume, bright tracks and a rising tone confirm the link. Longer pauses start a fresh turn.
+- **Speed.** A link only recovers speed lost since entering the previous turn, up to 0.36 m/s (0.81 mph). A downhill turn that already gained speed still gets the visual and sound feedback.
+- **Sound.** Toggle the speaker on the course picker or pause screen. The browser generates the edge hiss, rough skid and rising link tone locally. All timing cues also work with sound off.
 - **Skid.** Reverse a loaded turn immediately for a faster correction at a speed cost. Brake while steering for a stronger pivot. Tuck widens turns.
 
 [Edges](src/player/Edges.mjs) contains the timing and pressure rules. [FollowCamera](src/view/FollowCamera.mjs) filters position on physics ticks. The camera and skier are interpolated together at render time. The racing view has fixed orientation and field of view within each viewport. Boosts change the dial colour.

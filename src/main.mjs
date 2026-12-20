@@ -1,3 +1,5 @@
+import { createEdgeAudio } from './view/EdgeAudio.mjs'
+import { createCue } from './view/EdgeCue.mjs'
 import { cometPass } from './levels/Comet.mjs'
 import { sunridge } from './levels/Sunridge.mjs'
 import { Run, tick } from './race/Run.mjs'
@@ -5,6 +7,8 @@ import { input } from './player/Input.mjs'
 import { world } from './view/World.mjs'
 
 const $ = (id) => document.getElementById(id)
+const edgeAudio = createEdgeAudio($('sound'))
+const updateCue = createCue()
 const [route = 'comet'] = location.hash
   .slice(1)
   .split('/')
@@ -12,7 +16,7 @@ const [route = 'comet'] = location.hash
 const sprint = route === 'sprint',
   arcade = route === 'comet'
 const course = arcade ? cometPass() : sunridge(sprint)
-const key = 'skiddle.v2.surf.' + course.name
+const key = 'skiddle.v3.surf.' + course.name
 const target = arcade ? ' rings' : ' gates'
 let best
 try {
@@ -40,6 +44,7 @@ const controls = input((code) => {
 })
 function show(next) {
   state = next
+  edgeAudio.play(next === 'running')
   controls.clear()
   document.activeElement?.blur()
   $('hud').hidden = state !== 'running'
@@ -81,7 +86,7 @@ function pause() {
     (arcade
       ? 'Thread the gold rings. Violet strips boost speed.'
       : 'Left of red, right of blue.') +
-    ' Hold a turn until Loaded, release briefly, then turn the other way to link. Brake and turn for a quick pivot.'
+    ' When the mint arrow appears, release briefly and turn the other way before it fades. Brake and turn for a quick pivot.'
   $('resume').hidden = false
 }
 function resume() {
@@ -186,6 +191,8 @@ function hud() {
   }
   $('hint').textContent = hint
   $('flash').hidden = run.frames >= until
+  updateCue(run, view.anchor)
+  edgeAudio.update(run)
 }
 function frame(now) {
   requestAnimationFrame(frame)
@@ -201,7 +208,7 @@ function frame(now) {
   acc += dt
   while (acc >= tick && !run.done) {
     acc -= tick
-    const ev = run.advance(controls.read()),
+    const ev = run.advance(controls.read(now - acc * 1000)),
       p = run.player
     view.follow.advance(p, tick)
     if (ev.boost) run.boostUntil = run.frames + 48
@@ -210,7 +217,25 @@ function frame(now) {
       until = run.frames + 40
     }
     if (ev.spray) view.snow.emitSpray(...ev.spray)
-    view.snow.addTrail(p.x, p.z, p.heading, p.grounded)
+    if (ev.rebound)
+      view.snow.emitSpray(
+        p.x,
+        p.y,
+        p.z,
+        Math.sin(p.velAngle) * p.speed,
+        -Math.cos(p.velAngle) * p.speed,
+        1,
+        true,
+        true,
+      )
+    view.snow.addTrail(
+      p.x,
+      p.z,
+      p.heading,
+      p.grounded,
+      run.frames - run.linkFrame < 14,
+      p.technique,
+    )
     view.snow.updateParticles(tick)
   }
   view.draw(run, run.done ? 1 : acc / tick, false)
