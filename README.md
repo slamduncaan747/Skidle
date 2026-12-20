@@ -1,0 +1,29 @@
+# Skiddle · Powder Surf
+
+An alpine time trial built around carrying speed through turns. Sunridge runs 1,120 metres through slalom, ice, rollers, a powder glade and a steep finish. Slalom Sprint repeats the opening 400 metres with its own best time.
+
+## Play
+
+Run `python3 -m http.server 8000` from the repository root and visit [localhost](http://localhost:8000/). Alternatively, run `python3 build.py` and open the resulting standalone Skiddle.html in a WebGL browser. Three.js r128 is bundled under its [MIT license](vendor/LICENSE). No package install or network requests are needed to play.
+
+| Action | Keyboard |
+| --- | --- |
+| Turn | A / D or left / right |
+| Tuck | W or up |
+| Brake | S or down |
+| Hop | Space |
+| Pause or resume | Escape or P |
+| Retry | R |
+
+On touchscreens hold a turn and tuck together. Release the turn to hold your heading. Countersteer to straighten out. Pass to the left of red flags and right of blue flags. Each miss costs two seconds. Tuck on green roller lines for a speed boost. Race your best ghost on the next attempt. Records stay in local browser storage when available.
+
+## Develop
+
+- [Ski controller](src/player/SkiController.mjs) owns movement and the frozen Powder Surf values. It needs only a terrain sampler, player state, input and a time step. Positive X is right. Downhill is negative Z.
+- [Input](src/player/Input.mjs) maps keyboard and pointer events to actions.
+- [Sunridge](src/levels/Sunridge.mjs) defines terrain, surfaces, gates, splits, trees and rollers.
+- [Run](src/race/Run.mjs) steps at 60 Hz and handles penalties, tree grazes, pumps, splits and the 20 Hz ghost.
+- [View](src/view) contains the chase camera, rider, snow effects and mountain rendering. [Main](src/main.mjs) manages screens, input, storage and the frame loop.
+- [Design notes](GAME_PLAN.md) outline what to playtest next.
+
+Run `node --test tests/*.test.mjs` with modern Node.js. Edit source files, then regenerate the offline version. The small Python packer handles this project's named imports with unique top-level names. Use a standard bundler if adding package imports or aliases.
