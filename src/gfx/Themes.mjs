@@ -34,7 +34,6 @@ export const themes = {
       grain: 0.035,
       corduroy: 0.022,
     },
-    trail: 0x8ea3c2,
     shadow: { color: 0x47689c, opacity: 0.2 },
     palette: {
       red: 0xf0303c,
@@ -83,7 +82,6 @@ export const themes = {
       grain: 0.04,
       corduroy: 0.02,
     },
-    trail: 0x9198cc,
     shadow: { color: 0x4c4f9c, opacity: 0.22 },
     palette: {
       gold: 0xffbc18,

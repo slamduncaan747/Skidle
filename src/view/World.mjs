@@ -1,3 +1,4 @@
+import { FollowCamera, racePitch } from './FollowCamera.mjs'
 import { buildLevel } from '../gfx/Level.mjs'
 import { paintSky } from '../gfx/Sky.mjs'
 import { createSkierMesh } from './Rider.mjs'
@@ -22,7 +23,7 @@ export function world(course) {
     sun,
     new THREE.HemisphereLight(light.sky.color, light.sky.ground, light.sky.intensity),
   )
-  const snow = createSnow(scene, course, theme.trail)
+  const snow = createSnow(scene, course)
   const rider = createSkierMesh(scene),
     ghost = createSkierMesh(scene, true)
   const normal = new THREE.Vector3()
@@ -77,7 +78,7 @@ export function world(course) {
     )
     model.root.position.set(p.x, p.y + 0.035, p.z)
     model.root.rotation.set(
-      pitch * (p.grounded ? 1 : 0.2),
+      p.pitch ?? pitch * (p.grounded ? 1 : 0.2),
       -p.heading,
       0,
       'YXZ',
@@ -87,14 +88,13 @@ export function world(course) {
     model.bodyGroup.position.y = -p.crouch * 0.135
     model.bodyGroup.rotation.x = -0.1 - p.crouch * 0.245
   }
-  let focusY, focusX
-  function draw(run, dt, intro) {
-    const p = run.player
+  const follow = new FollowCamera(course)
+  function draw(run, alpha, intro) {
+    const p = follow.sample(alpha)
     pose(rider, p)
-    const echo = run.replay()
+    const echo = run.replay(alpha)
     ghost.root.visible = !!echo && Math.hypot(p.x - echo.x, p.z - echo.z) > 0.7
     if (ghost.root.visible) pose(ghost, echo)
-    const y = course.getTerrainHeight(p.x, p.z)
     shadow.position.set(
       p.x - 0.38,
       course.getTerrainHeight(p.x - 0.38, p.z + 0.35) + 0.08,
@@ -103,34 +103,15 @@ export function world(course) {
     course.getTerrainNormal(p.x, p.z, normal)
     shadow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal)
     shadow.rotateZ(-0.68)
-    const smooth = 1 - Math.exp(-dt * 9)
-    const baseFov = camera.aspect < 0.9 ? 70 : 58
-    const kick = Math.max(0, ((run.boostUntil ?? 0) - run.frames) / 48)
-    const fov = baseFov + kick * 7
-    if (camera.fov !== fov) {
-      camera.fov = fov
-      camera.updateProjectionMatrix()
+    if (intro) {
+      camera.position.set(p.x, p.y + 3.5, p.z + (innerHeight < 730 ? 8.4 : 7.3))
+      camera.rotation.set(innerHeight < 730 ? -0.316 : -0.292, 0, 0)
+    } else {
+      camera.position.set(p.cameraX, p.cameraY, p.cameraZ)
+      camera.rotation.set(racePitch, 0, 0)
     }
-    if (!dt) {
-      focusY = y
-      focusX = p.x
-    }
-    focusY += (Math.max(y, p.y - 1) - focusY) * smooth
-    focusX += (p.x - focusX) * smooth
-    const back = intro ? (innerHeight < 730 ? 8.4 : 7.3) : 9
-    camera.position.set(
-      focusX - Math.sin(p.velAngle) * 2,
-      Math.max(
-        focusY + (intro ? 3.5 : 5.6),
-        course.getTerrainHeight(focusX, p.z + back) + 1.2,
-      ),
-      p.z + back,
-    )
-    camera.rotation.x = intro ? (innerHeight < 730 ? -0.316 : -0.292) : -0.325
-    camera.rotation.order = 'YXZ'
-    camera.rotation.y = -p.velAngle * 0.34
     cull(-p.z, range)
     renderer.render(scene, camera)
   }
-  return { draw, snow, resize, adapt }
+  return { draw, snow, resize, adapt, follow }
 }

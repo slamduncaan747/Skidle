@@ -2,9 +2,9 @@ import { createSkier, stepSkier } from '../player/SkiController.mjs'
 
 export const tick = 1 / 60
 export class Run {
-  constructor(course, best, handling) {
+  constructor(course, best) {
     this.course = course
-    this.handling = handling
+    this.links = 0
     this.boosts = 0
     this.best = best
     this.player = createSkier(course)
@@ -30,13 +30,14 @@ export class Run {
     const { x, y, z, heading, crouch, edgeLean } = this.player
     this.ghost.push([x, y, z, heading, crouch, edgeLean])
   }
-  replay() {
-    const i = Math.floor(this.frames / 3),
+  replay(alpha = 1) {
+    const frame = Math.max(0, this.frames - 1 + alpha)
+    const i = Math.floor(frame / 3),
       a = this.best?.ghost[i],
       b = this.best?.ghost[i + 1]
     if (!a || !b) return
     const [x, y, z, heading, crouch, edgeLean] = a.map(
-      (v, j) => v + ((b[j] - v) * (this.frames % 3)) / 3,
+      (v, j) => v + ((b[j] - v) * (frame % 3)) / 3,
     )
     return { x, y, z, heading, crouch, edgeLean, grounded: true }
   }
@@ -46,9 +47,12 @@ export class Run {
       c = this.course,
       oldX = p.x,
       oldZ = p.z
-    const events = stepSkier(p, keys, c, tick, this.handling)
+    const events = stepSkier(p, keys, c, tick)
     const d = -p.z
-    if (events.rebound) events.message = 'Carve rebound'
+    if (events.rebound) {
+      this.links++
+      this.linkFrame = this.frames + 1
+    }
     for (const crest of c.rollers) {
       if (
         !this.hit.has(crest) &&
@@ -58,10 +62,7 @@ export class Run {
       ) {
         this.hit.add(crest)
         this.pumps++
-        p.speed = Math.min(
-          this.handling?.speedSteering ? 46 : 43,
-          p.speed + 2.8,
-        )
+        p.speed = Math.min(43, p.speed + 2.8)
         events.message = 'Pump +6 MPH'
       }
     }
@@ -83,10 +84,7 @@ export class Run {
         ) {
           this.hit.add(pad)
           this.boosts++
-          p.speed = Math.min(
-            this.handling?.speedSteering ? 46 : 41,
-            p.speed + 7,
-          )
+          p.speed = Math.min(43, p.speed + 7)
           events.boost = true
           events.message = 'Turbo strip'
         }

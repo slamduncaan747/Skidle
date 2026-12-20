@@ -1,10 +1,10 @@
 # Make the fastest line the interesting line
 
-The first playtest should answer one question. After a miss, can a player tell where they should start the next turn? Start with the sprint, then race the ghost down Sunridge. Keep the Powder Surf values stable while changing the course.
+The first playtest should answer one question. After a miss, can a player tell where they should start the next turn? Start with the sprint, then race the ghost down Sunridge. Watch whether the player recognises a loaded edge, releases it and links two turns without looking away from the course. Compare the speed carried through the next gate with a direct reversal.
 
 ## What the clock rewards
 
-At 60 simulation ticks per second, a scripted tuck down the middle finishes the sprint in 14.50 seconds. Eight misses bring it to 30.50. A scripted line that releases tuck before the slalom and aims ahead through alternating gates clears all eight in 17.63 seconds. These are reproducible simulation references. Set medals after timing humans on both touch and keyboard.
+At 60 simulation ticks per second, a scripted tuck down the middle finishes the sprint in 14.50 seconds. Eight misses bring it to 30.50. A scripted line that releases tuck before the slalom and aims ahead through alternating gates clears all eight in 17.52 seconds. These are reproducible simulation references. Set medals after timing humans on both touch and keyboard.
 
 | Feature | Decision for the player | Next experiment |
 | --- | --- | --- |

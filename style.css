@@ -185,10 +185,6 @@ strong {
   padding: 10px 16px;
   background: #ff5425;
 }
-#progress {
-  height: 6px;
-  background: #ff5425;
-}
 #touch {
   display: none;
 }
@@ -334,27 +330,6 @@ section {
 #routes {
   margin-bottom: 7px;
 }
-#modes {
-  display: flex;
-  gap: 5px;
-  background: #112044ed;
-  padding: 4px;
-  border-radius: 12px;
-  margin-bottom: 10px;
-}
-#modes button {
-  flex: 1;
-  font-size: 14px;
-  padding: 9px 2px;
-  background: transparent;
-  color: #ecfaff;
-  box-shadow: none;
-}
-#modes [aria-pressed="true"] {
-  background: #47f1db;
-  color: #0d1a39;
-  border-radius: 9px;
-}
 em {
   font-size: 10px;
   letter-spacing: 1px;
@@ -366,19 +341,6 @@ em {
 #hud {
   --navy: #101c3bf5;
   --aqua: #41f5d4;
-}
-#distance {
-  position: absolute;
-  left: 3%;
-  right: 3%;
-  top: 2%;
-  height: 6px;
-  background: #0c1b3f55;
-  border-radius: 10px;
-  overflow: hidden;
-}
-#progress {
-  background: var(--aqua);
 }
 #clock,
 #pause,
@@ -410,23 +372,14 @@ em {
   position: absolute;
   bottom: 7%;
   right: 3%;
-  width: 170px;
-  height: 170px;
+  width: 134px;
+  height: 134px;
+  display: grid;
+  align-content: center;
   background: var(--navy);
   border-radius: 50%;
   color: white;
   box-shadow: 0 5px 0 #102d4833;
-}
-#dial svg {
-  position: absolute;
-  inset: 0;
-  fill: none;
-  stroke: #394666;
-  stroke-width: 6;
-  stroke-linecap: round;
-}
-#meter {
-  stroke: var(--aqua);
 }
 #dial #speed {
   position: static;
@@ -434,7 +387,7 @@ em {
   padding: 0;
   font-size: 58px;
   line-height: 1;
-  margin-top: 21%;
+  margin-top: 0;
   font-weight: 1000;
   letter-spacing: -0.07em;
 }
@@ -442,11 +395,6 @@ em {
   color: var(--aqua);
   letter-spacing: 3px;
   font-size: 14px;
-}
-#angle {
-  font-size: 11px;
-  margin-top: 9%;
-  letter-spacing: 1px;
 }
 #touch button {
   border: 1px solid #ffffff77;
@@ -461,21 +409,17 @@ em {
 }
 @media (pointer: coarse), (max-width: 760px) {
   #dial {
-    width: 102px;
-    height: 102px;
+    width: 82px;
+    height: 82px;
     top: 4%;
     right: 74px;
   }
   #dial #speed {
     font-size: 34px;
   }
-  #mph,
-  #angle {
+  #mph {
     font-size: 9px;
     letter-spacing: 1px;
-  }
-  #angle {
-    margin-top: 7%;
   }
   #clock {
     padding: 9px 10px;
@@ -522,9 +466,6 @@ em {
     font-size: 12px;
     padding: 6px 2px;
   }
-  #modes button {
-    font-size: 12px;
-  }
   #dial {
     right: 70px;
   }
@@ -569,24 +510,18 @@ em {
   #routes button {
     padding: 5px 2px;
   }
-  #modes button {
-    padding: 7px 0;
-  }
   #best {
     margin-top: 10px;
   }
 }
 @media (max-width: 360px) {
   #dial {
-    width: 86px;
-    height: 86px;
+    width: 72px;
+    height: 72px;
     right: 61px;
   }
   #dial #speed {
     font-size: 29px;
-  }
-  #angle {
-    font-size: 8px;
   }
   #stats {
     max-width: 119px;
@@ -609,11 +544,28 @@ em {
     left: 50%;
     bottom: 2%;
   }
-  #routes button,
-  #modes button {
+  #routes button {
     padding: 4px 0;
   }
   #start {
     padding: 8px;
   }
+}
+
+#sound {
+  position: fixed;
+  right: max(15px, 3vw);
+  top: max(12px, env(safe-area-inset-top));
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: #10203ef2;
+  color: white;
+  border-radius: 50%;
+}
+#sound[aria-pressed="true"] #muted,
+#sound[aria-pressed="false"] #waves {
+  display: none;
 }
