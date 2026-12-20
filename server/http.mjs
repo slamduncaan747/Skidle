@@ -1,0 +1,54 @@
+// Adapts the handlers to Node's (req, res), as used by Vercel functions and
+// the dev server. Bodies may arrive parsed (Vercel), as a string
+// (sendBeacon's text/plain) or as a raw stream (node:http).
+import { HttpError } from './handlers.mjs'
+import { storeFromEnv } from './stores/index.mjs'
+
+let store
+async function readBody(req) {
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string') return JSON.parse(req.body || 'null')
+    if (Buffer.isBuffer(req.body)) return JSON.parse(req.body.toString() || 'null')
+    return req.body
+  }
+  let raw = ''
+  for await (const chunk of req) {
+    raw += chunk
+    if (raw.length > 200000) throw new HttpError(413, 'Body too large')
+  }
+  return JSON.parse(raw || 'null')
+}
+
+function send(res, status, data, cache) {
+  res.statusCode = status
+  res.setHeader('content-type', 'application/json; charset=utf-8')
+  res.setHeader('access-control-allow-origin', process.env.ALLOWED_ORIGIN || '*')
+  res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS')
+  res.setHeader('access-control-allow-headers', 'content-type')
+  res.setHeader('cache-control', cache || 'no-store')
+  res.end(data === undefined ? '' : JSON.stringify(data))
+}
+
+export function route(method, handler, { cache } = {}) {
+  return async (req, res) => {
+    if (req.method === 'OPTIONS') return send(res, 204)
+    if (req.method !== method) return send(res, 405, { error: 'Use ' + method })
+    try {
+      store ??= storeFromEnv()
+      const url = new URL(req.url, 'http://local')
+      const input =
+        method === 'GET' ? Object.fromEntries(url.searchParams) : await readBody(req)
+      const ctx = {
+        country: req.headers['x-vercel-ip-country'] || null,
+        now: Date.now(),
+      }
+      const result = await handler(store, input, ctx)
+      send(res, 200, result, typeof cache === 'function' ? cache(input) : cache)
+    } catch (err) {
+      if (err instanceof HttpError) return send(res, err.status, { error: err.message })
+      if (err instanceof SyntaxError) return send(res, 400, { error: 'Invalid JSON' })
+      console.error(err)
+      send(res, 500, { error: 'Server error' })
+    }
+  }
+}

@@ -217,6 +217,11 @@ article button {
 article .go {
   margin: 0 0 12px;
 }
+#standing {
+  font-weight: 700;
+  color: #ff5425;
+  margin-top: -6px;
+}
 @media (pointer: coarse), (max-width: 760px) {
   footer {
     display: none;

@@ -1,4 +1,5 @@
 import { createSkier, stepSkier } from '../player/SkiController.mjs'
+import { inputMask, recordInput } from './Inputs.mjs'
 
 export const tick = 1 / 60
 export class Run {
@@ -12,8 +13,13 @@ export class Run {
       this.penalty =
       this.peak =
       this.pumps =
+      this.grazes =
         0
     this.splits = []
+    // Run-length [mask, count] pairs of every tick's keys, for replays.
+    this.input = []
+    // One entry per gate reached: true when cleared, false when missed.
+    this.gateLog = []
     this.ghost = []
     this.hit = new Set()
     this.sample()
@@ -40,6 +46,7 @@ export class Run {
   }
   advance(keys) {
     if (this.done) return {}
+    recordInput(this.input, inputMask(keys))
     const p = this.player,
       c = this.course,
       oldX = p.x,
@@ -63,6 +70,7 @@ export class Run {
     for (const t of c.trees) {
       if (!this.hit.has(t) && Math.hypot(p.x - t.x, p.z - t.z) < t.r + 0.55) {
         this.hit.add(t)
+        this.grazes++
         p.x = t.x + Math.sign(p.x - t.x || 1) * (t.r + 0.55)
         p.speed = Math.max(3.5, p.speed * 0.65)
         events.message = 'Tree graze'
@@ -75,7 +83,10 @@ export class Run {
     if (gate && p.z <= gate.z) {
       const x = oldX + ((p.x - oldX) * (oldZ - gate.z)) / (oldZ - p.z)
       this.next++
-      if (gate.side === 'LEFT' ? x <= gate.x + 0.8 : x >= gate.x - 0.8) {
+      const clean =
+        gate.side === 'LEFT' ? x <= gate.x + 0.8 : x >= gate.x - 0.8
+      this.gateLog.push(clean)
+      if (clean) {
         this.passed++
         events.message = 'Clean gate'
       } else {

@@ -1,0 +1,94 @@
+import { Run } from './Run.mjs'
+import { decodeInputs, inputCursor, inputTicks } from './Inputs.mjs'
+import { dailyCourse, hashText } from '../daily/Daily.mjs'
+
+export const MAX_RUN_TICKS = 60 * 600
+
+// Integer milliseconds so totals compare exactly: frames are 1/60 s.
+export function runMs(frames, penalty = 0) {
+  return Math.round((frames * 50) / 3) + penalty * 1000
+}
+
+// Re-simulate a run from its inputs. onTick sees the run after each tick.
+export function replayRun(course, inputs, onTick) {
+  const run = new Run(course)
+  const cursor = inputCursor(inputs)
+  let keys
+  while (!run.done && (keys = cursor.next())) {
+    const events = run.advance(keys)
+    if (onTick) onTick(run, events)
+  }
+  return run
+}
+
+export function summarizeRun(run) {
+  return {
+    frames: run.frames,
+    penalty: run.penalty,
+    totalMs: runMs(run.frames, run.penalty),
+    passed: run.passed,
+    gateLog: run.gateLog.slice(),
+    pumps: run.pumps,
+    grazes: run.grazes,
+    peakKmh: Math.round(run.peak),
+    splitsMs: run.splits.map((s) => Math.round(s * 1000)),
+  }
+}
+
+// Replays a submission and compares it with what the client reported.
+//   verified  identical frame count and penalties
+//   drift     penalties match, finish within 3 ticks (floating-point
+//             differences between JS engines); the replayed time is canonical
+//   mismatch  anything else; kept for analysis, excluded from leaderboards
+//   rejected  malformed, too long, or never reaches the finish
+export function verifyRun(course, inputs, claim = {}) {
+  let pairs
+  try {
+    pairs = decodeInputs(inputs)
+  } catch {
+    return { status: 'rejected', reason: 'malformed inputs' }
+  }
+  const ticks = inputTicks(pairs)
+  if (!ticks) return { status: 'rejected', reason: 'empty inputs' }
+  if (ticks > MAX_RUN_TICKS) return { status: 'rejected', reason: 'too long' }
+  const run = replayRun(course, pairs)
+  if (!run.done) return { status: 'rejected', reason: 'did not finish' }
+  if (run.frames !== ticks)
+    return { status: 'rejected', reason: 'inputs continue past finish' }
+  const result = summarizeRun(run)
+  let status = 'mismatch'
+  if (claim.frames === result.frames && claim.penalty === result.penalty)
+    status = 'verified'
+  else if (
+    claim.penalty === result.penalty &&
+    Math.abs(claim.frames - result.frames) <= 3
+  )
+    status = 'drift'
+  return { status, result }
+}
+
+let fingerprint
+// A short hash of the simulation and daily layout code. It changes whenever
+// physics, terrain or the layout generator change, so the server can tell a
+// stale cached client from a cheat, and the video pipeline can refuse to
+// replay runs recorded with different rules. Values are rounded to 10
+// significant digits so last-bit differences between engines do not count.
+export function simFingerprint() {
+  if (fingerprint) return fingerprint
+  const run = new Run(dailyCourse('2026-01-01'))
+  for (let i = 0; i < 6000 && !run.done; i++) {
+    const phase = Math.floor(i / 37) % 6
+    run.advance({
+      left: phase === 1 || phase === 4,
+      right: phase === 2 || phase === 5,
+      tuck: phase === 0 || phase === 3,
+      brake: i % 500 === 250,
+      hop: i % 700 === 350,
+    })
+  }
+  const p = run.player
+  const state = [run.frames, run.penalty, run.passed, run.pumps, run.grazes]
+    .concat([p.x, p.y, p.z, p.speed, p.heading].map((v) => v.toPrecision(10)))
+    .join('|')
+  return (fingerprint = hashText(state).toString(16).padStart(8, '0'))
+}
