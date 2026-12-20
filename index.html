@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <title>Skiddle • Powder Surf</title>
+  <link rel="stylesheet" href="style.css" />
+  <canvas id="sky"></canvas
+  ><canvas id="game"></canvas>
+  <main id="menu">
+    <header>
+      <div class="label">
+        <svg viewBox="0 0 48 22" width="41" fill="none" stroke="currentColor" stroke-width="3">
+          <path d="M1 20L15 3L22 12L30 2L46 20M13 20L21 11M26 19L32 12L39 20" />
+        </svg>
+        POWDER SURF
+      </div>
+      <h1>SKIDDLE<span>.</span></h1>
+    </header>
+    <section>
+      <div id="routes">
+        <button id="full">Sunridge <small>1,120 m</small></button
+        ><button id="short">Slalom sprint <small>400 m</small></button>
+      </div>
+      <button class="go" id="start">Start run <b>→</b></button>
+      <div id="best"></div>
+    </section>
+  </main>
+  <div id="hud" hidden>
+    <div id="progress"></div>
+    <div id="clock">
+      <strong id="time"></strong>
+      <div id="stats"></div>
+    </div>
+    <button id="pause" aria-label="Pause">Ⅱ</button>
+    <div id="speed"></div>
+    <div id="hint"></div>
+    <div id="flash"></div>
+    <div id="touch">
+      <div><button data-key="left">‹</button><button data-key="right">›</button></div>
+      <div>
+        <button data-key="hop">Hop</button><button data-key="brake">Brake</button
+        ><button data-key="tuck">Tuck</button>
+      </div>
+    </div>
+  </div>
+  <footer id="help">
+    A / D &nbsp; Turn &nbsp; · &nbsp; W &nbsp; Tuck &nbsp; · &nbsp; S &nbsp; Brake &nbsp; · &nbsp; Space
+    &nbsp; Hop &nbsp; · &nbsp; R &nbsp; Retry
+  </footer>
+  <aside hidden id="overlay">
+    <article>
+      <div class="label" id="status"></div>
+      <h2 id="result"></h2>
+      <p id="details"></p>
+      <button class="go" id="resume">Resume</button><button id="retry">Restart</button
+      ><button id="home">Courses</button>
+    </article>
+  </aside>
+  <script src="vendor/three.min.js"></script>
+  <script type="module" src="src/main.mjs"></script>
+</html>
