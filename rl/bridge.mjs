@@ -56,6 +56,7 @@ export const DEFAULT_REWARD = {
   ref_speed: 25, // m/s. +1 per (distance a 25 m/s skier covers in 1 s)...
   time: 1, // ...minus 1 per second elapsed: positive only when beating 25 m/s
   miss: 2, // the game's own +2 s penalty for a missed gate
+  bonus: 1, // the game's own -1 s for a bonus gate
   gate: 0, // optional bonus per clean gate
   steer_change: 0.004, // small cost per left<->right flip: smoother, more human driving
   gate_shaping: 2, // potential-based nudge toward the correct side of the next gate
@@ -109,6 +110,7 @@ class SkiEnv {
     const d0 = -run.player.z,
       f0 = run.frames,
       pen0 = run.penalty,
+      bonus0 = run.bonus,
       pass0 = run.passed,
       phi0 = gatePotential(run)
     for (let k = 0; k < this.options.frame_skip && !run.done; k++) run.advance(keys)
@@ -120,6 +122,7 @@ class SkiEnv {
     const flip = steer !== 0 && this.lastSteer !== 0 && steer !== this.lastSteer
     if (steer !== 0) this.lastSteer = steer
     let reward = dd / w.ref_speed - dt * w.time - misses * w.miss + clean * w.gate - (flip ? w.steer_change : 0)
+    reward += (run.bonus - bonus0) * (w.bonus ?? 0)
     reward += w.gate_shaping * (gatePotential(run) - phi0)
     let terminated = !!run.done
     if (w.miss_ends_run && misses > 0) {
@@ -141,6 +144,7 @@ class SkiEnv {
       penalty: r.penalty,
       passed: r.passed,
       gates: this.course.gates.length,
+      bonus: r.bonus,
       pumps: r.pumps,
       peak_mph: r.peak,
     }

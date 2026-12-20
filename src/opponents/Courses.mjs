@@ -275,12 +275,61 @@ export function trainingTrack(seed = 1) {
     const from = round(range(250, length - 240))
     rollers.push({ from, to: from + round(range(110, 180)), wave: round(range(40, 50)), amp: +range(1, 1.4).toFixed(1) })
   }
+
+  // Set pieces from the daily tracks: side hits and drops, bonus gates (air
+  // ones just past a lip), and a mogul field on the main lane.
+  const theme = pick(['alpineDay', 'dusk', 'storm', 'night'])
+  const bonus = [],
+    moguls = []
+  const clearOf = (at, before, after) =>
+    !jumps.some((j) => at > j.d - 50 && at < j.d + (j.gap || 0) + 50) &&
+    !(branch && at > branch.from - before && at < branch.to + after)
+  // A set piece somewhere clear of other jumps and the branch. Gates too close
+  // to it are taken out (clear = true) or the spot is passed over.
+  const place = (tries, before, after, clear) => {
+    for (let t = 0; t < tries; t++) {
+      const at = round(range(150, length - 150))
+      if (!clearOf(at, before, after)) continue
+      const near = (g) => g[0] > at - before && g[0] < at + after
+      if (!clear && gates.some(near)) continue
+      for (let k = gates.length - 1; k >= 0; k--) if (near(gates[k])) gates.splice(k, 1)
+      return at
+    }
+    return null
+  }
+  for (const j of jumps) if (!j.lane && rand() < 0.6) bonus.push([j.d + round(range(14, 18)), 0, 'main', 3.5, 'air'])
+  if (rand() < 0.55) {
+    const side = rand() < 0.5 ? -1 : 1,
+      off = half - 5,
+      at = place(12, 24, 60, true)
+    if (at !== null) {
+      jumps.push({ d: at, offset: side * off, width: 3.5, height: 1.6, pop: 1.6 })
+      bonus.push([at + 12, side * off, 'main', 3, 'air'])
+    }
+  }
+  if (rand() < 0.35) {
+    const at = place(12, 40, 60, true)
+    if (at !== null) {
+      jumps.push({ d: at, kind: 'drop', height: +range(3, 4.5).toFixed(1) })
+      if (rand() < 0.5) bonus.push([at + 16, 0, 'main', 3.5, 'air'])
+    }
+  }
+  if (rand() < 0.5) {
+    const at = place(8, 12, 10, false)
+    if (at !== null) bonus.push([at, (rand() < 0.5 ? -1 : 1) * (half - 4), 'main', 3])
+  }
+  if (rand() < 0.45) {
+    const from = round(range(200, length - 220)),
+      to = from + round(range(60, 120))
+    if (!jumps.some((j) => j.d > from - 40 && j.d < to + 30) && !(branch && from < branch.to + 20 && to > branch.from - 20))
+      moguls.push([from, to])
+  }
   return buildTrack({
     id: 'trail-' + seed,
     name: 'Trail ' + seed,
     tagline: 'A procedural training track',
     tip: 'Generated for training.',
-    theme: pick(['alpineDay', 'dusk', 'storm', 'night']),
+    theme,
     seed,
     length,
     half,
@@ -293,6 +342,8 @@ export function trainingTrack(seed = 1) {
     trees,
     jumps,
     rollers,
+    bonus,
+    moguls,
     zones: [[length, 'Trail ' + seed]],
   })
 }

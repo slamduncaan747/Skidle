@@ -100,6 +100,9 @@ export function makePersona(seed, skill, overrides = {}) {
     },
   }
   persona.loadout = outfitFor(rand, persona.color)
+  // Hill sense, drawn last so older fields keep their values for a seed.
+  persona.bumps = rand() < lerp(0.25, 1.05) // stands up through the moguls
+  persona.line.bonus = rand() < lerp(0.02, 1.1) // goes out of the way for bonus gates
   return Object.assign(persona, overrides, {
     line: { ...persona.line, ...(overrides.line ?? {}) },
   })

@@ -9,17 +9,21 @@ import { seededRandom, gaussianFrom } from './Random.mjs'
 const IDLE_KEYS = Object.freeze({ left: false, right: false, tuck: false, brake: false, hop: false })
 // Carve energy at which reversing straight into the next turn skids (Edges.mjs).
 const LINK_READY = 0.5
+// Line slope still ridden standing up through moguls.
+const MOGUL_STRAIGHT = 0.1
 
 export class BotDriver {
   constructor(course, persona) {
     this.course = course
     this.persona = persona
-    this.take = persona.take ?? pickRoute(course, seededRandom(persona.seed ^ 0x2545f491), persona.skill)
-    this.line = buildRacingLine(course, { ...persona.line, take: this.take })
+    this.plan0 = persona.take ?? pickRoute(course, seededRandom(persona.seed ^ 0x2545f491), persona.skill)
+    this.line0 = buildRacingLine(course, { ...persona.line, take: this.plan0 })
     this.reset()
   }
 
   reset() {
+    this.take = this.plan0
+    this.line = this.line0
     this.rand = seededRandom(this.persona.seed ^ 0x5bd1e995)
     this.held = IDLE_KEYS
     this.queue = []
@@ -88,10 +92,35 @@ export class BotDriver {
     return { kind: 'freeze', ticks: Math.round(14 + this.rand() * 22), gate: gateIndex }
   }
 
+  // Carried past a branch entrance, or into a branch by mistake: ride on down
+  // the lane the skis are in, like a person would, instead of fighting the
+  // wall between lanes.
+  reroute(run) {
+    const c = this.course,
+      p = run.player,
+      d = -p.z
+    const want = this.line.frame.lane(d)
+    const outside = Math.abs(p.x - c.laneX(want, d)) - c.halfAt(want, d)
+    if (outside < 2.5) return
+    const here = c.laneAt(p.x, d).lane
+    if (here === want) return
+    let take = this.take.filter((id) => id !== want.id)
+    if (here.id !== 'main') {
+      const overlaps = (id) => {
+        const l = c.lanes.find((x) => x.id === id)
+        return l.from < here.to && here.from < l.to
+      }
+      take = [...take.filter((id) => !overlaps(id)), here.id]
+    }
+    this.take = take
+    this.line = buildRacingLine(c, { ...this.persona.line, take })
+  }
+
   decide(run) {
     const P = this.persona,
       c = this.course,
       p = run.player
+    if (c.lanes && p.grounded) this.reroute(run)
     const d = -p.z
     // The aim point drifts slowly, like a skier who is never quite on the line.
     this.drift += -this.drift * 0.06 + gaussianFrom(this.rand) * P.wobble * 0.22
@@ -144,6 +173,11 @@ export class BotDriver {
     let tuck = demand < P.tuckTolerance && Math.abs(err) < 0.3
     if (onRollers && P.pumps) tuck = true
     if (this.line.tuckZones.some(([a, b]) => d > a && d < b) && Math.abs(err) < 0.45) tuck = true
+    // Riders who know the hill stand up for the moguls, unless a turn is
+    // coming: standing up at speed pops them off the bumps, and nobody steers
+    // in the air. The rest find out the hard way.
+    if (P.bumps && c.inMoguls?.(predicted, ahead + 3))
+      tuck = this.line.demand(d, d + p.speed * 1.4) > MOGUL_STRAIGHT && p.speed > 19
     let hop = false
     if (onRollers && P.hops && !P.pumps) {
       tuck = false

@@ -13,6 +13,7 @@
 //    repeat. Like pulling a rubber band tight: more passes, tighter line.
 
 const LINE_STEP = 1 // metres between samples
+const BONUS_SLOPE = 0.22 // steepest traverse to or from a bonus gate worth riding
 const ROUTE_EDGE_CAP = 20.5 // widest corridor on courses without lanes
 
 // The clean window for one gate: any x in [lo, hi] counts as a pass.
@@ -149,6 +150,7 @@ function corridor(course, frame, powder, n) {
  * style.powder    true to ride powder (never trees) on courses without lanes
  * style.take      branch lane ids to ride (see pickRoute)
  * style.pads      true to ride over boost pads where the course has them
+ * style.bonus     true to ride through bonus gates on the route (air ones off their jump)
  * style.bias      metres to ride left (-) or right (+) of the line, inside the corridor
  * style.startX    lateral start position
  */
@@ -188,7 +190,8 @@ export function buildRacingLine(course, style = {}) {
       const x = w.x + w.side * margin
       return { k, d, x, kind: w.kind, side: w.side, lo: w.lo, hi: w.hi, pole: w.x }
     }
-    const m = Math.min(margin, ((w.hi - w.lo) / 2) * 0.8)
+    // Riders cut a ring's inside a little at speed, so keep more room there.
+    const m = Math.min(margin + 0.6, ((w.hi - w.lo) / 2) * 0.8)
     return { k, d, x: w.x, kind: w.kind, lo: w.lo, hi: w.hi, inner: [w.lo + m, w.hi - m], ring: w.x }
   })
 
@@ -251,6 +254,38 @@ export function buildRacingLine(course, style = {}) {
     }
   }
 
+  // Bonus gates: racers who want the second go between the posts. An air
+  // bonus sits just past a jump, so they ride the ramp straight at it.
+  const bonus = []
+  if (style.bonus && course.bonus?.length) {
+    for (const b of course.bonus) {
+      if (frame.lane(b.d).id !== b.lane) continue
+      const jump = b.air
+        ? course.jumps.find((j) => j.d < b.d && b.d - j.d < 40 && Math.abs(j.x - b.x) < (j.width ?? j.half) + b.r)
+        : null
+      if (b.air && !jump) continue
+      const tol = Math.min(b.r, jump?.width ?? b.r) * 0.45
+      const from = jump ? jump.d - (jump.run ?? 16) - 2 : b.d - 2
+      // Not worth a gate: skip it when the gates either side are too far across.
+      const x0 = jump ? jump.x : b.x
+      let prev = null
+      for (const q of passes) if (q.d < from) prev = q
+      const next = passes.find((q) => q.d > b.d)
+      const across = (q, x) => Math.max(0, (q.lo ?? q.x) - x, x - (q.hi ?? q.x))
+      if (prev && across(prev, x0) / Math.max(1, from - prev.d) > BONUS_SLOPE) continue
+      if (next && across(next, b.x) / Math.max(1, next.d - b.d - (jump ? 10 : 0)) > BONUS_SLOPE) continue
+      const i0 = index(from),
+        i1 = index(b.d + 2)
+      if (b.x + tol < lo[index(b.d)] || b.x - tol > hi[index(b.d)]) continue
+      for (let i = i0; i <= i1; i++) {
+        const d = i * LINE_STEP
+        const x = jump && d < jump.d ? jump.x : jump ? jump.x + ((b.x - jump.x) * (d - jump.d)) / (b.d - jump.d) : b.x
+        clampTo(i, x - tol, x + tol)
+      }
+      bonus.push(b)
+    }
+  }
+
   for (let i = 0; i < n; i++) xs[i] = Math.max(lo[i], Math.min(hi[i], xs[i]))
 
   // Projected smoothing (see the top of the file).
@@ -290,5 +325,5 @@ export function buildRacingLine(course, style = {}) {
   const tuckZones = (course.jumps || [])
     .filter((j) => j.gap && (j.lane === 'main' || frame.take.includes(j.lane)))
     .map((j) => [j.d - 140, j.d])
-  return { at, demand, passes, frame, tuckZones, length: end }
+  return { at, demand, passes, frame, tuckZones, bonus, length: end }
 }

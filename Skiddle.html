@@ -5233,6 +5233,7 @@ function createLocker(panel, initial, onChange) {
 //    repeat. Like pulling a rubber band tight: more passes, tighter line.
 
 const LINE_STEP = 1 // metres between samples
+const BONUS_SLOPE = 0.22 // steepest traverse to or from a bonus gate worth riding
 const ROUTE_EDGE_CAP = 20.5 // widest corridor on courses without lanes
 
 // The clean window for one gate: any x in [lo, hi] counts as a pass.
@@ -5369,6 +5370,7 @@ function corridor(course, frame, powder, n) {
  * style.powder    true to ride powder (never trees) on courses without lanes
  * style.take      branch lane ids to ride (see pickRoute)
  * style.pads      true to ride over boost pads where the course has them
+ * style.bonus     true to ride through bonus gates on the route (air ones off their jump)
  * style.bias      metres to ride left (-) or right (+) of the line, inside the corridor
  * style.startX    lateral start position
  */
@@ -5408,7 +5410,8 @@ function buildRacingLine(course, style = {}) {
       const x = w.x + w.side * margin
       return { k, d, x, kind: w.kind, side: w.side, lo: w.lo, hi: w.hi, pole: w.x }
     }
-    const m = Math.min(margin, ((w.hi - w.lo) / 2) * 0.8)
+    // Riders cut a ring's inside a little at speed, so keep more room there.
+    const m = Math.min(margin + 0.6, ((w.hi - w.lo) / 2) * 0.8)
     return { k, d, x: w.x, kind: w.kind, lo: w.lo, hi: w.hi, inner: [w.lo + m, w.hi - m], ring: w.x }
   })
 
@@ -5471,6 +5474,38 @@ function buildRacingLine(course, style = {}) {
     }
   }
 
+  // Bonus gates: racers who want the second go between the posts. An air
+  // bonus sits just past a jump, so they ride the ramp straight at it.
+  const bonus = []
+  if (style.bonus && course.bonus?.length) {
+    for (const b of course.bonus) {
+      if (frame.lane(b.d).id !== b.lane) continue
+      const jump = b.air
+        ? course.jumps.find((j) => j.d < b.d && b.d - j.d < 40 && Math.abs(j.x - b.x) < (j.width ?? j.half) + b.r)
+        : null
+      if (b.air && !jump) continue
+      const tol = Math.min(b.r, jump?.width ?? b.r) * 0.45
+      const from = jump ? jump.d - (jump.run ?? 16) - 2 : b.d - 2
+      // Not worth a gate: skip it when the gates either side are too far across.
+      const x0 = jump ? jump.x : b.x
+      let prev = null
+      for (const q of passes) if (q.d < from) prev = q
+      const next = passes.find((q) => q.d > b.d)
+      const across = (q, x) => Math.max(0, (q.lo ?? q.x) - x, x - (q.hi ?? q.x))
+      if (prev && across(prev, x0) / Math.max(1, from - prev.d) > BONUS_SLOPE) continue
+      if (next && across(next, b.x) / Math.max(1, next.d - b.d - (jump ? 10 : 0)) > BONUS_SLOPE) continue
+      const i0 = index(from),
+        i1 = index(b.d + 2)
+      if (b.x + tol < lo[index(b.d)] || b.x - tol > hi[index(b.d)]) continue
+      for (let i = i0; i <= i1; i++) {
+        const d = i * LINE_STEP
+        const x = jump && d < jump.d ? jump.x : jump ? jump.x + ((b.x - jump.x) * (d - jump.d)) / (b.d - jump.d) : b.x
+        clampTo(i, x - tol, x + tol)
+      }
+      bonus.push(b)
+    }
+  }
+
   for (let i = 0; i < n; i++) xs[i] = Math.max(lo[i], Math.min(hi[i], xs[i]))
 
   // Projected smoothing (see the top of the file).
@@ -5510,7 +5545,7 @@ function buildRacingLine(course, style = {}) {
   const tuckZones = (course.jumps || [])
     .filter((j) => j.gap && (j.lane === 'main' || frame.take.includes(j.lane)))
     .map((j) => [j.d - 140, j.d])
-  return { at, demand, passes, frame, tuckZones, length: end }
+  return { at, demand, passes, frame, tuckZones, bonus, length: end }
 }
 
 
@@ -5557,17 +5592,21 @@ function gaussianFrom(rand) {
 const IDLE_KEYS = Object.freeze({ left: false, right: false, tuck: false, brake: false, hop: false })
 // Carve energy at which reversing straight into the next turn skids (Edges.mjs).
 const LINK_READY = 0.5
+// Line slope still ridden standing up through moguls.
+const MOGUL_STRAIGHT = 0.1
 
 class BotDriver {
   constructor(course, persona) {
     this.course = course
     this.persona = persona
-    this.take = persona.take ?? pickRoute(course, seededRandom(persona.seed ^ 0x2545f491), persona.skill)
-    this.line = buildRacingLine(course, { ...persona.line, take: this.take })
+    this.plan0 = persona.take ?? pickRoute(course, seededRandom(persona.seed ^ 0x2545f491), persona.skill)
+    this.line0 = buildRacingLine(course, { ...persona.line, take: this.plan0 })
     this.reset()
   }
 
   reset() {
+    this.take = this.plan0
+    this.line = this.line0
     this.rand = seededRandom(this.persona.seed ^ 0x5bd1e995)
     this.held = IDLE_KEYS
     this.queue = []
@@ -5636,10 +5675,35 @@ class BotDriver {
     return { kind: 'freeze', ticks: Math.round(14 + this.rand() * 22), gate: gateIndex }
   }
 
+  // Carried past a branch entrance, or into a branch by mistake: ride on down
+  // the lane the skis are in, like a person would, instead of fighting the
+  // wall between lanes.
+  reroute(run) {
+    const c = this.course,
+      p = run.player,
+      d = -p.z
+    const want = this.line.frame.lane(d)
+    const outside = Math.abs(p.x - c.laneX(want, d)) - c.halfAt(want, d)
+    if (outside < 2.5) return
+    const here = c.laneAt(p.x, d).lane
+    if (here === want) return
+    let take = this.take.filter((id) => id !== want.id)
+    if (here.id !== 'main') {
+      const overlaps = (id) => {
+        const l = c.lanes.find((x) => x.id === id)
+        return l.from < here.to && here.from < l.to
+      }
+      take = [...take.filter((id) => !overlaps(id)), here.id]
+    }
+    this.take = take
+    this.line = buildRacingLine(c, { ...this.persona.line, take })
+  }
+
   decide(run) {
     const P = this.persona,
       c = this.course,
       p = run.player
+    if (c.lanes && p.grounded) this.reroute(run)
     const d = -p.z
     // The aim point drifts slowly, like a skier who is never quite on the line.
     this.drift += -this.drift * 0.06 + gaussianFrom(this.rand) * P.wobble * 0.22
@@ -5692,6 +5756,11 @@ class BotDriver {
     let tuck = demand < P.tuckTolerance && Math.abs(err) < 0.3
     if (onRollers && P.pumps) tuck = true
     if (this.line.tuckZones.some(([a, b]) => d > a && d < b) && Math.abs(err) < 0.45) tuck = true
+    // Riders who know the hill stand up for the moguls, unless a turn is
+    // coming: standing up at speed pops them off the bumps, and nobody steers
+    // in the air. The rest find out the hard way.
+    if (P.bumps && c.inMoguls?.(predicted, ahead + 3))
+      tuck = this.line.demand(d, d + p.speed * 1.4) > MOGUL_STRAIGHT && p.speed > 19
     let hop = false
     if (onRollers && P.hops && !P.pumps) {
       tuck = false
@@ -5809,6 +5878,9 @@ function makePersona(seed, skill, overrides = {}) {
     },
   }
   persona.loadout = outfitFor(rand, persona.color)
+  // Hill sense, drawn last so older fields keep their values for a seed.
+  persona.bumps = rand() < lerp(0.25, 1.05) // stands up through the moguls
+  persona.line.bonus = rand() < lerp(0.02, 1.1) // goes out of the way for bonus gates
   return Object.assign(persona, overrides, {
     line: { ...persona.line, ...(overrides.line ?? {}) },
   })

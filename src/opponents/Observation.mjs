@@ -8,8 +8,9 @@
 //
 // v2 reads every level shape in the game: Sunridge-style flags, Comet Pass
 // arches and boost pads, and the daily tracks' curving lanes, ring gates,
-// branch lanes, trees and jumps. It also sees the edge state the physics uses
-// to link turns (pressure, carve energy, how long the skis have been flat).
+// branch lanes, trees, kickers, side hits, cliff drops, bonus gates and mogul
+// fields. It also sees the edge state the physics uses to link turns
+// (pressure, carve energy, how long the skis have been flat).
 import { gateWindow } from './RacingLine.mjs'
 
 export const OBS_VERSION = 2
@@ -45,7 +46,9 @@ export const OBS_NAMES = [
   ...Array.from({ length: OBS_GATES_SEEN }, (_, k) =>
     ['present', 'ahead', 'dx', 'width', 'side', 'clearance'].map((f) => `gate${k}_${f}`),
   ).flat(),
-  'jump_ahead', 'jump_gap', 'jump_dx',
+  'jump_ahead', 'jump_gap', 'jump_dx', 'jump_width', 'jump_drop',
+  'bonus_ahead', 'bonus_dx', 'bonus_width', 'bonus_air',
+  'moguls_here', 'moguls_ahead', 'launch_zone',
   'pad_ahead', 'pad_dx',
   ...LOOK_AHEAD.flatMap((a) => LOOK_SIDE.flatMap((s) => [`ice_${a}_${s}`, `rough_${a}_${s}`])),
 ]
@@ -153,7 +156,8 @@ export function encodeObservation(run, out = new Float32Array(OBS_SIZE)) {
     out[i++] = obsClip(clearance / 10, -2, 2)
   }
 
-  // The next jump: kickers launch you, gaps need speed to clear.
+  // The next jump: kickers launch you, gaps need speed to clear, side hits
+  // are narrow, drops are cliffs.
   let jump = null
   for (const j of c.jumps ?? []) {
     const at = j.d ?? j
@@ -164,11 +168,35 @@ export function encodeObservation(run, out = new Float32Array(OBS_SIZE)) {
     out[i++] = obsClip((at - d) / 100, -0.02, 1.5)
     out[i++] = jump.gap ? 1 : 0
     out[i++] = obsClip(((jump.x ?? here.centre(at)) - p.x) / 15, -2.5, 2.5)
+    out[i++] = obsClip((jump.width ?? jump.half ?? 12) / 12, 0, 1.5)
+    out[i++] = jump.kind === 'drop' ? 1 : 0
   } else {
     out[i++] = 1.5
     out[i++] = 0
     out[i++] = 0
+    out[i++] = 0
+    out[i++] = 0
   }
+
+  // The next bonus gate not yet passed: a second off the clock, air ones
+  // only while airborne.
+  let bonus = null
+  for (const b of c.bonus ?? []) if (b.d > d - 1 && !run.hit.has(b) && (!bonus || b.d < bonus.d)) bonus = b
+  out[i++] = bonus ? obsClip((bonus.d - d) / 60, -0.02, 1.5) : 1.5
+  out[i++] = bonus ? obsClip((bonus.x - p.x) / 15, -2, 2) : 0
+  out[i++] = bonus ? obsClip(bonus.r / 5, 0, 1) : 0
+  out[i++] = bonus?.air ? 1 : 0
+
+  // Moguls: a tuck there costs speed, standing up can pop you into the air.
+  out[i++] = c.inMoguls?.(p.x, d) ? 1 : 0
+  let moguls = 1.5
+  for (let a = 5; a <= 60; a += 5)
+    if (c.inMoguls?.(here.centre(d + a), d + a)) {
+      moguls = a / 60
+      break
+    }
+  out[i++] = moguls
+  out[i++] = c.canLaunch?.(d) ? 1 : 0
 
   // Boost pads (Comet Pass).
   let pad = null

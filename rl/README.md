@@ -1,6 +1,6 @@
 # Skidle RL gym
 
-Train reinforcement-learning skiers on Skidle's real physics, then race them in the browser. They ride everything the game has: the seven daily tracks in both directions (curving lanes, ring gates, branch lanes, tree runs, kickers and gap jumps), Comet Pass, Sunridge, the Sprint, and endless procedural tracks for practice.
+Train reinforcement-learning skiers on Skidle's real physics, then race them in the browser. They ride everything the game has: the seven daily tracks in both directions (curving lanes, ring gates, branch lanes, tree runs, kickers, side hits, gap jumps, cliff drops, bonus gates and moguls), Comet Pass, Sunridge, the Sprint, and endless procedural tracks for practice.
 
 ```
  Python (you train here)                   Node (the game's own code)
@@ -98,7 +98,7 @@ Each skier steps 3 game ticks per decision (20 decisions per second, `--frame-sk
 
 **Actions** (`Discrete(9)`): steer {left, straight, right} × stance {glide, tuck, brake}. Index = `stance * 3 + steer + 1`. Hop is left out.
 
-**Observation** (89 floats, roughly in [-1, 1], defined once in `src/opponents/Observation.mjs`, version 2):
+**Observation** (98 floats, roughly in [-1, 1], defined once in `src/opponents/Observation.mjs`, version 2):
 
 | Features | Count |
 | --- | --- |
@@ -108,7 +108,10 @@ Each skier steps 3 game ticks per decision (20 decisions per second, `--frame-sk
 | Where the lane goes: its centre 10, 25 and 45 m ahead, relative to you | 3 |
 | Next branch lane: distance to the fork, which way it goes, whether it holds a gap jump | 3 |
 | Next 3 gates: present, distance ahead, offset to the window, window width (rings, arches) or side (flags), clearance | 18 |
-| Next jump: distance, is it a gap, offset to the lip; next boost pad: distance, offset | 5 |
+| Next jump: distance, is it a gap, offset to the lip, ramp width (side hits are narrow), is it a cliff drop | 5 |
+| Next bonus gate not yet passed: distance, offset, radius, air only | 4 |
+| Moguls: in a mogul field, distance to the next one on your lane, can standing up launch you here | 3 |
+| Next boost pad: distance, offset | 2 |
 | Snow grid 4 ahead × 5 across: is it ice, is it rough (powder, off the lane, trees) | 40 |
 
 The edge features let a policy time linked turns: hold a turn, let the skis run flat for 3–10 ticks, then turn the other way (see `src/player/Edges.mjs`).
@@ -118,10 +121,10 @@ The skier never sees the course name, so the same policy can run any map. If you
 **Reward**, in seconds, defaults in `DEFAULT_REWARD` in `bridge.mjs`, override with `--reward '{"steer_change": 0.01}'`:
 
 ```
-r = Δdistance / 25 m/s  -  Δtime  -  2 × missed gates  +  shaping
+r = Δdistance / 25 m/s  -  Δtime  -  2 × missed gates  +  1 × bonus gates  +  shaping
 ```
 
-Summed over a run, the first three terms equal *(course length / 25) - (your total time)*. Return is how many seconds you beat a 25 m/s reference skier by, so the reward agrees exactly with the leaderboard. Shaping adds two small terms:
+Summed over a run, the first four terms equal *(course length / 25) - (your total time)*. Return is how many seconds you beat a 25 m/s reference skier by, so the reward agrees exactly with the leaderboard. Shaping adds two small terms:
 - `gate_shaping` is a potential-based pull into the clean window of the next gate (inside the ring, or on the correct side of a flag) ([Ng et al. 1999](https://people.eecs.berkeley.edu/~pabbeel/cs287-fa09/readings/NgHaradaRussell-shaping-ICML1999.pdf)). It speeds up learning without changing which policy is best.
 - `steer_change` is a tiny cost per left↔right flip, so trained skiers look smoother and more human on video.
 

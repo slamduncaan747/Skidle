@@ -46,18 +46,61 @@ test('an ace bot rides every daily track clean, both ways, on any route', () => 
   for (const def of tracks)
     for (const mirror of ['', '/mirror']) {
       const course = courseByName(def.id + mirror)
-      for (const take of [[], course.lanes.slice(1).map((l) => l.id)]) {
-        const driver = new BotDriver(course, makePersona(5, 1, { mistakeRate: 0, take: take.slice(0, 1) }))
-        const r = simulateRun(course, driver)
-        assert.ok(r.finished, course.name + ' finished')
-        assert.equal(r.penalty, 0, `${course.name} via ${driver.take.join('+') || 'main'}: ${r.penalty / 2} misses`)
-      }
+      // Main only, each branch alone, and every branch that can be ridden together.
+      const branches = course.lanes.slice(1)
+      const all = branches.filter((l, k) => branches.slice(0, k).every((o) => o.to < l.from || l.to < o.from))
+      const routes = [[], ...branches.map((l) => [l.id]), all.map((l) => l.id)]
+      for (const take of routes)
+        for (const seed of [5, 23, 37]) {
+          const driver = new BotDriver(course, makePersona(seed, 1, { mistakeRate: 0, take }))
+          const r = simulateRun(course, driver)
+          assert.ok(r.finished, course.name + ' finished')
+          assert.equal(r.penalty, 0, `${course.name} via ${take.join('+') || 'main'} (#${seed}): ${r.penalty / 2} misses`)
+        }
     }
   for (const name of ['comet', 'sunridge']) {
     const course = courseByName(name)
     const r = simulateRun(course, new BotDriver(course, makePersona(5, 1, { mistakeRate: 0 })))
     assert.equal(r.penalty, 0, name)
   }
+})
+
+test('bots who know the hill chase bonus gates and stand up in the moguls', () => {
+  const ride = (course, overrides) => {
+    const driver = new BotDriver(course, makePersona(5, 1, { mistakeRate: 0, ...overrides }))
+    const run = new Run(course)
+    let stiff = 0
+    while (!run.done) if (run.advance(driver.keys(run)).message === 'Too stiff for the bumps') stiff++
+    return { run, stiff, driver }
+  }
+  const moon = courseByName('moonlight')
+  const chase = ride(moon, { line: { bonus: true } }),
+    skip = ride(moon, { line: { bonus: false } })
+  assert.equal(chase.run.penalty, 0)
+  assert.ok(chase.driver.line.bonus.length >= 3 && chase.run.bonus > skip.run.bonus, `bonus ${chase.run.bonus} vs ${skip.run.bonus}`)
+  assert.ok(chase.run.total < skip.run.total, `chasing bonuses pays: ${chase.run.total} vs ${skip.run.total}`)
+  const whiteout = courseByName('whiteout')
+  const stand = ride(whiteout, { bumps: true }),
+    stiff = ride(whiteout, { bumps: false })
+  assert.equal(stand.stiff, 0)
+  assert.ok(stiff.stiff > 0 && stand.run.total < stiff.run.total, `moguls: ${stand.run.total} vs ${stiff.run.total}`)
+})
+
+test('a bot carried past a branch rides on down the lane it is in', () => {
+  // Knock an ace off its plan just as the cave branch opens on Summit.
+  const summit = courseByName('summit')
+  const plan = ['cave']
+  const driver = new BotDriver(summit, makePersona(23, 1, { mistakeRate: 0, take: plan }))
+  const run = new Run(summit)
+  driver.reset(run)
+  while (-run.player.z < 1012) run.advance(driver.keys(run))
+  run.player.x = summit.center(1012) + 9
+  while (!run.done) run.advance(driver.keys(run))
+  // The knock costs the gate right after it at most, not the rest of the run.
+  assert.ok(run.done && run.penalty <= 2, run.penalty / 2 + ' gates lost after the knock')
+  assert.deepEqual(driver.take, [], 'rode on down the main run')
+  driver.reset()
+  assert.deepEqual(driver.take, plan, 'a new run starts from the plan')
 })
 
 test('bots are deterministic and the daily field repeats for a date', () => {
@@ -121,13 +164,22 @@ test('procedural training courses are valid and rideable', () => {
 })
 
 test('procedural training tracks are valid daily-style tracks an ace rides clean', () => {
-  for (let seed = 1; seed <= 12; seed++) {
+  const seen = { bonus: 0, moguls: 0, side: 0, drop: 0, branch: 0 }
+  let misses = 0
+  for (let seed = 1; seed <= 40; seed++) {
     const c = trainingTrack(seed)
     assert.ok(c.lanes && c.gates.every((g) => g.rings.length >= 1))
+    seen.bonus += c.bonus.length
+    seen.moguls += c.def.moguls.length
+    seen.side += c.jumps.filter((j) => j.width).length
+    seen.drop += c.jumps.filter((j) => j.kind === 'drop').length
+    seen.branch += c.lanes.length - 1
     const r = simulateRun(c, new BotDriver(c, makePersona(seed, 1, { mistakeRate: 0 })))
     assert.ok(r.finished, 'trail ' + seed + ' finished')
-    assert.ok(r.penalty <= 2, `ace missed ${r.penalty / 2} gates on trail ${seed}`)
+    misses += r.penalty / 2
   }
+  assert.ok(misses <= 1, `an ace missed ${misses} gates on 40 trails`)
+  for (const [k, n] of Object.entries(seen)) assert.ok(n >= 5, `trails need ${k}: ${n}`)
   assert.deepEqual(trainingTrack(7).def, courseByName('trail:7').def)
   assert.ok(Object.keys(courseCatalog).includes('summit/mirror'))
 })
