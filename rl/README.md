@@ -1,0 +1,144 @@
+# Skidle RL gym
+
+Train reinforcement-learning skiers on Skidle's real physics, then race them in the browser.
+
+```
+ Python (you train here)                   Node (the game's own code)
+┌──────────────────────────┐  JSON lines  ┌──────────────────────────────────┐
+│ train.py  (PyTorch PPO)  │ ───actions──▶ │ rl/bridge.mjs                    │
+│ train_sb3.py (SB3)       │ ◀──obs, reward│  src/player/SkiController.mjs    │
+│ skidle_gym (Gymnasium)   │               │  src/race/Run.mjs (gates, time)  │
+└────────────┬─────────────┘               │  src/opponents/Observation.mjs   │
+             │ policy.json                 └──────────────────────────────────┘
+             ▼
+ src/opponents/PolicyDriver.mjs runs the same network in the game and arena.html
+```
+
+The physics are never ported to Python. The bridge imports the game modules directly, so a policy always trains on the physics the game ships. When the game changes, retrain.
+
+## Set up on a Mac
+
+```bash
+brew install node
+```
+
+```bash
+python3 -m venv rl/.venv && source rl/.venv/bin/activate
+```
+
+```bash
+pip install -r rl/requirements.txt
+```
+
+```bash
+python -m pytest rl/tests
+```
+
+The tests check that the gym's clock matches the game's to the frame, that PyTorch, NumPy and the browser compute the same policy output, and that a tiny training run works end to end.
+
+## Train your first skier
+
+Run these from the repository root. A sprint specialist takes about two minutes:
+
+```bash
+python rl/train.py --name sprint --courses sprint --steps 2e6 --seed 2
+```
+
+Watch the `run` column (total seconds including penalties) fall and `misses` go to zero. RL depends on luck, and PyTorch on a Mac won't replay a Linux run exactly even with the same seed. In our tests 2 of 4 seeds learned a clean sprint with this command. The other two settled on skipping one gate every run. If yours does that, see "What we learned" below: try another `--seed`, or add `--demos 200` (3 of 3 seeds clean).
+
+Then measure the greedy policy, which is what races in the game:
+
+```bash
+python rl/evaluate.py rl/runs/sprint/policy.json --courses sprint,sunridge --unseen 30
+```
+
+Race it against twenty bots through the browser's own code:
+
+```bash
+node rl/race.mjs --policy rl/runs/sprint/policy.json --course sprint --bots 20
+```
+
+Watch it on screen. Serve the repo root with `python3 -m http.server 8000`, then open
+`http://localhost:8000/arena.html?course=sprint&policy=rl/runs/sprint/policy.json`.
+
+Live curves: `tensorboard --logdir rl/runs`. Every run also writes `rl/runs/<name>/progress.csv`.
+
+## Recipes
+
+| Goal | Command |
+| --- | --- |
+| Sprint specialist | `python rl/train.py --name sprint --courses sprint --steps 2e6 --seed 2` |
+| One policy for every map | `python rl/train.py --name allround --courses "sprint,sunridge,training*4" --steps 10e6 --envs 64 --demos 300 --strict 0.2` |
+| Fine-tune for a new level | `python rl/train.py --name newmap --courses "newmap*3,training" --init rl/policies/allround.pt --steps 3e6` |
+| Pure RL, no bot help | `--demos 0 --strict 0.25` (the default) |
+| Compare with a library | `python rl/train_sb3.py --algo ppo --courses sprint --steps 2e6` (also `a2c`, `dqn`) |
+| Faster on Apple Silicon | `--workers 6 --envs 96` (one Node process per worker; the small network is faster on CPU than on `--device mps`) |
+
+Copy a policy you want to keep from `rl/runs/` (git-ignored) into `rl/policies/`. Checked-in policies:
+
+| File | Trained with | Greedy result | Best scripted bot |
+| --- | --- | --- | --- |
+| `policies/sprint.json` | The sprint-specialist recipe: 2M steps, about 2 minutes | Sprint 15.43 s clean. Sunridge 40.38 s clean. Misses 44% of gates on unseen maps. | Sprint 16.32 s |
+| `policies/allround.json` | The every-map recipe: 10M steps, about 6 minutes on 4 cores | Sprint 15.02 s clean. Sunridge 35.20 s clean with 3 pumps. 50 unseen maps all finished, 1.2% of gates missed. | Sunridge 37.5 s |
+
+Each `.json` has a matching `.pt` checkpoint for `--init` fine-tuning. The command and results are recorded in the file's `meta`.
+
+Both policies are faster than any bot. They carve the slalom in a tuck at about 115 km/h, which the scripted bots never try. For believable leaderboards use the bots. For a "pro" rival in a video, use a policy, or sample it more loosely (`new PolicyDriver(course, policy, { greedy: false, temperature: 1.5 })`).
+
+## The environment
+
+Each skier steps 3 game ticks per decision (20 decisions per second, `--frame-skip`). That is about a human's tapping rate.
+
+**Actions** (`Discrete(9)`): steer {left, straight, right} × stance {glide, tuck, brake}. Index = `stance * 3 + steer + 1`. Hop is left out.
+
+**Observation** (71 floats, roughly in [-1, 1], defined once in `src/opponents/Observation.mjs`):
+
+| Features | Count |
+| --- | --- |
+| Speed, heading, slip, grounded, vertical speed, tuck, brake, carve energy and direction | 9 |
+| Lateral position, distance to finish, slope near and far, next roller crest, on ice, in powder | 7 |
+| Next 3 gates: present, distance ahead, lateral offset, required side, clearance on that side | 15 |
+| Snow grid 4 ahead × 5 across: is it ice, is it rough (powder, trees, banks) | 40 |
+
+The skier never sees the course name, so the same policy can run any map. If you change a feature, bump `OBS_VERSION`. Old policy files are then refused, not silently misread.
+
+**Reward**, in seconds, defaults in `DEFAULT_REWARD` in `bridge.mjs`, override with `--reward '{"steer_change": 0.01}'`:
+
+```
+r = Δdistance / 25 m/s  -  Δtime  -  2 × missed gates  +  shaping
+```
+
+Summed over a run, the first three terms equal *(course length / 25) - (your total time)*. Return is how many seconds you beat a 25 m/s reference skier by, so the reward agrees exactly with the leaderboard. Shaping adds two small terms:
+- `gate_shaping` is a potential-based pull toward the correct side of the next gate ([Ng et al. 1999](https://people.eecs.berkeley.edu/~pabbeel/cs287-fa09/readings/NgHaradaRussell-shaping-ICML1999.pdf)). It speeds up learning without changing which policy is best.
+- `steer_change` is a tiny cost per left↔right flip, so trained skiers look smoother and more human on video.
+
+A run ends at the finish line, or is truncated at `length / 6 + 20` seconds. Truncated runs are bootstrapped with the critic's value, not treated as dead ends.
+
+## What we learned training it (worth reproducing)
+
+These experiments each ran 1.5M steps on the sprint, about 90 seconds each.
+
+1. **Plain PPO found a loophole.** One seed learned to tuck straight down the left edge at x ≈ −20 m. That passes every red gate (they only require being left of the flag), misses every blue one, and finishes in 22 s. Another seed skipped the same 3 gates every run. Both are local optima: switching to a real slalom line costs more in the short term than the policy can see. More entropy (`--ent-coef 0.03`) did not get it out.
+2. **Stronger gate shaping helped** (0.5 → 2.0, now the default): down to one habitual miss.
+3. **A harsher miss penalty that eases back to 2 s** (`--miss-start 6`) made things *worse*: the skier learned to crawl and brake. It is kept as an option so you can see this for yourself.
+4. **Strict mode fixed the loophole** (`--strict 0.25`, now the default). For the first quarter of training a missed gate ends the run, and the rest of the course is charged at reference pace, so crashing out on purpose never pays. The edge-hugging seed then learned a clean 15.8 s sprint, faster than any bot. Over four seeds at 2M steps, two learned clean runs (15.43 and 15.45 s) and two kept one skipped gate. RL results depend on the seed, so try two or three.
+5. **Behaviour cloning is the most reliable** (`--demos 200`). The policy first copies elite scripted bots (supervised learning on their key presses, about 78% agreement). PPO then improves on them. It is clean from the first update, and all three seeds tried ended clean (15.55, 15.95 and 16.57 s). The trade-off: the policy starts near the bots' style and has to un-learn some of it to go faster.
+6. **A sprint specialist does not generalise.** It misses about 45% of gates on unseen procedural maps. Training on `training` (a new random course every run) is what teaches it to read gates in general.
+
+Ideas to try next: add a recurrent layer or frame stacking and compare; train a "cautious" persona with a larger `steer_change`; add the bots as visible obstacles and give the observation their positions; replace behaviour cloning with DAgger; search reward weights with Optuna.
+
+## Files
+
+| File | What it does |
+| --- | --- |
+| `bridge.mjs` | Node server: batched envs, reward, strict mode, bot demonstrations, level discovery. `node rl/bridge.mjs --selftest` benchmarks it. |
+| `skidle_gym/` | `SkidleEnv` (`gymnasium.make("Skidle-v0")`), batched `SkidleVecEnv`, SB3 adapter, policy network and JSON export |
+| `train.py` | PPO from scratch in one commented file (CleanRL style), plus strict curriculum and behaviour cloning |
+| `train_sb3.py` | The same task with Stable-Baselines3 PPO, A2C or DQN, exported to the same JSON |
+| `evaluate.py` | Greedy runs on named and unseen maps |
+| `race.mjs` | Headless race of policies against bots through the browser code path. `--ghost` saves a ghost the game can load. |
+| `policies/` | Trained policies kept in git |
+
+**Courses.** `sunridge`, `sprint`, any new level in `src/levels/` (found automatically when its exported function returns a course), `training` (a fresh procedural map each run) and `training:<seed>` (one fixed procedural map). Weight them with `*`, e.g. `"sprint*2,training"`.
+
+**Troubleshooting.** "Node.js 18+ is required" means Node is missing or not on `PATH`: install it or set `SKIDLE_NODE=/path/to/node`. "Policy was trained on observation vN" means the policy needs retraining or re-exporting after an observation change. If training is slow, raise `--workers`. If a run stalls at a fixed number of misses, see the lessons above.

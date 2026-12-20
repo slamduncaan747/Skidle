@@ -1,0 +1,5 @@
+# Training output: checkpoints, logs, TensorBoard. Copy keepers to rl/policies/.
+runs/
+__pycache__/
+.pytest_cache/
+.venv/

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <title>Skiddle • Arena</title>
+  <link rel="stylesheet" href="src/opponents/arena/arena.css" />
+  <!--
+    Spectator mode for recording races: bots, trained RL policies and
+    optionally you, on the real game physics. Serve the repo root
+    (python3 -m http.server 8000) and open /arena.html. Options as URL params:
+      course=sprint|sunridge|training:<seed>   bots=7   seed=2026-12-20
+      policy=rl/policies/sprint.json,other.json   play=1   cam=auto|chase|tv|heli|finish
+      start=mass|stagger   hud=0   slow=0.5
+  -->
+  <canvas id="sky"></canvas><canvas id="game"></canvas>
+  <div id="tags"></div>
+  <div id="ui">
+    <div id="title"><span id="course-name"></span><small id="course-meta"></small></div>
+    <ol id="standings"></ol>
+    <div id="shot"></div>
+    <div id="clock"></div>
+    <div id="countdown"></div>
+    <div id="results" hidden></div>
+    <footer id="keys">
+      1–9 follow · Tab next · C camera · V director · R restart · N new field · H hide UI · [ ] speed · P pause
+    </footer>
+  </div>
+  <script src="vendor/three.min.js"></script>
+  <script type="module" src="src/opponents/arena/Arena.mjs"></script>
+</html>
