@@ -1,0 +1,90 @@
+import { randomStream } from '../gfx/Random.mjs'
+
+// Scenery for a track, generated from the built level as plain data.
+// Forest and rocks fill the ground outside every lane, so the ridges
+// between a shortcut and the main run read as tree lines. Nothing decorative
+// is ever placed where a rider can go.
+export function trackArt(level) {
+  const { def, length, lanes, laneX, halfAt, edgeDistance, center } = level
+  const rand = randomStream(def.seed ?? 4040)
+  const main = lanes[0]
+  const placements = [
+    { prop: 'startGate', d: 6, x: center(6), half: Math.min(halfAt(main, 6), 8) },
+    { prop: 'finishArch', d: length, x: center(length), half: halfAt(main, length) + 3 },
+  ]
+  const put = (p) => placements.push(p)
+
+  // A gate is a pair of flags; pass between them. Tight gates fly red.
+  for (const g of level.gates)
+    for (const ring of g.rings) {
+      const color = ring.r < 4 ? 'red' : 'blue'
+      put({ prop: 'slalomGate', d: -g.z, x: ring.x - ring.r - 2.3, side: 'LEFT', color })
+      put({ prop: 'slalomGate', d: -g.z, x: ring.x + ring.r + 2.3, side: 'RIGHT', color })
+    }
+  for (const j of level.jumps) {
+    const l = lanes.find((l) => l.id === j.lane)
+    put({ prop: 'jumpRamp', d: j.d, path: l.path, half: Math.round(halfAt(l, j.d)), paint: 'lip', line: 'pineSnow' })
+    if (j.gap) {
+      // Red marker poles either side of the landing show how far to fly.
+      const land = j.d + j.gap
+      for (const side of [-1, 1])
+        put({ prop: 'pistePole', d: land, x: laneX(l, land) + side * (halfAt(l, land) + 1), color: 'coral' })
+    }
+  }
+  for (const t of level.trees) put({ prop: 'pine', d: -t.z, x: t.x, h: 7 + rand() * 3 })
+  for (const d of level.rollers) put({ prop: 'crestLine', d, x: center(d), half: halfAt(main, d) })
+
+  // Piste poles along every lane edge. Skip any
+  // stretch that runs through another lane, so branch mouths stay open.
+  const blocked = (x, d, self) =>
+    lanes.some((o) => o !== self && d >= o.from && d <= o.to && Math.abs(x - laneX(o, d)) < halfAt(o, d) + 1)
+  for (const l of lanes) {
+    const from = Math.max(0, l.from),
+      to = Math.min(length + 30, l.to)
+    for (const side of [-1, 1]) {
+      let open = null
+      for (let d = from; d <= to + 1; d++) {
+        const ok = d <= to && !blocked(laneX(l, d) + side * halfAt(l, d), d, l)
+        if (ok && open == null) open = d
+        if (!ok && open != null) {
+          if (d - open > 3) {
+            for (let p = Math.ceil(open / 16) * 16; p < d - 1; p += 16)
+                put({ prop: 'pistePole', d: p, x: laneX(l, p) + side * (halfAt(l, p) + 0.6) })
+          }
+          open = null
+        }
+      }
+    }
+    if (l.id === 'main') continue
+    // Mark each branch mouth with a sign pointing into it.
+    const dir = Math.sign(laneX(l, l.from + 30) - center(l.from + 30)) || 1
+    for (const d of [l.from - 30, l.from - 12])
+      put({ prop: 'chevronSign', d, x: center(d) - dir * (halfAt(main, d) + 2.2), dir, color: 'orange' })
+  }
+
+  // Bends on the main lane get chevrons on the outside of the turn.
+  for (let d = 30; d < length - 20; d += 14)
+    for (const side of [-1, 1])
+      if (side * (center(d + 25) - center(d)) < -4) {
+        const x = center(d) + side * (halfAt(main, d) + 2.2)
+        if (edgeDistance(x, d) > 1) put({ prop: 'chevronSign', d, x, dir: -side, color: 'orange' })
+      }
+
+  // Fill the mountain outside the lanes.
+  for (let d = -30; d < length + 90; d += 2.2) {
+    for (let k = 0; k < 2; k++) {
+      const x = center(d) + (rand() * 2 - 1) * 58
+      const out = edgeDistance(x, d)
+      if (out < 3.5) continue
+      const r = rand()
+      if (r < 0.12) put({ prop: 'rock', d, x, s: 0.6 + rand() * 1.1 })
+      else if (r < 0.12 + (def.forest ?? 0.6)) put({ prop: 'pine', d, x, h: 6 + rand() * 9 + Math.min(out, 20) * 0.2 })
+    }
+  }
+  return {
+    theme: def.theme,
+    terrain: { width: 72, pisteHalf: halfAt(main, 0) },
+    scatter: [],
+    placements,
+  }
+}

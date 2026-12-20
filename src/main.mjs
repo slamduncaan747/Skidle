@@ -1,13 +1,42 @@
+import { createEdgeAudio } from './view/EdgeAudio.mjs'
+import { cometPass } from './levels/Comet.mjs'
 import { sunridge } from './levels/Sunridge.mjs'
+import { dailyTrack, trackById } from './tracks/Daily.mjs'
 import { Run, tick } from './race/Run.mjs'
 import { input } from './player/Input.mjs'
 import { world } from './view/World.mjs'
+import { readLoadout, writeLoadout } from './character/Loadout.mjs'
+import { createLocker } from './view/Locker.mjs'
 
 const $ = (id) => document.getElementById(id)
-let sprint = location.hash === '#sprint'
-const course = sunridge(sprint),
-  key = 'skiddle.v1.' + course.name
-let best
+const edgeAudio = createEdgeAudio($('sound'))
+// #daily (default), #comet, #full, #sprint, or #track/<id>[/mirror] to practise.
+const [route = 'daily', trackId, flip] = location.hash
+  .slice(1)
+  .split('/')
+  .map((v) => v || undefined)
+const sprint = route === 'sprint',
+  arcade = route === 'comet'
+const today = dailyTrack()
+const course =
+  route === 'track'
+    ? trackById(trackId, flip === 'mirror') ?? today
+    : arcade
+      ? cometPass()
+      : route === 'full' || sprint
+        ? sunridge(sprint)
+        : today
+const track = !!course.lanes
+const key = 'skiddle.v3.surf.' + (course.recordKey ?? course.name)
+const target = arcade ? ' arches' : ' gates'
+$('dailyName').textContent = 'Today  ·  #' + today.daily + '  ' + today.name
+$('dailyInfo').textContent = today.tagline
+let best,
+  storage = null
+try {
+  storage = localStorage
+} catch {}
+const loadout = storage ? readLoadout(storage) : readLoadout({ getItem: () => null })
 try {
   best = JSON.parse(localStorage.getItem(key))
 } catch {}
@@ -15,10 +44,11 @@ let run = new Run(course, best),
   state = 'menu',
   last,
   acc = 0,
-  until = 0
+  until = 0,
+  finishedAt = 0
 let view
 try {
-  view = world(course)
+  view = world(course, loadout)
 } catch (err) {
   $('menu').textContent =
     'Unable to load the slope. Open in a browser with WebGL enabled.'
@@ -33,31 +63,40 @@ const controls = input((code) => {
 })
 function show(next) {
   state = next
+  edgeAudio.play(next === 'running')
   controls.clear()
   document.activeElement?.blur()
   $('hud').hidden = state !== 'running'
   $('menu').hidden = state !== 'menu'
   $('overlay').hidden = !['paused', 'finished'].includes(state)
   $('help').hidden = !$('overlay').hidden
-  acc = 0
+  if (next === 'menu') acc = 0
   last = performance.now()
 }
 function menu() {
   show('menu')
+  locker(false)
   run = new Run(course, best)
-  $('full').setAttribute('aria-pressed', !sprint)
+  $('full').setAttribute('aria-pressed', route === 'full')
   $('short').setAttribute('aria-pressed', sprint)
-  $('best').textContent = best
-    ? 'Best  ' + best.total.toFixed(2) + ' s   ·   Ghost on'
-    : '8 gates   ·   +2 s per miss'
+  $('comet').setAttribute('aria-pressed', arcade)
+  $('daily').setAttribute('aria-pressed', course === today)
+  $('best').textContent =
+    (track && course !== today ? course.name + '   ·   ' : '') +
+    (best
+      ? 'Best  ' + best.total.toFixed(2) + ' s   ·   Ghost on'
+      : course.gates.length + target + '   ·   +2 s per miss')
   view.snow.reset()
+  view.follow.reset(run.player)
   view.draw(run, 0, true)
 }
 function start() {
   run = new Run(course, best)
   until = 0
+  acc = 0
   show('running')
   view.snow.reset()
+  view.follow.reset(run.player)
   view.draw(run, 0, false)
   hud()
 }
@@ -67,7 +106,12 @@ function pause() {
   $('status').textContent = course.name.toUpperCase()
   $('result').textContent = 'Paused'
   $('details').textContent =
-    'Pass left of red flags and right of blue. Release tuck for sharper turns.'
+    (track
+      ? 'Pass between each pair of flags. ' + course.tip
+      : arcade
+        ? 'Ski through the flag arches. Groomed lanes add speed.'
+        : 'Left of red, right of blue.') +
+    ' Hold a turn, release briefly, then turn the other way to link. Brake and turn for a quick pivot.'
   $('resume').hidden = false
 }
 function resume() {
@@ -75,6 +119,7 @@ function resume() {
 }
 function finish() {
   best = run.best
+  finishedAt = performance.now()
   if (run.record)
     try {
       localStorage.setItem(key, JSON.stringify(best))
@@ -89,11 +134,26 @@ function finish() {
     run.penalty +
     ' s penalties\n' +
     run.passed +
-    '/8 gates  ·  ' +
+    '/' +
+    course.gates.length +
+    target +
+    '  ·  ' +
     Math.round(run.peak) +
-    ' km/h' +
-    (sprint ? '' : '  ·  ' + run.pumps + '/3 pumps') +
-    '\nBest  ' +
+    ' MPH' +
+    (track
+      ? '  ·  ' +
+        run.lanes.size +
+        '/' +
+        (course.lanes.length - 1) +
+        ' shortcuts'
+      : arcade
+      ? '  ·  ' + run.boosts + ' boosts'
+      : sprint
+        ? ''
+        : '  ·  ' + run.pumps + '/3 pumps') +
+    '\n' +
+    run.links +
+    ' linked carves  ·  Best  ' +
     best.total.toFixed(2) +
     ' s'
 }
@@ -101,17 +161,22 @@ function hud() {
   const p = run.player,
     d = -p.z,
     g = course.gates[run.next]
-  $('progress').style.width = Math.min(100, (d / course.length) * 100) + '%'
   $('time').textContent = run.total.toFixed(2) + ' s'
   $('stats').textContent =
     run.passed +
-    '/8 gates  ·  +' +
+    '/' +
+    course.gates.length +
+    target +
+    '  ·  +' +
     run.penalty +
     ' s' +
     (run.delta == null
       ? ''
       : '  /  ' + (run.delta > 0 ? '+' : '') + run.delta.toFixed(2))
-  $('speed').textContent = Math.round(p.speed * 3.6) + ' km/h'
+  $('dial').classList.toggle('boost', run.frames < run.boostUntil)
+  const mph = Math.round(p.speed * 2.236936)
+  $('speed').textContent = mph
+  $('zone').textContent = course.getZoneName(p.z)
   let hint = course.getZoneName(p.z)
   if (g && g.z * -1 - d < 90)
     hint =
@@ -125,43 +190,105 @@ function hud() {
   else if (!sprint && d > 938)
     hint = 'Finish  ·  ' + Math.ceil(course.length - d) + ' m'
   else if (p.surface !== 'GROOMED') hint = p.surface
+  if (track) hint = course.hint(run)
+  else if (arcade) {
+    const dx = g ? g.x - p.x : 0
+    hint = !g
+      ? 'Finish · ' + Math.max(0, Math.ceil(course.length - d)) + ' m'
+      : g.alternate != null
+        ? 'Take either arch'
+        : (dx > 3 ? 'Right  ›' : dx < -3 ? '‹  Left' : 'Ahead') +
+          '  ·  ' +
+          Math.ceil(-g.z - d) +
+          ' m'
+    if (d < 40) hint = 'Flag arches  ·  Groomed lanes'
+    if (course.jumps.some((j) => j - d > 0 && j - d < 44))
+      hint = 'Jump ahead  ·  Line up'
+    if (!p.grounded) hint = 'Airborne'
+  }
   $('hint').textContent = hint
   $('flash').hidden = run.frames >= until
+  edgeAudio.update(run)
 }
 function frame(now) {
   requestAnimationFrame(frame)
-  if (state !== 'running') return
-  const dt = Math.max(0, (now - last) / 1000)
+  if (now <= last) return
+  const dt = (now - last) / 1000
   last = now
+  if (state === 'finished' && now - finishedAt < 1600) {
+    view.draw(run, 1, false, {}, Math.min(dt, 0.1))
+    return
+  }
+  if (state !== 'running') return
   if (dt > 1) {
     pause()
     return
   }
   view.adapt(dt)
   acc += dt
+  const cues = {}
   while (acc >= tick && !run.done) {
     acc -= tick
-    const ev = run.advance(controls.read()),
+    const ev = run.advance(controls.read(now - acc * 1000)),
       p = run.player
+    view.follow.advance(p, tick)
+    cues.rebound ||= ev.rebound
+    cues.boost ||= ev.boost
+    cues.graze ||= ev.graze
+    if (ev.boost) run.boostUntil = run.frames + 48
     if (ev.message) {
       $('flash').textContent = ev.message
       until = run.frames + 40
     }
     if (ev.spray) view.snow.emitSpray(...ev.spray)
-    view.snow.addTrail(p.x, p.z, p.heading, p.grounded)
+    if (ev.rebound)
+      view.snow.emitSpray(
+        p.x,
+        p.y,
+        p.z,
+        Math.sin(p.velAngle) * p.speed,
+        -Math.cos(p.velAngle) * p.speed,
+        1,
+        true,
+        true,
+      )
+    view.snow.addTrail(
+      p.x,
+      p.z,
+      p.heading,
+      p.grounded,
+      run.frames - run.linkFrame < 14,
+      p.technique,
+    )
     view.snow.updateParticles(tick)
   }
-  view.draw(run, dt, false)
+  view.draw(run, run.done ? 1 : acc / tick, false, cues, dt)
   hud()
   if (run.done) finish()
 }
-$('short').onclick = () => {
-  if (!sprint) location.hash = 'sprint'
-}
-$('full').onclick = () => {
-  if (sprint) location.hash = 'full'
+for (const [id, name] of [
+  ['daily', 'daily'],
+  ['short', 'sprint'],
+  ['full', 'full'],
+  ['comet', 'comet'],
+]) {
+  $(id).onclick = () => {
+    if (name !== route) location.hash = name
+  }
 }
 window.onhashchange = () => location.reload()
+function locker(open) {
+  $('locker').hidden = !open
+  $('routes').hidden = $('best').hidden = open
+  $('rider').setAttribute('aria-pressed', open)
+  $('rider').textContent = open ? 'Done' : 'Skier'
+}
+createLocker($('locker'), loadout, (next) => {
+  if (storage) writeLoadout(storage, next)
+  view.dress(next)
+  view.draw(run, 0, true)
+})
+$('rider').onclick = () => locker($('locker').hidden)
 $('home').onclick = menu
 $('pause').onclick = pause
 $('retry').onclick = $('start').onclick = start
@@ -172,7 +299,7 @@ document.onvisibilitychange = () => {
 }
 window.onresize = () => {
   view.resize()
-  view.draw(run, 0, state === 'menu')
+  view.draw(run, run.done ? 1 : acc / tick, state === 'menu')
 }
 menu()
 requestAnimationFrame(frame)
