@@ -1,30 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  momentum,
-  powderSurf,
-  steeringAt,
-  createSkier,
-  stepSkier,
-} from '../src/player/SkiController.mjs'
+import { createSkier, stepSkier } from '../src/player/SkiController.mjs'
 import { cometPass } from '../src/levels/Comet.mjs'
 import { Run, tick } from '../src/race/Run.mjs'
-test('Momentum limits both angle and steering rate as speed rises', () => {
-  let previous = steeringAt(7, momentum)
-  for (let v = 8; v <= 40; v++) {
-    const current = steeringAt(v, momentum)
-    assert.ok(current.limit < previous.limit && current.rate < previous.rate)
-    assert.ok(v / current.rate > (v - 1) / previous.rate)
-    previous = current
-  }
-  assert.equal(Math.round((previous.limit * 180) / Math.PI), 22)
-  assert.deepEqual(steeringAt(42, powderSurf), steeringAt(8, powderSurf))
-})
 test('releasing tuck keeps excess momentum', () => {
   const c = cometPass(),
     p = createSkier(c)
   p.speed = 41
-  stepSkier(p, { right: true }, c, tick, momentum)
+  stepSkier(p, { right: true }, c, tick)
   assert.ok(p.speed > 40)
 })
 for (const side of [-1, 1])
@@ -32,7 +15,7 @@ for (const side of [-1, 1])
     'Comet Pass clean run through ' + (side < 0 ? 'left' : 'right') + ' fork',
     () => {
       const c = cometPass(),
-        r = new Run(c, null, momentum)
+        r = new Run(c)
       let jumps = 0
       function line(d) {
         return (

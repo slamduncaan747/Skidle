@@ -1,3 +1,4 @@
+import { freshEdges, clearEdges, setEdge, finishEdge } from './Edges.mjs'
 export const powderSurf = Object.freeze({
   gravity: 25.0,
   turnRate: 2.55,
@@ -8,14 +9,6 @@ export const powderSurf = Object.freeze({
 })
 
 const MAX_HEADING = (70 * Math.PI) / 180
-export const momentum = Object.freeze({ ...powderSurf, speedSteering: true })
-export function steeringAt(speed, params = powderSurf) {
-  if (!params.speedSteering)
-    return { limit: MAX_HEADING, rate: params.turnRate }
-  const f = Math.min(1, Math.max(0, (speed - 7) / 33))
-  const t = f * f * (3 - 2 * f)
-  return { limit: ((68 - 46 * t) * Math.PI) / 180, rate: 3.25 - 2.35 * t }
-}
 const MAX_SLIP = (35 * Math.PI) / 180 // ±35° strict clamp
 
 export function createSkier(terrain) {
@@ -32,8 +25,7 @@ export function createSkier(terrain) {
     tucking: false,
     braking: false,
     surface: 'GROOMED',
-    carveEnergy: 0, // 0..1
-    lastCarveDir: 0,
+    ...freshEdges(),
     edgeLean: 0,
     crouch: 0,
     slopeDeg: 13,
@@ -64,15 +56,18 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
   }
 
   if (skier.grounded) {
-    // 1. Update ski heading (wider turning radius when tucking)
-    const turnMult = skier.tucking ? 0.56 : skier.braking ? 1.15 : 1.0
-    const { limit, rate } = steeringAt(skier.speed, params)
-    skier.heading += steer * rate * turnMult * dt
-    skier.heading = Math.max(-limit, Math.min(limit, skier.heading))
-
-    // 2. Coupled velocity tracking toward ski heading based on surface grip
-    const effectiveGrip = skier.braking ? surfGrip * 0.42 : surfGrip
-    const trackRate = 2.0 + effectiveGrip * 9.5
+    const oldHeading = skier.heading
+    const turn = setEdge(skier, steer, dt)
+    skier.heading = Math.max(
+      -MAX_HEADING,
+      Math.min(MAX_HEADING, oldHeading + turn * params.turnRate * dt),
+    )
+    const rotation = Math.abs(skier.heading - oldHeading)
+    // A weighted edge grips. Pivoting lets the skis skid sideways.
+    const effectiveGrip =
+      surfGrip *
+      (skier.braking || skier.skid ? 0.55 : 1 + 0.32 * skier.pressure)
+    const trackRate = 2 + effectiveGrip * 9.5
     skier.velAngle +=
       (skier.heading - skier.velAngle) * (1 - Math.exp(-trackRate * dt))
 
@@ -110,41 +105,23 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
 
     // Skid / Edge Braking friction
     const absSlip = Math.abs(skier.slip)
+    const sliding = skier.skid > 0 || skier.braking || absSlip > 0.305
     const skidDecel =
-      absSlip * absSlip * (params.speedSteering ? 12 : 26) +
-      (skier.braking ? 10.5 + skier.speed * 0.45 : 0)
-
-    skier.speed += (gravAccel - dragDecel - skidDecel) * dt
-    const maxSpeed = params.speedSteering ? 46 : skier.tucking ? 41.0 : 34.0
-    skier.speed = Math.max(3.5, Math.min(maxSpeed, skier.speed))
-
-    // 4. Clean Carving & Carve Rebound
-    const isCleanCarve =
-      Math.abs(steer) > 0.1 &&
-      !skier.braking &&
-      absSlip < 0.26 &&
-      skier.speed > 10
-    if (isCleanCarve) {
-      const steerDir = Math.sign(steer)
-      // Detect smooth edge-to-edge transition when Carve Energy >= 55%
-      if (
-        skier.lastCarveDir !== 0 &&
-        steerDir !== skier.lastCarveDir &&
-        skier.carveEnergy >= 0.55
-      ) {
-        const boost = params.carveRebound * skier.carveEnergy
-        skier.speed = Math.min(
-          params.speedSteering ? 46 : 43,
-          skier.speed + boost,
-        )
-        skier.carveEnergy = 0
-        rebound = true
-      }
-      skier.lastCarveDir = steerDir
-      skier.carveEnergy = Math.min(1, skier.carveEnergy + 0.52 * dt)
-    } else {
-      skier.carveEnergy = Math.max(0, skier.carveEnergy - 0.65 * dt)
-      if (skier.carveEnergy < 0.05) skier.lastCarveDir = 0
+      absSlip * absSlip * (sliding ? 30 : 10) +
+      (skier.braking ? 10.5 + skier.speed * 0.45 : skier.skid ? 6 : 0)
+    // Keep excess speed from boosts and tucks, then bleed it off naturally.
+    const excess = Math.max(0, skier.speed - (skier.tucking ? 41 : 34))
+    skier.speed = Math.max(
+      3.5,
+      Math.min(
+        43,
+        skier.speed + (gravAccel - dragDecel - skidDecel - excess * 1.6) * dt,
+      ),
+    )
+    const link = finishEdge(skier, steer, rotation, dt)
+    if (link) {
+      skier.speed = Math.min(43, skier.speed + params.carveRebound * link)
+      rebound = true
     }
 
     // 5. Controlled Hop on Space
@@ -156,7 +133,7 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
     // 6. Emit snow spray on hard carves, braking, or powder
     if (
       skier.speed > 8 &&
-      (skier.braking || absSlip > 0.1 || skier.surface === 'POWDER')
+      (sliding || absSlip > 0.16 || skier.surface === 'POWDER')
     ) {
       const spraySide = Math.sign(skier.slip || -steer || 1)
       spray = [
@@ -166,10 +143,11 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
         dirX * skier.speed,
         dirZ * skier.speed,
         spraySide,
-        skier.braking || skier.surface === 'POWDER',
+        sliding || skier.surface === 'POWDER',
       ]
     }
   } else {
+    clearEdges(skier)
     // Mid-air: zero steering, controlled gravity arc
     skier.vy -= 18.5 * dt
     skier.y += skier.vy * dt
@@ -186,6 +164,7 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
   const half = WORLD_HALF_WIDTH - 6
   const side = Math.sign(skier.x - middle)
   if (Math.abs(skier.x - middle) > half) {
+    clearEdges(skier)
     skier.x = middle + side * half
     if (side * skier.heading > 0) skier.heading = 0
     if (terrain.center && skier.grounded) {
@@ -220,7 +199,9 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
     }
   }
   // Visual lean & crouch smoothing
-  const targetLean = -steer * 0.42 - skier.slip * 0.45
+  const targetLean = skier.grounded
+    ? -steer * (skier.braking ? 0.16 : skier.pressure * 0.48) - skier.slip * 0.3
+    : 0
   skier.edgeLean += (targetLean - skier.edgeLean) * Math.min(1, dt * 11)
   const targetCrouch = skier.tucking ? 1 : 0
   skier.crouch += (targetCrouch - skier.crouch) * Math.min(1, dt * 12)

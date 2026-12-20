@@ -28,12 +28,16 @@ On touchscreens hold a turn and tuck together. Release the turn to hold your hea
 
 Run `node --test tests/*.test.mjs` with modern Node.js. Edit source files, then regenerate the offline version. The small Python packer handles this project's named imports with unique top-level names. Use a standard bundler if adding package imports or aliases.
 
-## Comet Pass and Momentum test
+## Powder Surf technique
 
-The new default pairs Comet Pass with Momentum. Use the two selectors to try any course with either handling model. Each combination has its own best time and ghost. Powder Surf keeps the original steering and speed caps.
+All three courses use Powder Surf. Each course has its own new best-time and ghost slot so earlier experiments remain separate. Try the opening of Sprint to practise an edge change.
+
+- **Carve.** Hold a turn. Pressure builds progressively. A short tap makes a correction. Releasing holds your current heading.
+- **Link.** When the dial says Loaded, release for 50–320 ms. Turn the other way when it says Switch and hold for at least five simulation ticks. The new edge gives a small rebound. Holding against the steering stop drains the stored pressure.
+- **Skid.** Reverse a loaded turn immediately for a faster correction at a speed cost. Brake while steering for a stronger pivot. Tuck widens turns.
+
+[Edges](src/player/Edges.mjs) contains the timing and pressure rules. [FollowCamera](src/view/FollowCamera.mjs) filters position on physics ticks. The camera and skier are interpolated together at render time. The racing view has fixed orientation and field of view within each viewport. Boosts change the dial colour.
 
 On Comet Pass, pass through gold arches, aim for violet turbo strips and line up before the two red jumps. Take either side of the crystal island. Each missed arch costs two seconds. The ice tunnel rewards starting the turn early.
-
-The dial shows MPH and your current maximum heading to either side of downhill. In Momentum, heading ranges from 68° below 16 mph to 22° above 89 mph. Steering also slows from 3.25 to 0.90 radians per second. Release tuck for more steering authority, then tap brake if a bend is still too tight. Coasting preserves excess speed and clean turns lose less speed to slip.
 
 Graphics use a 3.6 megapixel target with a floor of one render pixel per CSS pixel and a maximum scale of 2.5. Sustained slow frames shorten the view distance. Normal distance returns when frame times recover.
