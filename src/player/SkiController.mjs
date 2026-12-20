@@ -135,7 +135,7 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
     // 6. Emit snow spray on hard carves, braking, or powder
     if (
       skier.speed > 8 &&
-      (sliding || absSlip > 0.16 || skier.surface === 'POWDER')
+      (sliding || skier.technique === 'Loaded' || absSlip > 0.16 || skier.surface === 'POWDER')
     ) {
       const spraySide = Math.sign(skier.slip || -steer || 1)
       spray = [

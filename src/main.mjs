@@ -1,5 +1,4 @@
 import { createEdgeAudio } from './view/EdgeAudio.mjs'
-import { createCue } from './view/EdgeCue.mjs'
 import { cometPass } from './levels/Comet.mjs'
 import { sunridge } from './levels/Sunridge.mjs'
 import { Run, tick } from './race/Run.mjs'
@@ -8,7 +7,6 @@ import { world } from './view/World.mjs'
 
 const $ = (id) => document.getElementById(id)
 const edgeAudio = createEdgeAudio($('sound'))
-const updateCue = createCue()
 const [route = 'comet'] = location.hash
   .slice(1)
   .split('/')
@@ -86,7 +84,7 @@ function pause() {
     (arcade
       ? 'Thread the gold rings. Violet strips boost speed.'
       : 'Left of red, right of blue.') +
-    ' When the mint arrow appears, release briefly and turn the other way before it fades. Brake and turn for a quick pivot.'
+    ' Hold a turn, release briefly, then turn the other way to link. Brake and turn for a quick pivot.'
   $('resume').hidden = false
 }
 function resume() {
@@ -129,7 +127,6 @@ function hud() {
   const p = run.player,
     d = -p.z,
     g = course.gates[run.next]
-  $('progress').style.width = Math.min(100, (d / course.length) * 100) + '%'
   $('time').textContent = run.total.toFixed(2) + ' s'
   $('stats').textContent =
     run.passed +
@@ -146,11 +143,6 @@ function hud() {
   const mph = Math.round(p.speed * 2.236936)
   $('speed').textContent = mph
   $('zone').textContent = course.getZoneName(p.z)
-  $('meter').style.strokeDasharray = Math.min(100, mph / 1.04) + ' 100'
-  const action = p.grounded ? p.technique : 'Air'
-  $('angle').textContent = action.toUpperCase()
-  $('angle').dataset.action = action
-  $('edgeFill').style.transform = 'scaleX(' + p.carveEnergy + ')'
   let hint = course.getZoneName(p.z)
   if (g && g.z * -1 - d < 90)
     hint =
@@ -179,19 +171,8 @@ function hud() {
       hint = 'Jump ahead  ·  Line up'
     if (!p.grounded) hint = 'Airborne'
   }
-  if (sprint && d < 70 && !run.links && p.grounded) {
-    hint =
-      action === 'Switch'
-        ? 'Turn the other way'
-        : action === 'Loaded'
-          ? 'Release briefly'
-          : action === 'Skid'
-            ? 'Release before switching'
-            : 'Hold a turn to load the edge'
-  }
   $('hint').textContent = hint
   $('flash').hidden = run.frames >= until
-  updateCue(run, view.anchor)
   edgeAudio.update(run)
 }
 function frame(now) {
