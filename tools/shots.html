@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Skidle screenshot harness</title>
+  <link rel="stylesheet" href="../style.css" />
+  <canvas id="sky"></canvas><canvas id="game"></canvas>
+  <script src="../vendor/three.min.js"></script>
+  <script type="module">
+    // Renders one frame of a course at a given distance for visual review.
+    // Usage: shots.html?course=comet|sunridge|sprint&d=metres&x=offset&intro=1
+    import { cometPass } from '../src/levels/Comet.mjs'
+    import { sunridge } from '../src/levels/Sunridge.mjs'
+    import { momentum } from '../src/player/SkiController.mjs'
+    import { Run } from '../src/race/Run.mjs'
+    import { world } from '../src/view/World.mjs'
+    const q = new URLSearchParams(location.search)
+    const name = q.get('course') || 'comet'
+    const course = name === 'comet' ? cometPass() : sunridge(name === 'sprint')
+    const d = +(q.get('d') || 0)
+    const mid = (s) => course.center?.(s) ?? 0
+    const run = new Run(course, null, momentum)
+    const p = run.player
+    p.z = -d
+    p.x = mid(d) + +(q.get('x') || 0)
+    p.y = course.getTerrainHeight(p.x, p.z)
+    p.heading = p.velAngle = Math.atan2(mid(d + 12) - mid(d), 12)
+    p.speed = 20
+    const t0 = performance.now()
+    const view = world(course)
+    window.buildMs = performance.now() - t0
+    view.draw(run, 0, q.get('intro') === '1')
+    document.title = 'ready'
+  </script>
+</html>

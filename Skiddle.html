@@ -779,6 +779,75 @@ function createEdgeAudio(button) {
 }
 
 
+// Scenery for Comet Pass, written as plain data for the graphics library.
+function cometPassArt({ length, center, pads, jumps, gates }) {
+  const placements = [
+    { prop: 'startGate', d: 6, x: 0, half: 6 },
+    { prop: 'finishArch', d: length, x: 0, half: 18 },
+    {
+      prop: 'trackBarrier',
+      from: 0,
+      to: length + 1,
+      offset: 14,
+      accent: { from: 575, to: 768, color: 'teal' },
+    },
+  ]
+  for (const g of gates) {
+    placements.push({ prop: 'ringArch', d: -g.z, x: g.x })
+    if (g.alternate != null)
+      placements.push({ prop: 'ringArch', d: -g.z, x: g.alternate })
+  }
+  for (const { x, d } of pads) placements.push({ prop: 'boostPad', d, x })
+  for (const d of jumps) placements.push({ prop: 'jumpRamp', d, x: center(d) })
+  // Chevrons on the outside of every sharp bend, pointing into the turn.
+  for (let d = 0; d < length; d += 12)
+    for (const side of [-1, 1])
+      if (side * (center(d + 25) - center(d)) < -3)
+        placements.push({
+          prop: 'chevronSign',
+          d,
+          x: center(d) + side * 14,
+          dir: -side,
+        })
+  for (let d = 580; d < 761; d += 10)
+    placements.push({
+      prop: 'tunnelArch',
+      d,
+      x: center(d),
+      color: d % 20 ? 'teal' : 'lilac',
+    })
+  // The twin spires split the lane around the fork.
+  for (let d = 901; d < 952; d += 7)
+    placements.push({
+      prop: 'crystal',
+      d,
+      x: 0,
+      size: 11 + 7 * Math.cos(d) ** 2,
+      color: 0x663aca,
+    })
+  for (let d = 12; d < length; d += 21)
+    for (const sign of [-1, 1])
+      placements.push({
+        prop: 'crystal',
+        d,
+        x: center(d) + sign * (20 + 3 * Math.sin(d)),
+        size: 10 + 6 * Math.sin(d * sign),
+        color: d % 2 ? 0x3dd5ed : 0x8b79ff,
+      })
+  return {
+    theme: 'comet',
+    terrain: { width: 48, pisteHalf: 14 },
+    scatter: [
+      { prop: 'pine', count: 22, offset: [25, 44], vary: { h: [6, 15] }, from: 0 },
+      { prop: 'rock', count: 2, offset: [17, 30], vary: { s: [0.6, 1.5] }, from: 10, seed: 3 },
+      { prop: 'pistePole', every: 20, phase: 10, offset: [18, 18], from: 10, set: { color: 'coral' } },
+    ],
+    placements,
+  }
+}
+
+
+
 // Comet Pass. Distances and lateral offsets are in metres.
 function cometPass() {
   const length = 1340
@@ -875,7 +944,7 @@ function cometPass() {
     [1180, 'Comet Jump'],
     [Infinity, 'Home Stretch'],
   ]
-  return {
+  const level = {
     name: 'Comet Pass',
     length,
     center,
@@ -897,7 +966,40 @@ function cometPass() {
     getZoneName: (z) => zones.find(([end]) => -z < end)[1],
     canLaunch: () => false,
   }
+  level.art = cometPassArt(level)
+  return level
 }
+
+
+// Scenery for Sunridge, written as plain data for the graphics library.
+// Gameplay objects (gates, glade trees, rollers) come from the level so the
+// art always matches what the race logic checks.
+function sunridgeArt({ length, gates, trees, rollers }) {
+  return {
+    theme: 'alpineDay',
+    terrain: { width: 64, pisteHalf: 18 },
+    scatter: [
+      { prop: 'pine', count: 30, offset: [24, 44], vary: { h: [5, 15] }, from: 0 },
+      { prop: 'pine', count: 14, offset: [44, 62], vary: { h: [9, 18] }, from: -40, seed: 5 },
+      { prop: 'rock', count: 2, offset: [21, 36], vary: { s: [0.5, 1.6] }, from: 10, seed: 9 },
+      { prop: 'pistePole', every: 20, phase: 10, offset: [18, 18], from: 10 },
+    ],
+    placements: [
+      { prop: 'startGate', d: 6, x: 0, half: 6 },
+      { prop: 'finishArch', d: length, x: 0, half: 18 },
+      ...gates.map((g) => ({
+        prop: 'slalomGate',
+        d: -g.z,
+        x: g.x,
+        side: g.side,
+        color: g.side === 'LEFT' ? 'red' : 'blue',
+      })),
+      ...trees.map((t) => ({ prop: 'pine', d: -t.z, x: t.x, h: 7.5 })),
+      ...rollers.map((d) => ({ prop: 'crestLine', d, x: 0 })),
+    ],
+  }
+}
+
 
 
 const COURSE_LENGTH = 1120
@@ -1026,7 +1128,7 @@ const trees = [-13, -8, -17, -11, -7, -16, -10].map((x, i) => ({
   r: 0.85,
 }))
 function sunridge(sprint = false) {
-  return {
+  const level = {
     name: sprint ? 'Slalom sprint' : 'Sunridge',
     length: sprint ? 400 : COURSE_LENGTH,
     gates: GATES_DATA,
@@ -1040,6 +1142,8 @@ function sunridge(sprint = false) {
     WORLD_HALF_WIDTH,
     canLaunch: (d) => d > 585 && d < 755,
   }
+  level.art = sunridgeArt(level)
+  return level
 }
 
 
@@ -1652,501 +1756,1104 @@ class FollowCamera {
 }
 
 
-// One opaque mesh per chunk, including the race furniture and track decals.
-function addCometArt(group, c, start) {
-  const pos = [],
-    rgb = [],
-    indices = [],
-    h = c.getTerrainHeight,
-    mid = c.center
-  const inChunk = (d) => d >= start && d < start + 80
-  const gold = 0xffbc18,
-    ink = 0x232450,
-    coral = 0xff3158,
-    teal = 0x00eacf,
-    white = 0xfffcde
-  function quad(a, b, u, v, color) {
-    const k = pos.length / 3,
-      col = new THREE.Color(color)
-    for (const p of [a, b, u, v]) {
-      pos.push(...p)
-      rgb.push(col.r, col.g, col.b)
-    }
-    indices.push(k, k + 1, k + 2, k, k + 2, k + 3)
+// Merges many small shapes into one vertex-coloured mesh, so each streamed
+// chunk costs one draw call per material layer.
+
+const protoCache = new Map()
+
+// Shared, non-indexed prototype shapes with normals. Every shape sits on y = 0
+// unless noted, so props can be stacked by height.
+function prototype(key) {
+  if (protoCache.has(key)) return protoCache.get(key)
+  const [kind, ...args] = key.split(':')
+  const n = args.map(Number)
+  let geo
+  if (kind === 'box') geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
+  else if (kind === 'cone')
+    geo = new THREE.ConeGeometry(1, 1, n[0] || 7, 1, true).translate(0, 0.5, 0)
+  else if (kind === 'cyl')
+    geo = new THREE.CylinderGeometry(1, 1, 1, n[0] || 8, 1, false).translate(
+      0,
+      0.5,
+      0,
+    )
+  else if (kind === 'rock') geo = new THREE.DodecahedronGeometry(1, 0)
+  else if (kind === 'ball') geo = new THREE.SphereGeometry(1, n[0] || 8, 6)
+  else if (kind === 'torus')
+    geo = new THREE.TorusGeometry(1, n[0] || 0.06, 6, n[1] || 24, Math.PI)
+  else throw new Error('Unknown prototype ' + key)
+  geo = geo.index ? geo.toNonIndexed() : geo
+  geo.computeVertexNormals()
+  if (kind === 'rock') faceNormals(geo)
+  protoCache.set(key, geo)
+  return geo
+}
+
+function faceNormals(geo) {
+  const p = geo.attributes.position,
+    nAttr = geo.attributes.normal
+  const a = new THREE.Vector3(),
+    b = new THREE.Vector3(),
+    c = new THREE.Vector3()
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i)
+    b.fromBufferAttribute(p, i + 1)
+    c.fromBufferAttribute(p, i + 2)
+    c.sub(b).cross(a.sub(b)).normalize()
+    for (let k = 0; k < 3; k++) nAttr.setXYZ(i + k, c.x, c.y, c.z)
   }
-  function ground(x, d, y = 0.085) {
-    return [x, h(x, -d) + y, -d]
+}
+
+const tmpV = new THREE.Vector3(),
+  tmpN = new THREE.Vector3(),
+  tmpNormalMatrix = new THREE.Matrix3(),
+  tmpColor = new THREE.Color(),
+  tmpObject = new THREE.Object3D()
+
+class MeshBuilder {
+  constructor() {
+    this.pos = []
+    this.nrm = []
+    this.col = []
   }
-  function arch(x, d, r, width, color, segments = 26, deep = 0.45) {
-    const y = h(x, -d)
-    function point(i, radius, back = 0) {
-      const a = (Math.PI * i) / segments
-      return [
-        x + radius * Math.cos(a),
-        y - 0.03 + radius * Math.sin(a) * 1.22,
-        -d - back,
-      ]
-    }
-    for (let i = 0; i < segments; i++) {
-      const a = point(i, r),
-        b = point(i + 1, r)
-      quad(
-        a,
-        b,
-        point(i + 1, r + width),
-        point(i, r + width),
-        color === gold && i % 5 === 0 ? white : color,
-      )
-      quad(
-        a,
-        b,
-        point(i + 1, r, deep),
-        point(i, r, deep),
-        color === gold ? 0xe96014 : ink,
-      )
-    }
+  get empty() {
+    return !this.pos.length
   }
-  for (const g of c.gates)
-    if (inChunk(-g.z)) {
-      arch(g.x, -g.z, 4.5, 0.52, gold)
-      if (g.alternate != null) arch(g.alternate, -g.z, 4.5, 0.52, gold)
-    }
-  for (const { x, d } of c.pads)
-    if (inChunk(d)) {
-      for (let j = -4; j < 4; j++)
-        for (let i = -3; i < 3; i++)
-          quad(
-            ground(x + i * 1.1, d + j),
-            ground(x + (i + 1) * 1.1, d + j),
-            ground(x + (i + 1) * 1.1, d + j + 1),
-            ground(x + i * 1.1, d + j + 1),
-            j === -4 || j === 3 ? teal : 0x5924eb,
-          )
-      for (const j of [-2.4, -0.2, 2])
-        for (const side of [-1, 1]) {
-          const a = x + side * 2.8
-          quad(
-            ground(a, d + j - 1, 0.14),
-            ground(x, d + j + 0.35, 0.14),
-            ground(x, d + j + 1.26, 0.14),
-            ground(a, d + j, 0.14),
-            teal,
-          )
-        }
-    }
-  for (
-    let d = Math.max(0, start);
-    d < Math.min(start + 80, c.length + 1);
-    d++
-  ) {
-    for (const side of [-1, 1]) {
-      const x = mid(d) + side * 14,
-        b = mid(d + 1) + side * 14
-      const color = Math.floor(d / 4) % 2 ? white : coral
-      quad(
-        ground(x, d),
-        ground(b, d + 1),
-        ground(b + side * 1.35, d + 1),
-        ground(x + side * 1.35, d),
-        color,
-      )
-      quad(
-        ground(x + side * 1.35, d),
-        ground(b + side * 1.35, d + 1),
-        ground(b + side * 1.35, d + 1, 1),
-        ground(x + side * 1.35, d, 1),
-        d > 575 && d < 768 ? teal : ink,
-      )
-      if (d % 12 === 0) {
-        const turn = mid(d + 25) - mid(d)
-        if (side * turn < -3) {
-          const sx = x,
-            sy = h(x, -d) + 2.4,
-            dir = -side
-          const pt = (u, v) => [sx + u * dir, sy + v, -d + u * 0.48]
-          quad(
-            pt(-1.65, -1.35),
-            pt(1.65, -1.35),
-            pt(1.65, 1.35),
-            pt(-1.65, 1.35),
-            ink,
-          )
-          for (const k of [-1, 1])
-            quad(
-              pt(-1, k * 1.1).map((n, i) => (i === 2 ? n + 0.09 : n)),
-              [sx, sy, -d + 0.09],
-              [sx + dir * 1.16, sy, -d + 0.65],
-              [sx + dir * 0.16, sy + k * 1.1, -d + 0.17],
-              gold,
-            )
-        }
-      }
-    }
-    for (const lip of c.jumps)
-      if (d >= lip - 16 && d < lip) {
-        for (let i = -14; i < 14; i++) {
-          quad(
-            ground(mid(d) + i, d, 0.1),
-            ground(mid(d) + i + 1, d, 0.1),
-            ground(mid(d + 1) + i + 1, d + 1, 0.1),
-            ground(mid(d + 1) + i, d + 1, 0.1),
-            (d + Math.abs(i)) % 5 === 0 ? white : coral,
-          )
-        }
-      }
-    if (d >= 580 && d < 761 && d % 10 === 0)
-      arch(mid(d), d, 16, 1.35, d % 20 ? teal : 0x6255fe, 12, 4)
+  // Append a prototype placed by { x, y, z, sx, sy, sz, rx, ry, rz }.
+  // shade(localPosition, colour) may tint each vertex, for gradients and bands.
+  shape(key, t, color, shade) {
+    tmpObject.position.set(t.x || 0, t.y || 0, t.z || 0)
+    tmpObject.rotation.set(t.rx || 0, t.ry || 0, t.rz || 0, 'YXZ')
+    const s = t.s ?? 1
+    tmpObject.scale.set(t.sx ?? s, t.sy ?? s, t.sz ?? s)
+    tmpObject.updateMatrix()
+    this.geometry(prototype(key), tmpObject.matrix, color, shade)
   }
-  function crystal(x, d, size, color) {
-    const y = h(x, -d) - 1
-    for (let j = 0; j < 6; j++) {
-      function point(n, f, r) {
-        const a = (n * Math.PI) / 3
-        return [x + Math.cos(a) * r, y + size * f, -d + Math.sin(a) * r]
-      }
-      const tint = new THREE.Color(color).multiplyScalar(0.56 + 0.085 * j)
-      quad(
-        point(j, 0, 3.7),
-        point(j + 1, 0, 3.7),
-        point(j + 1, 0.66, 2.8),
-        point(j, 0.66, 2.8),
-        tint,
-      )
-      quad(
-        point(j, 0.66, 2.8),
-        point(j + 1, 0.66, 2.8),
-        point(j + 1, 1, 0.1),
-        point(j, 1, 0.1),
-        tint.lerp(new THREE.Color(white), 0.44),
-      )
+  geometry(geo, matrix, color, shade) {
+    const p = geo.attributes.position,
+      nAttr = geo.attributes.normal
+    tmpNormalMatrix.getNormalMatrix(matrix)
+    const base = new THREE.Color(color)
+    for (let i = 0; i < p.count; i++) {
+      tmpV.fromBufferAttribute(p, i)
+      tmpColor.copy(base)
+      if (shade) shade(tmpV, tmpColor)
+      tmpN.fromBufferAttribute(nAttr, i).applyMatrix3(tmpNormalMatrix).normalize()
+      tmpV.applyMatrix4(matrix)
+      this.pos.push(tmpV.x, tmpV.y, tmpV.z)
+      this.nrm.push(tmpN.x, tmpN.y, tmpN.z)
+      this.col.push(tmpColor.r, tmpColor.g, tmpColor.b)
     }
   }
-  for (let d = 901; d < 952; d += 7)
-    if (inChunk(d)) crystal(0, d, 11 + 7 * Math.cos(d) ** 2, 0x663aca)
-  for (let d = 12; d < c.length; d += 21)
-    if (inChunk(d))
-      for (const sign of [-1, 1]) {
-        crystal(
-          mid(d) + sign * (20 + 3 * Math.sin(d)),
-          d,
-          10 + 6 * Math.sin(d * sign),
-          d % 2 ? 0x3dd5ed : 0x8b79ff,
+  tri(a, b, c, color) {
+    const col = color instanceof THREE.Color ? color : new THREE.Color(color)
+    const ab = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+    const ac = new THREE.Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2])
+    const nrm = ab.cross(ac).normalize()
+    if (nrm.y < -0.2) nrm.negate()
+    for (const v of [a, b, c]) {
+      this.pos.push(v[0], v[1], v[2])
+      this.nrm.push(nrm.x, nrm.y, nrm.z)
+      this.col.push(col.r, col.g, col.b)
+    }
+  }
+  quad(a, b, c, d, color) {
+    this.tri(a, b, c, color)
+    this.tri(a, c, d, color)
+  }
+  build(material) {
+    if (this.empty) return null
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3))
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3))
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3))
+    geo.computeBoundingSphere()
+    return new THREE.Mesh(geo, material)
+  }
+}
+
+
+// The prop catalog. Each builder draws one placement into a chunk context.
+// A placement is plain data: { prop, d, x | offset, ...params }, where d is the
+// downhill distance in metres and x is the lateral position (positive right).
+// Ranged props such as barriers use { from, to } instead of d and are called
+// once per chunk with ctx.from and ctx.to clipped to that chunk.
+//
+// ctx: { h(x, d), mid(d), lit, glow, shade, color(name), rand(), blob(...),
+//        ground(x, d, lift), from, to }
+// lit and glow are MeshBuilders: lit is shaded by the sun, glow ignores light.
+
+const props = {}
+
+// Register a builder. A level designer can list props.* to offer a palette.
+// extent(placement) returns [from, to] for props that span several metres.
+function defineProp(name, build, defaults = {}, extent) {
+  props[name] = { build, defaults, extent }
+}
+
+const TAU = Math.PI * 2
+
+defineProp(
+  'pine',
+  (ctx, p) => {
+    const { x, d, h: size } = p
+    const y = ctx.h(x, d) - 0.15,
+      z = -d
+    const tones = ctx.color('pine')
+    const tone = new THREE.Color(tones[Math.floor(ctx.rand() * tones.length)])
+    const dark = tone.clone().multiplyScalar(0.62)
+    const spin = ctx.rand() * TAU,
+      lean = (ctx.rand() - 0.5) * 0.06
+    ctx.lit.shape(
+      'cyl:6',
+      { x, y, z, sx: 0.055 * size, sy: 0.3 * size, sz: 0.055 * size },
+      ctx.color('bark'),
+    )
+    const tiers = p.tiers
+    for (let k = 0; k < tiers; k++) {
+      const t = k / tiers
+      const radius = size * (0.31 - t * 0.21) * (0.92 + ctx.rand() * 0.16)
+      const tall = size * (0.44 - t * 0.12),
+        base = y + size * (0.13 + t * 0.66)
+      const pose = { x, y: base, z, sx: radius, sy: tall, sz: radius, ry: spin + k, rz: lean }
+      ctx.lit.shape('cone:8', pose, tone, (v, c) => c.lerp(dark, (1 - v.y) * 0.7))
+      if (p.snow > 0) {
+        const f = 0.42 + p.snow * 0.18
+        ctx.lit.shape(
+          'cone:6',
+          {
+            ...pose,
+            y: base + tall * (1 - f) + 0.02 * size,
+            sx: radius * f * 1.1,
+            sy: tall * f,
+            sz: radius * f * 1.1,
+            ry: spin + k * 2.1,
+          },
+          ctx.color('pineSnow'),
         )
       }
-  if (!pos.length) return
+    }
+    ctx.blob(x - size * 0.26, d - size * 0.2, size * 0.16, size * 0.42)
+  },
+  { h: 8, tiers: 4, snow: 1 },
+)
+
+defineProp(
+  'rock',
+  (ctx, p) => {
+    const { x, d, s } = p,
+      y = ctx.h(x, d)
+    const stone = ctx.color('rock'),
+      snow = new THREE.Color(ctx.color('pineSnow'))
+    // A small cluster of boulders, dusted with snow on their upper faces.
+    const parts = 1 + Math.floor(ctx.rand() * 3)
+    for (let k = 0; k < parts; k++) {
+      const r = s * (k ? 0.45 + ctx.rand() * 0.3 : 1)
+      const ox = k ? (ctx.rand() - 0.5) * s * 2.2 : 0,
+        od = k ? (ctx.rand() - 0.5) * s * 1.6 : 0
+      ctx.lit.shape(
+        'rock',
+        { x: x + ox, y: ctx.h(x + ox, d + od) + r * 0.25, z: -d - od, sx: r * 1.15, sy: r * 0.85, sz: r, ry: ctx.rand() * TAU, rx: (ctx.rand() - 0.5) * 0.5 },
+        stone,
+        (v, c) => {
+          if (v.y > 0.35) c.lerp(snow, 0.85)
+        },
+      )
+    }
+    ctx.blob(x - s * 0.5, d - s * 0.3, s * 1.1, s * 1.5)
+  },
+  { s: 1.2 },
+)
+
+defineProp(
+  'pistePole',
+  (ctx, p) => {
+    const { x, d } = p,
+      y = ctx.h(x, d),
+      z = -d
+    ctx.lit.shape('cyl:6', { x, y, z, sx: 0.05, sy: 1.95, sz: 0.05 }, ctx.color('pole'))
+    ctx.lit.shape('cyl:6', { x, y: y + 1.4, z, sx: 0.075, sy: 0.5, sz: 0.075 }, ctx.color(p.color))
+  },
+  { color: 'orange' },
+)
+
+defineProp(
+  'slalomGate',
+  (ctx, p) => {
+    const { x, d } = p,
+      z = -d
+    const dir = p.side === 'LEFT' ? 1 : -1
+    const col = ctx.color(p.color),
+      white = ctx.color('white')
+    const outer = x + dir * 2.3
+    for (const px of [x, outer]) {
+      const y = ctx.h(px, d)
+      ctx.lit.shape('cyl:8', { x: px, y: y - 0.2, z, sx: 0.06, sy: 3.45, sz: 0.06 }, col)
+      ctx.lit.shape('cyl:8', { x: px, y: y + 3.25, z, sx: 0.065, sy: 0.18, sz: 0.065 }, white)
+      ctx.lit.shape('cyl:8', { x: px, y: y - 0.05, z, sx: 0.32, sy: 0.12, sz: 0.32 }, ctx.color('pineSnow'))
+    }
+    const y = Math.max(ctx.h(x, d), ctx.h(outer, d))
+    const cx = (x + outer) / 2
+    ctx.glow.shape('box', { x: cx, y: y + 1.85, z, sx: 2.3, sy: 1.15, sz: 0.06 }, col)
+    ctx.glow.shape('box', { x: cx, y: y + 3, z, sx: 2.3, sy: 0.2, sz: 0.06 }, white)
+    ctx.blob(cx - 0.8, d - 0.4, 1.4, 0.35, 0)
+  },
+  { side: 'LEFT', color: 'red' },
+)
+
+defineProp(
+  'ringArch',
+  (ctx, p) => {
+    const { x, d, r } = p,
+      y = ctx.h(x, d) - 0.05,
+      z = -d
+    const gold = new THREE.Color(ctx.color(p.color)),
+      band = new THREE.Color(ctx.color('cream')),
+      deep = new THREE.Color(ctx.color('goldDeep'))
+    // Unlit so the race line reads at any distance; shade by hand instead.
+    ctx.glow.shape(
+      'torus:0.11:36',
+      { x, y, z, s: r + 0.3, sy: (r + 0.3) * 1.22 },
+      gold,
+      (v, c) => {
+        const seg = Math.floor((Math.atan2(v.y, v.x) / Math.PI) * 15)
+        if (seg % 3 === 1) c.copy(band)
+        else c.lerp(deep, Math.max(0, -v.z * 6) + (v.y < 0.3 ? 0.25 : 0))
+      },
+    )
+    ctx.glow.shape(
+      'torus:0.06:36',
+      { x, y, z: z - 0.45, s: r + 0.3, sy: (r + 0.3) * 1.22 },
+      deep,
+    )
+    for (const side of [-1, 1]) {
+      const fx = x + side * (r + 0.3)
+      ctx.lit.shape('box', { x: fx, y: ctx.h(fx, d) - 0.2, z: z - 0.2, sx: 0.9, sy: 0.55, sz: 1 }, ctx.color('ink'))
+    }
+  },
+  { r: 4.5, color: 'gold' },
+)
+
+defineProp(
+  'tunnelArch',
+  (ctx, p) => {
+    const { x, d, r, width, depth } = p,
+      y = ctx.h(x, d),
+      z = -d,
+      segs = 14
+    const face = ctx.color(p.color),
+      inner = ctx.color('ink')
+    const pt = (i, radius, back) => {
+      const a = (Math.PI * i) / segs
+      return [x + radius * Math.cos(a), y - 0.6 + radius * Math.sin(a) * 1.05, z - back]
+    }
+    for (let i = 0; i < segs; i++) {
+      const R = r + width
+      ctx.lit.quad(pt(i, r, 0), pt(i + 1, r, 0), pt(i + 1, R, 0), pt(i, R, 0), face)
+      ctx.lit.quad(pt(i, r, 0), pt(i, r, depth), pt(i + 1, r, depth), pt(i + 1, r, 0), inner)
+      ctx.lit.quad(pt(i, R, 0), pt(i + 1, R, 0), pt(i + 1, R, depth), pt(i, R, depth), face)
+      ctx.lit.quad(pt(i, r, depth), pt(i, R, depth), pt(i + 1, R, depth), pt(i + 1, r, depth), inner)
+    }
+  },
+  { r: 16, width: 1.35, depth: 4, color: 'teal' },
+)
+
+defineProp(
+  'boostPad',
+  (ctx, p) => {
+    const { x, d } = p
+    const g = (u, v, lift = 0.09) => ctx.ground(x + u, d + v, lift)
+    const edge = ctx.color('teal'),
+      fill = ctx.color('violet')
+    for (let j = -4; j < 4; j++)
+      for (let i = -3; i < 3; i++)
+        ctx.glow.quad(
+          g(i * 1.1, j),
+          g((i + 1) * 1.1, j),
+          g((i + 1) * 1.1, j + 1),
+          g(i * 1.1, j + 1),
+          j === -4 || j === 3 ? edge : fill,
+        )
+    for (const v of [-2.4, -0.2, 2])
+      for (const side of [-1, 1])
+        ctx.glow.quad(
+          g(side * 2.8, v - 1, 0.14),
+          g(0, v + 0.35, 0.14),
+          g(0, v + 1.26, 0.14),
+          g(side * 2.8, v, 0.14),
+          edge,
+        )
+  },
+  {},
+)
+
+// Paint for a kicker. d is the lip; the paint covers the run-up.
+defineProp(
+  'jumpRamp',
+  (ctx, p) => {
+    const { d: lip, length, half } = p
+    const a = ctx.color('coral'),
+      b = ctx.color('cream')
+    for (let d = Math.ceil(ctx.from); d < ctx.to; d++)
+      for (let i = -half; i < half; i++) {
+        const m0 = ctx.mid(d),
+          m1 = ctx.mid(d + 1)
+        ctx.lit.quad(
+          ctx.ground(m0 + i, d, 0.1),
+          ctx.ground(m0 + i + 1, d, 0.1),
+          ctx.ground(m1 + i + 1, d + 1, 0.1),
+          ctx.ground(m1 + i, d + 1, 0.1),
+          (d + Math.abs(i)) % 5 === 0 ? b : a,
+        )
+      }
+    if (lip >= ctx.chunkStart && lip < ctx.chunkEnd)
+      for (const side of [-1, 1]) {
+        const fx = ctx.mid(lip) + side * (half + 0.6),
+          y = ctx.h(fx, lip)
+        ctx.lit.shape('cyl:6', { x: fx, y, z: -lip, sx: 0.07, sy: 3.2, sz: 0.07 }, ctx.color('ink'))
+        ctx.glow.tri([fx, y + 3.1, -lip], [fx, y + 2.1, -lip], [fx - side * 1.4, y + 2.6, -lip], a)
+      }
+  },
+  { length: 16, half: 14 },
+  (p) => [p.d - p.length, p.d],
+)
+
+// A low wall that follows the course centre line between from and to.
+defineProp(
+  'trackBarrier',
+  (ctx, p) => {
+    const colors = p.colors.map(ctx.color)
+    for (let d = Math.ceil(ctx.from); d < ctx.to; d++)
+      for (const side of p.sides) {
+        const x = ctx.mid(d) + side * p.offset,
+          b = ctx.mid(d + 1) + side * p.offset
+        const out = side * p.width
+        const col = colors[Math.floor(d / p.stripe) % colors.length]
+        ctx.glow.quad(
+          ctx.ground(x, d),
+          ctx.ground(b, d + 1),
+          ctx.ground(b + out, d + 1),
+          ctx.ground(x + out, d),
+          col,
+        )
+        const accent = p.accent && d > p.accent.from && d < p.accent.to
+        ctx.lit.quad(
+          ctx.ground(x + out, d),
+          ctx.ground(b + out, d + 1),
+          ctx.ground(b + out, d + 1, p.height),
+          ctx.ground(x + out, d, p.height),
+          ctx.color(accent ? p.accent.color : p.wall),
+        )
+      }
+  },
+  { offset: 14, width: 1.35, height: 1, stripe: 4, sides: [-1, 1], colors: ['coral', 'cream'], wall: 'ink' },
+)
+
+// A turn arrow. dir = 1 points right, -1 points left.
+defineProp(
+  'chevronSign',
+  (ctx, p) => {
+    const { x, d, dir } = p,
+      sy = ctx.h(x, d) + 2.4,
+      z = -d
+    const pt = (u, v, w = 0) => [x + u * dir, sy + v, z + u * 0.48 + w]
+    ctx.lit.quad(pt(-1.65, -1.35), pt(1.65, -1.35), pt(1.65, 1.35), pt(-1.65, 1.35), ctx.color('ink'))
+    for (const leg of [-1, 1])
+      ctx.lit.shape('cyl:6', { x: x + leg * dir * 1.2, y: sy - 2.6, z: z + leg * 0.58, sx: 0.08, sy: 1.4, sz: 0.08 }, ctx.color('ink'))
+    const gold = ctx.color(p.color)
+    for (const off of [-0.55, 0.45])
+      for (const k of [-1, 1])
+        ctx.glow.quad(
+          pt(off - 0.5, k * 1.05, 0.09),
+          pt(off + 0.25, 0, 0.09),
+          pt(off + 0.75, 0, 0.09),
+          pt(off, k * 1.05, 0.09),
+          gold,
+        )
+  },
+  { dir: 1, color: 'gold' },
+)
+
+defineProp(
+  'crystal',
+  (ctx, p) => {
+    const { x, d, size } = p,
+      y = ctx.h(x, d) - 1,
+      z = -d
+    const base = new THREE.Color(ctx.color(p.color)),
+      light = new THREE.Color(0xffffff)
+    const twist = ctx.rand() * TAU
+    const point = (n, f, r) => {
+      const a = (n * Math.PI) / 3 + twist
+      return [x + Math.cos(a) * r, y + size * f, z + Math.sin(a) * r]
+    }
+    const w = p.width
+    for (let j = 0; j < 6; j++) {
+      const tint = base.clone().multiplyScalar(0.7 + 0.06 * j)
+      ctx.lit.quad(point(j, 0, w), point(j + 1, 0, w), point(j + 1, 0.66, w * 0.76), point(j, 0.66, w * 0.76), tint)
+      ctx.lit.quad(
+        point(j, 0.66, w * 0.76),
+        point(j + 1, 0.66, w * 0.76),
+        point(j + 1, 1, 0.1),
+        point(j, 1, 0.1),
+        tint.clone().lerp(light, 0.4),
+      )
+      // Bright rims on the vertical edges make the facets read as glassy.
+      const rim = base.clone().lerp(light, 0.55),
+        e = 0.05
+      ctx.glow.quad(point(j - e, 0, w * 1.01), point(j + e, 0, w * 1.01), point(j + e, 0.66, w * 0.77), point(j - e, 0.66, w * 0.77), rim)
+      ctx.glow.quad(point(j - e, 0.66, w * 0.77), point(j + e, 0.66, w * 0.77), point(j, 1, 0.11), point(j, 1, 0.11), rim)
+    }
+    ctx.blob(x - size * 0.2, d - size * 0.15, w * 1.2, size * 0.3)
+  },
+  { size: 10, width: 3.7, color: 'violet' },
+)
+
+defineProp(
+  'startGate',
+  (ctx, p) => {
+    const { x, d, half } = p,
+      y = ctx.h(x, d),
+      z = -d
+    const accent = ctx.color(p.color),
+      frame = ctx.color('navy')
+    for (const side of [-1, 1]) {
+      const px = x + side * half
+      ctx.lit.shape('box', { x: px, y: y - 0.3, z, sx: 0.45, sy: 4.8, sz: 0.45 }, frame)
+      ctx.glow.shape('box', { x: px, y: y - 0.2, z, sx: 0.7, sy: 2.4, sz: 0.75 }, accent)
+      for (let k = 0; k < 6; k++)
+        ctx.glow.shape(
+          'box',
+          { x: px + side * 0.6, y: y + 1.7 + k * 0.43, z, sx: 1.1, sy: 0.43, sz: 0.12 },
+          k % 2 ? ctx.color('white') : accent,
+        )
+    }
+    ctx.lit.shape('box', { x, y: y + 4.2, z, sx: half * 2 + 0.6, sy: 0.9, sz: 0.4 }, frame)
+    ctx.glow.shape('box', { x, y: y + 4.35, z: z + 0.22, sx: half * 2 - 0.6, sy: 0.5, sz: 0.05 }, accent)
+    ctx.lit.shape('box', { x, y: y + 0.65, z, sx: half * 2, sy: 0.08, sz: 0.08 }, ctx.color('white'))
+  },
+  { half: 6, color: 'orange' },
+)
+
+defineProp(
+  'finishArch',
+  (ctx, p) => {
+    const { x, d, half } = p,
+      y = ctx.h(x, d),
+      z = -d
+    const frame = ctx.color('navy'),
+      a = ctx.color(p.color),
+      b = ctx.color('white')
+    for (const side of [-1, 1]) {
+      const px = x + side * half
+      ctx.lit.shape('box', { x: px, y: y - 0.3, z, sx: 0.5, sy: 5.6, sz: 0.5 }, frame)
+      ctx.lit.shape('box', { x: px, y: y - 0.2, z, sx: 0.8, sy: 2.6, sz: 0.8 }, a)
+    }
+    ctx.lit.shape('box', { x, y: y + 4.3, z, sx: half * 2 + 0.8, sy: 1.3, sz: 0.5 }, frame)
+    for (let i = -half; i < half; i++)
+      for (const row of [0, 1])
+        ctx.glow.shape(
+          'box',
+          { x: x + i + 0.5, y: y + 4.4 + row * 0.55, z: z + 0.27, sx: 1, sy: 0.55, sz: 0.04 },
+          (i + row) % 2 ? b : a,
+        )
+    for (let i = -half; i < half; i += 2)
+      ctx.glow.quad(ctx.ground(x + i, d - 0.3), ctx.ground(x + i + 1, d - 0.3), ctx.ground(x + i + 1, d + 0.3), ctx.ground(x + i, d + 0.3), a)
+  },
+  { half: 18, color: 'orange' },
+)
+
+defineProp(
+  'crestLine',
+  (ctx, p) => {
+    const { d, half } = p,
+      col = ctx.color(p.color)
+    for (let i = -half; i < half; i += 1.25) {
+      const x = ctx.mid(d) + i
+      ctx.glow.quad(ctx.ground(x, d - 0.45, 0.07), ctx.ground(x + 1, d - 0.45, 0.07), ctx.ground(x + 1, d + 0.45, 0.07), ctx.ground(x, d + 0.45, 0.07), col)
+    }
+    for (const side of [-1, 1]) {
+      const fx = ctx.mid(d) + side * (half + 1.2),
+        y = ctx.h(fx, d)
+      ctx.lit.shape('cyl:6', { x: fx, y, z: -d, sx: 0.06, sy: 2.4, sz: 0.06 }, ctx.color('pole'))
+      ctx.glow.tri([fx, y + 2.35, -d], [fx, y + 1.65, -d], [fx - side * 1.1, y + 2, -d], col)
+    }
+  },
+  { half: 17, color: 'teal' },
+)
+
+
+// Deterministic randomness so every level looks identical on every visit.
+function randomStream(seed) {
+  let s = seed >>> 0
+  return () => (s = (Math.imul(1664525, s) + 1013904223) >>> 0) / 4294967296
+}
+
+// Smooth value noise in [0, 1] for snow and ice variation.
+function noise2(x, y) {
+  const xi = Math.floor(x),
+    yi = Math.floor(y),
+    xf = x - xi,
+    yf = y - yi
+  const u = xf * xf * (3 - 2 * xf),
+    v = yf * yf * (3 - 2 * yf)
+  const a = hash2(xi, yi),
+    b = hash2(xi + 1, yi),
+    c = hash2(xi, yi + 1),
+    d = hash2(xi + 1, yi + 1)
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
+}
+
+function hash2(x, y) {
+  let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)
+  n = Math.imul(n ^ (n >>> 13), 1274126177)
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296
+}
+
+
+
+
+// Snow texture shared by every chunk: fine grain plus groomer corduroy.
+function snowMaterial(snow) {
+  const size = 256,
+    data = new Uint8Array(size * size * 4)
+  const rand = randomStream(4242)
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const ribs = 0.5 + 0.5 * Math.sin((x / size) * Math.PI * 2 * 64)
+      let v = 1 - snow.grain * rand() - snow.corduroy * ribs
+      if (rand() > 0.997) v = 1
+      const i = (y * size + x) * 4
+      data[i] = data[i + 1] = data[i + 2] = Math.round(255 * v)
+      data[i + 3] = 255
+    }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat)
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.generateMipmaps = true
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  tex.magFilter = THREE.LinearFilter
+  tex.anisotropy = 8
+  tex.needsUpdate = true
+  return new THREE.MeshLambertMaterial({ vertexColors: true, map: tex })
+}
+
+// Lateral sample offsets: dense on the piste, coarser out on the banks.
+function terrainColumns(width) {
+  const xs = []
+  for (let x = -36; x <= 36; x += 1.5) xs.push(x)
+  let step = 3
+  for (let x = 36 + step; x < width + step; x += step, step = Math.min(8, step + 1)) {
+    xs.push(x)
+    xs.unshift(-x)
+  }
+  return xs
+}
+
+// Build the snow surface for distances [start, start + length).
+function buildTerrain(ctx, length) {
+  const { course, theme, mid, start, art } = ctx
+  const snow = theme.snow,
+    terrainArt = art.terrain || {}
+  const width = terrainArt.width ?? 60,
+    piste = terrainArt.pisteHalf ?? 18
+  const xs = terrainColumns(width),
+    cols = xs.length - 1
+  const pos = [],
+    nrm = [],
+    uv = [],
+    rgb = [],
+    indices = []
+  const normal = new THREE.Vector3(),
+    color = new THREE.Color()
+  const base = {
+    GROOMED: new THREE.Color(snow.groomed),
+    ICE: new THREE.Color(snow.ice),
+    POWDER: new THREE.Color(snow.powder),
+  }
+  const offPiste = new THREE.Color(snow.offPiste),
+    edgeLine = new THREE.Color(snow.edgeLine),
+    white = new THREE.Color(0xffffff)
+  for (let j = 0; j <= length; j++) {
+    const d = start + j,
+      z = -d,
+      m = mid(d)
+    for (let i = 0; i <= cols; i++) {
+      const x = m + xs[i],
+        type = course.getSurfaceType(x, z)
+      color.copy(base[type] || base.GROOMED)
+      const n = noise2(x * 0.08, d * 0.05)
+      if (type === 'ICE') {
+        // Long glassy streaks running downhill.
+        const streak = noise2(x * 0.7, d * 0.04)
+        color.lerp(white, 0.28 * streak * streak)
+        color.multiplyScalar(0.94 + 0.08 * n)
+      } else if (type === 'POWDER') {
+        const ripple = 0.5 + 0.5 * Math.sin(d * 0.8 + x * 0.3 + n * 5)
+        color.multiplyScalar(0.965 + 0.035 * ripple)
+      } else color.multiplyScalar(0.975 + 0.025 * n)
+      const band = Math.abs(xs[i])
+      if (band > piste)
+        color.lerp(offPiste, Math.min(0.6, (band - piste) * 0.035))
+      const edge = Math.max(0, 1 - Math.abs(band - piste) / 1.6)
+      if (edge) color.lerp(edgeLine, edge * 0.3)
+      course.getTerrainNormal(x, z, normal)
+      pos.push(x, course.getTerrainHeight(x, z), z)
+      nrm.push(normal.x, normal.y, normal.z)
+      uv.push(x / 10, z / 10)
+      rgb.push(color.r, color.g, color.b)
+      const k = j * (cols + 1) + i
+      if (i && j)
+        indices.push(k - cols - 2, k - cols - 1, k, k, k - 1, k - cols - 2)
+    }
+  }
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3))
   geo.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3))
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   geo.setIndex(indices)
-  group.add(
-    new THREE.Mesh(
-      geo,
-      new THREE.MeshBasicMaterial({
-        vertexColors: true,
-        side: THREE.DoubleSide,
-      }),
-    ),
-  )
+  geo.computeBoundingSphere()
+  return new THREE.Mesh(geo, ctx.materials.snow)
+}
+
+
+// A theme is the full look of a level: sky, light, fog, snow and palette.
+// Level art picks one by name and may override any field.
+
+const themes = {
+  alpineDay: {
+    sky: {
+      stops: [
+        [0, '#2f8fd0'],
+        [0.55, '#9fdcff'],
+        [0.86, '#e6f6ff'],
+        [1, '#fff3de'],
+      ],
+      horizon: 0.5,
+      sun: { x: 0.81, y: 0.13, size: 0.045, color: '#fffdf1', glow: '#fff4cf' },
+      clouds: { color: '#ffffff', count: 7, alpha: 0.5, band: [0.1, 0.3] },
+      ridges: [
+        { base: 0.27, amp: 0.15, freq: 5.3, seed: 341, lit: '#fbfdff', mid: '#cfe4f4', shade: '#9fc2df', snowline: 0.5 },
+        { base: 0.34, amp: 0.12, freq: 4.1, seed: 12, lit: '#e8f5fc', mid: '#a7c8e4', shade: '#7299c1', snowline: 0.35 },
+        { base: 0.42, amp: 0.08, freq: 3.2, seed: 97, lit: '#b6d6e8', mid: '#7ea7c8', shade: '#4f7fa6', snowline: 0.15, forest: '#3d6a8a' },
+      ],
+      mist: { from: 0.3, to: 0.53, color: '#e1f5ff' },
+    },
+    light: {
+      sun: { color: 0xfff1d6, intensity: 0.52, position: [7, 10, -4] },
+      sky: { color: 0xe2f0ff, ground: 0x8ea9d8, intensity: 0.68 },
+    },
+    fog: { color: 0xe1f5ff, near: 72, far: 245 },
+    snow: {
+      groomed: 0xf6faff,
+      ice: 0x7fd4f2,
+      powder: 0xdbe8f8,
+      offPiste: 0xb9d2ee,
+      edgeLine: 0x9cc9e6,
+      grain: 0.035,
+      corduroy: 0.022,
+    },
+    shadow: { color: 0x47689c, opacity: 0.2 },
+    palette: {
+      red: 0xf0303c,
+      blue: 0x1a5ef0,
+      orange: 0xff5a22,
+      navy: 0x162e4b,
+      white: 0xffffff,
+      teal: 0x1cc6ab,
+      bark: 0x4a3a3f,
+      pine: [0x173d55, 0x1f4f63, 0x286172],
+      pineSnow: 0xeaf6ff,
+      rock: 0x5d6f85,
+      pole: 0x29466a,
+    },
+  },
+  comet: {
+    sky: {
+      stops: [
+        [0, '#2a5fc4'],
+        [0.5, '#7fc8f4'],
+        [0.84, '#dff2ff'],
+        [1, '#ffe6f0'],
+      ],
+      horizon: 0.5,
+      sun: { x: 0.8, y: 0.14, size: 0.042, color: '#fffdf3', glow: '#ffe7c4' },
+      comet: { x: 0.24, y: 0.12, length: 0.22, angle: 0.42, color: '#fff6d8' },
+      clouds: { color: '#ffffff', count: 5, alpha: 0.4, band: [0.12, 0.28] },
+      ridges: [
+        { base: 0.26, amp: 0.17, freq: 4.4, seed: 5, lit: '#f6f4ff', mid: '#cfd2f2', shade: '#9ea6dc', snowline: 0.5 },
+        { base: 0.34, amp: 0.12, freq: 3.6, seed: 77, lit: '#e2e6fb', mid: '#a3acde', shade: '#7278c0', snowline: 0.3 },
+        { base: 0.42, amp: 0.07, freq: 2.7, seed: 31, lit: '#b8c4ec', mid: '#8a92cf', shade: '#5c5fa8', snowline: 0.12, forest: '#4c5799' },
+      ],
+      mist: { from: 0.3, to: 0.53, color: '#e4efff' },
+    },
+    light: {
+      sun: { color: 0xfff0dc, intensity: 0.52, position: [7, 10, -4] },
+      sky: { color: 0xe8ebff, ground: 0x9a9fe0, intensity: 0.68 },
+    },
+    fog: { color: 0xe4efff, near: 72, far: 245 },
+    snow: {
+      groomed: 0xf7f8ff,
+      ice: 0x6fd2f5,
+      powder: 0xdfe2fa,
+      offPiste: 0xc3c8ef,
+      edgeLine: 0xb4bdf0,
+      grain: 0.04,
+      corduroy: 0.02,
+    },
+    shadow: { color: 0x4c4f9c, opacity: 0.22 },
+    palette: {
+      gold: 0xffbc18,
+      goldDeep: 0xe96014,
+      ink: 0x232450,
+      coral: 0xff3158,
+      teal: 0x00eacf,
+      violet: 0x5924eb,
+      lilac: 0x6255fe,
+      cream: 0xfffcde,
+      orange: 0xff5022,
+      navy: 0x162e4b,
+      white: 0xffffff,
+      bark: 0x4a3a52,
+      pine: [0x1d3a60, 0x254a70, 0x2e5a80],
+      pineSnow: 0xeef0ff,
+      rock: 0x5e6390,
+      pole: 0x2c3168,
+    },
+  },
+}
+
+// Resolve a theme name or { base, ...overrides } into a full theme object.
+function resolveTheme(spec) {
+  if (typeof spec === 'string') return themes[spec]
+  const base = themes[spec.base || 'alpineDay']
+  const merged = {}
+  for (const k of new Set([...Object.keys(base), ...Object.keys(spec)])) {
+    if (k === 'base') continue
+    const a = base[k],
+      b = spec[k]
+    merged[k] =
+      b && typeof b === 'object' && !Array.isArray(b) ? { ...a, ...b } : b ?? a
+  }
+  return merged
 }
 
 
 
-function randomStream(seed) {
-  return () =>
-    (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+
+
+
+
+
+// Build a level's scenery from its art description.
+//
+// art = {
+//   theme: 'alpineDay' | { base, ...overrides },
+//   terrain: { width, pisteHalf },
+//   scatter: [{ prop, count | every, offset: [min, max], sides, from, to,
+//               vary: { param: [min, max] }, set: { param: value }, seed }],
+//   placements: [{ prop, d, x | offset, ...params } | { prop, from, to, ... }],
+// }
+//
+// Scenery streams in chunks of art.chunk metres (80 by default). Each chunk is
+// one terrain mesh plus at most three merged prop meshes. cull(distance, range)
+// shows only the chunks near the rider.
+function buildLevel(scene, course, art) {
+  const theme = resolveTheme(art.theme)
+  const size = art.chunk ?? 80
+  const materials = {
+    snow: snowMaterial(theme.snow),
+    lit: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+    glow: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+    shade: new THREE.MeshBasicMaterial({
+      color: theme.shadow.color,
+      transparent: true,
+      opacity: theme.shadow.opacity,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  }
+  const mid = (d) => course.center?.(d) ?? 0
+  const h = (x, d) => course.getTerrainHeight(x, -d)
+  const [sx, , sz] = theme.light.sun.position
+  const sunAngle = Math.atan2(sx, sz)
+  const items = (art.placements || []).map((p) => resolvePlacement(p, mid))
+  const chunks = []
+  for (let start = -size / 2; start < course.length + size; start += size) {
+    const end = start + size
+    const group = new THREE.Group()
+    const ctx = {
+      course,
+      art,
+      theme,
+      materials,
+      mid,
+      h,
+      start,
+      chunkStart: start,
+      chunkEnd: end,
+      lit: new MeshBuilder(),
+      glow: new MeshBuilder(),
+      shade: new MeshBuilder(),
+      rand: randomStream(9001 + start * 7),
+      color: (c) => (typeof c === 'string' ? theme.palette[c] ?? c : c),
+      ground: (x, d, lift = 0.085) => [x, h(x, d) + lift, -d],
+      blob(x, d, rShort, rLong, angle = sunAngle) {
+        const n = 10,
+          c = ctx.ground(x, d, 0.12)
+        let prev
+        for (let k = 0; k <= n; k++) {
+          const t = (k / n) * Math.PI * 2
+          const u = Math.cos(t) * rShort,
+            v = Math.sin(t) * rLong
+          const px = u * Math.cos(angle) - v * Math.sin(angle),
+            pd = u * Math.sin(angle) + v * Math.cos(angle)
+          const point = ctx.ground(x + px, d + pd, 0.12)
+          if (prev) ctx.shade.tri(c, prev, point, 0)
+          prev = point
+        }
+      },
+    }
+    group.add(buildTerrain(ctx, size))
+    const local = []
+    ;(art.scatter || []).forEach((rule, i) =>
+      local.push(...scatter(rule, i, start, end, course, mid)),
+    )
+    for (const item of [...items, ...local]) {
+      const def = props[item.prop]
+      if (!def) throw new Error('Unknown prop ' + item.prop)
+      const p = { ...def.defaults, ...item }
+      const [from, to] =
+        p.from != null ? [p.from, p.to] : def.extent ? def.extent(p) : [p.d, p.d]
+      if (to < start || from >= end || (from === to && from < start)) continue
+      ctx.from = Math.max(from, start)
+      ctx.to = Math.min(to, end)
+      def.build(ctx, p)
+    }
+    for (const [key, mat] of [
+      ['lit', materials.lit],
+      ['glow', materials.glow],
+      ['shade', materials.shade],
+    ]) {
+      const mesh = ctx[key].build(mat)
+      if (mesh) group.add(mesh)
+    }
+    scene.add(group)
+    chunks.push({ group, start })
+  }
+  return {
+    theme,
+    cull(distance, range) {
+      for (const { start, group } of chunks)
+        group.visible = start + size > distance - 14 && start < distance + range
+    },
+  }
 }
 
-// Paint the distant skyline once. The chase camera always faces downhill.
-function skyline(canvas) {
-  const rand = randomStream(341)
+function resolvePlacement(p, mid) {
+  if (p.x != null || p.d == null) return p
+  return { ...p, x: mid(p.d) + (p.offset || 0) }
+}
+
+// Expand one scatter rule into placements for the chunk [start, end).
+function scatter(rule, index, start, end, course, mid) {
+  const out = []
+  const rand = randomStream((rule.seed ?? 77) * 131 + index * 977 + start * 13)
+  const from = Math.max(start, rule.from ?? 0),
+    to = Math.min(end, rule.to ?? course.length + 80)
+  if (from >= to) return out
+  const sides = rule.sides || [-1, 1]
+  const [lo, hi] = rule.offset || [0, 0]
+  const make = (d, side) => {
+    const p = { prop: rule.prop, d, ...rule.set }
+    for (const [k, [a, b]] of Object.entries(rule.vary || {}))
+      p[k] = a + rand() * (b - a)
+    p.x = mid(d) + side * (lo + rand() * (hi - lo))
+    out.push(p)
+  }
+  if (rule.every) {
+    const phase = rule.phase || 0
+    for (
+      let d = Math.ceil((from - phase) / rule.every) * rule.every + phase;
+      d < to;
+      d += rule.every
+    )
+      for (const side of sides) make(d, side)
+  } else {
+    for (let n = 0; n < rule.count; n++)
+      for (const side of sides) {
+        const d = start + rand() * (end - start)
+        if (d >= from && d < to) make(d, side)
+      }
+  }
+  return out
+}
+
+
+
+
+// Paint the distant sky once per resize from a theme's sky description.
+// The chase camera always faces downhill, so a static backdrop reads as depth.
+function paintSky(canvas, sky) {
   const scale = Math.min(Math.max(1.5, devicePixelRatio), 2.5)
   const w = (canvas.width = innerWidth * scale),
     h = (canvas.height = innerHeight * scale)
-  const ctx = canvas.getContext('2d'),
-    sky = ctx.createLinearGradient(0, 0, 0, h * 0.49)
-  sky.addColorStop(0, '#369bd5')
-  sky.addColorStop(0.68, '#b9ecff')
-  sky.addColorStop(1, '#fff4dd')
-  ctx.fillStyle = sky
+  const tall = w < h
+  const ctx = canvas.getContext('2d')
+  const grad = ctx.createLinearGradient(0, 0, 0, h * sky.horizon)
+  for (const [at, color] of sky.stops) grad.addColorStop(at, color)
+  ctx.fillStyle = grad
   ctx.fillRect(0, 0, w, h)
-  const x = w * 0.81,
-    y = h * (w < h ? 0.179 : 0.124),
-    r = Math.min(w, h) * 0.047
-  const light = ctx.createRadialGradient(x, y, r, x, y, r * 5)
-  light.addColorStop(0, '#fff9ce')
-  light.addColorStop(1, '#ffefd000')
-  ctx.fillStyle = light
-  ctx.fillRect(0, 0, w, h)
-  ctx.fillStyle = '#fffdf1'
-  ctx.beginPath()
-  ctx.arc(x, y, r, 0, Math.PI * 2)
-  ctx.fill()
-  function tri(a, b, c, color) {
-    ctx.fillStyle = ctx.strokeStyle = color
-    ctx.lineWidth = 1
-    ctx.beginPath()
-    ctx.moveTo(...a)
-    ctx.lineTo(...b)
-    ctx.lineTo(...c)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-  }
-  for (let layer = 0; layer < 3; layer++) {
-    const n = w < h ? 40 : 90,
-      ridge = []
-    for (let i = 0; i <= n; i++) {
-      const t = i / n,
-        peak = Math.abs(((t * (w < h ? 2.45 : 5.3) + layer * 0.39) % 1) - 0.5)
-      ridge.push([
-        t * w,
-        h *
-          ((w < h ? 0.177 : 0.115) +
-            layer * 0.092 +
-            peak * 0.28 +
-            rand() * 0.044 +
-            0.075 * Math.sin(t * Math.PI)),
-      ])
+
+  const sun = sky.sun
+  if (sun) {
+    const x = w * sun.x,
+      y = h * (tall ? sun.y * 1.4 : sun.y),
+      r = Math.min(w, h) * sun.size
+    for (const [radius, alpha] of [
+      [r * 9, 0.35],
+      [r * 4, 0.6],
+    ]) {
+      const halo = ctx.createRadialGradient(x, y, r * 0.8, x, y, radius)
+      halo.addColorStop(0, withAlpha(sun.glow, alpha))
+      halo.addColorStop(1, withAlpha(sun.glow, 0))
+      ctx.fillStyle = halo
+      ctx.fillRect(0, 0, w, h)
     }
-    for (let j = 1; j <= 6; j++) {
-      let last, prev
-      for (let i = 0; i <= n; i++) {
-        const a = ridge[i],
-          b = [
-            a[0] + (rand() - 0.53) * w * 0.032,
-            a[1] + h * (0.045 + rand() * 0.043),
-          ]
-        if (i) {
-          const lit = a[1] > prev[1]
-          const colors =
-            layer === 0
-              ? ['#fefcf3', '#c6e4f6', '#94bfdf']
-              : layer === 1
-                ? ['#f2fbff', '#9ec6e6', '#6495c1']
-                : ['#a7cfe4', '#709fc1', '#487fa5']
-          tri(prev, a, last, colors[j < 3 && lit ? 0 : 1])
-          tri(last, b, a, colors[lit && j < 2 ? 1 : 2])
-        }
-        prev = a
-        last = b
-        ridge[i] = b
+    ctx.fillStyle = sun.color
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  const comet = sky.comet
+  if (comet) {
+    const x = w * comet.x,
+      y = h * comet.y,
+      len = w * comet.length,
+      a = comet.angle
+    const tx = x - Math.cos(a) * len,
+      ty = y - Math.sin(a) * len
+    const tail = ctx.createLinearGradient(x, y, tx, ty)
+    tail.addColorStop(0, withAlpha(comet.color, 0.95))
+    tail.addColorStop(1, withAlpha(comet.color, 0))
+    const nx = -Math.sin(a),
+      ny = Math.cos(a),
+      wide = Math.min(w, h) * 0.012
+    ctx.fillStyle = tail
+    ctx.beginPath()
+    ctx.moveTo(x + nx * wide, y + ny * wide)
+    ctx.lineTo(tx + nx * wide * 3, ty + ny * wide * 3)
+    ctx.lineTo(tx - nx * wide * 3, ty - ny * wide * 3)
+    ctx.lineTo(x - nx * wide, y - ny * wide)
+    ctx.fill()
+    const head = ctx.createRadialGradient(x, y, 0, x, y, wide * 4)
+    head.addColorStop(0, '#ffffff')
+    head.addColorStop(1, withAlpha(comet.color, 0))
+    ctx.fillStyle = head
+    ctx.fillRect(x - wide * 4, y - wide * 4, wide * 8, wide * 8)
+  }
+
+  const clouds = sky.clouds
+  if (clouds) {
+    const rand = randomStream(911)
+    for (let i = 0; i < clouds.count; i++) {
+      const cx = rand() * w,
+        cy = h * (clouds.band[0] + rand() * (clouds.band[1] - clouds.band[0]))
+      const cw = w * (0.08 + rand() * 0.12)
+      for (let k = 0; k < 6; k++) {
+        const px = cx + (rand() - 0.5) * cw,
+          py = cy + (rand() - 0.5) * cw * 0.12,
+          pr = cw * (0.18 + rand() * 0.2)
+        const puff = ctx.createRadialGradient(px, py, 0, px, py, pr)
+        puff.addColorStop(0, withAlpha(clouds.color, clouds.alpha * 0.6))
+        puff.addColorStop(1, withAlpha(clouds.color, 0))
+        ctx.fillStyle = puff
+        ctx.save()
+        ctx.translate(px, py)
+        ctx.scale(1, 0.35)
+        ctx.translate(-px, -py)
+        ctx.fillRect(px - pr, py - pr, pr * 2, pr * 2)
+        ctx.restore()
       }
     }
   }
-  const mist = ctx.createLinearGradient(0, h * 0.25, 0, h * 0.53)
-  mist.addColorStop(0, '#d9f1ff00')
-  mist.addColorStop(1, '#e1f5ff')
-  ctx.fillStyle = mist
-  ctx.fillRect(0, 0, w, h)
+
+  for (const ridge of sky.ridges) paintRidge(ctx, w, h, tall, ridge)
+
+  const mist = sky.mist
+  const fade = ctx.createLinearGradient(0, h * mist.from, 0, h * mist.to)
+  fade.addColorStop(0, withAlpha(mist.color, 0))
+  fade.addColorStop(1, mist.color)
+  ctx.fillStyle = fade
+  ctx.fillRect(0, h * mist.from, w, h)
 }
 
-function buildSlope(scene, c) {
-  const rand = randomStream(77),
-    height = c.getTerrainHeight
-  const chunks = []
-  const middle = (d) => c.center?.(d) ?? 0
-  const flakes = new Uint8Array(256 * 256 * 4)
-  for (let i = 0; i < flakes.length; i += 4) {
-    const shade = 242 + Math.random() * 13
-    flakes[i] = flakes[i + 1] = flakes[i + 2] = shade
-    flakes[i + 3] = 255
+function paintRidge(ctx, w, h, tall, r) {
+  const rand = randomStream(r.seed)
+  const n = tall ? 40 : 90,
+    freq = tall ? r.freq * 0.46 : r.freq
+  const top = (tall ? 0.06 : 0) + r.base - r.amp
+  const line = []
+  const phase = rand()
+  for (let i = 0; i <= n; i++) {
+    const t = i / n
+    const saw = Math.abs(((t * freq + phase) % 1) - 0.5) * 2
+    const swell = 0.5 + 0.5 * Math.sin(t * Math.PI * 1.3 + phase * 6)
+    line.push([
+      t * w,
+      h * (top + r.amp * (saw * 0.75 + (1 - swell) * 0.35) + rand() * 0.02),
+    ])
   }
-  const grain = new THREE.DataTexture(flakes, 256, 256, THREE.RGBAFormat)
-  grain.wrapS = grain.wrapT = THREE.RepeatWrapping
-  grain.generateMipmaps = true
-  grain.minFilter = THREE.LinearMipmapLinearFilter
-  grain.magFilter = THREE.LinearFilter
-  grain.anisotropy = 4
-  grain.needsUpdate = true
-  const matte = new THREE.MeshBasicMaterial({
-    vertexColors: true,
-    map: grain,
-    side: THREE.DoubleSide,
-  })
-  const pine = new THREE.ConeGeometry(1, 1, 7, 1, true)
-  const wood = new THREE.BoxGeometry(1, 1, 1)
-  const flat = new THREE.MeshLambertMaterial()
-  const solid = new THREE.MeshBasicMaterial()
-  const shade = new THREE.MeshBasicMaterial({
-    color: 0x5384bc,
-    transparent: true,
-    opacity: 0.19,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  })
-  const shadowGeo = new THREE.CircleGeometry(1, 8)
-  for (let start = -40; start < c.length + 80; start += 80) {
-    const group = new THREE.Group()
-    scene.add(group)
-    chunks.push({ group, start })
-    const pos = [],
-      uv = [],
-      rgb = [],
-      indices = [],
-      cols = 64
-    for (let j = 0; j <= 80; j++) {
-      const z = -start - j
-      for (let i = 0; i <= cols; i++) {
-        const x = middle(-z) + (i - cols / 2) * 1.5,
-          type = c.getSurfaceType(x, z)
-        const base =
-          type === 'ICE' ? 0x75d7fa : type === 'POWDER' ? 0xc5dcf7 : 0xf3f9ff
-        const color = new THREE.Color(base)
-        const band = Math.abs(x - middle(-z))
-        uv.push(x / 10, z / 10)
-        color.multiplyScalar(
-          0.972 + rand() * 0.028 - 0.055 * Math.cos(z * 0.075 + x * 0.12) ** 8,
-        )
-        if (band > 18)
-          color.lerp(
-            new THREE.Color(0x80add7),
-            Math.min(0.66, (band - 18) * 0.022),
-          )
-        if (band === 18) color.lerp(new THREE.Color(0x84bedf), 0.36)
-        pos.push(x, height(x, z), z)
-        rgb.push(color.r, color.g, color.b)
-        const k = j * (cols + 1) + i
-        if (i && j)
-          indices.push(k - cols - 2, k - cols - 1, k, k, k - 1, k - cols - 2)
-      }
+  // Six bands of jittered facets give a cut-paper, low-poly mountain face.
+  // Faces that rise toward the sun (on the right) catch light.
+  const rows = 6
+  let upper = line
+  for (let j = 1; j <= rows; j++) {
+    const lower = upper.map(([x, y]) => [
+      x + (rand() - 0.53) * w * 0.03,
+      y + h * (0.04 + rand() * 0.04),
+    ])
+    const high = 1 - j / rows
+    for (let i = 1; i <= n; i++) {
+      const a = upper[i - 1],
+        b = upper[i],
+        c = lower[i],
+        d = lower[i - 1]
+      const lit = b[1] < a[1]
+      const snowy = high >= 1 - r.snowline * 1.4
+      let c1 = lit ? (snowy ? r.lit : r.mid) : snowy ? r.mid : r.shade
+      let c2 = snowy && j < 2 && lit ? r.mid : r.shade
+      if (r.forest && j >= rows - 1) c1 = c2 = r.forest
+      facet(ctx, a, b, d, c1)
+      facet(ctx, d, c, b, c2)
     }
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3))
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-    geo.setIndex(indices)
-    group.add(new THREE.Mesh(geo, matte))
-    const firs = [],
-      boxes = [],
-      shadows = []
-    function tree(x, z, h) {
-      const y = height(x, z)
-      boxes.push([x, y + h * 0.16, z, 0.047 * h, 0.47 * h, 0.047 * h, 0x493942])
-      for (let j = 0; j < 3; j++) {
-        const radius = h * (0.23 - j * 0.044),
-          mid = y + h * (0.38 + j * 0.22)
-        firs.push([
-          x,
-          mid,
-          z,
-          radius,
-          0.52 * h,
-          radius,
-          j ? 0x205369 : 0x153954,
-        ])
-        firs.push([
-          x,
-          mid + 0.084 * h,
-          z,
-          radius * 0.91,
-          0.37 * h,
-          radius * 0.91,
-          0xe1f5ff,
-        ])
-      }
-      shadows.push([
-        x - h * 0.28,
-        y + 0.12,
-        z + h * 0.21,
-        h * 0.14,
-        h * 0.5,
-        1,
-        0xffffff,
-      ])
-    }
-    for (let j = 0; j < 36; j++)
-      for (const sign of [-1, 1]) {
-        const z = -start - rand() * 80
-        if (-z > 0)
-          tree(middle(-z) + sign * (24 + rand() * 20), z, 5 + rand() * 12)
-      }
-    for (const t of c.trees)
-      if (-t.z >= start && -t.z < start + 80) tree(t.x, t.z, 6)
-    for (let d = Math.max(10, start + 10); d < start + 80; d += 20)
-      for (const sign of [-1, 1]) {
-        const x = middle(d) + sign * 18,
-          y = height(x, -d)
-        boxes.push(
-          [x, y + 0.63, -d, 0.1, 1.5, 0.1, 0x29466a],
-          [x, y + 1.3, -d, 0.14, 0.42, 0.14, 0xff5320],
-        )
-      }
-    if (c.center) addCometArt(group, c, start)
-    else
-      for (const g of c.gates)
-        if (-g.z >= start && -g.z < start + 80) {
-          const y = height(g.x, g.z),
-            col = g.side === 'LEFT' ? 0xff303c : 0x1261fa
-          boxes.push(
-            [g.x, y + 1.7, g.z, 0.14, 3.6, 0.14, col],
-            [g.x - Math.sign(g.x) * 1.1, y + 2.7, g.z, 2.2, 1.27, 0.1, col],
-          )
-        }
-    for (const d of c.rollers)
-      if (d >= start && d < start + 80) {
-        for (let x = -17; x <= 17; x++)
-          boxes.push([x, height(x, -d) + 0.06, -d, 1, 0.09, 0.65, 0x1cc6ab])
-      }
-    for (const d of [6, c.length])
-      if (d >= start && d < start + 80) {
-        const half = d === 6 ? 6 : 18,
-          y = height(0, -d)
-        for (const sign of [-1, 1]) {
-          boxes.push(
-            [sign * half, y + 2, -d, 0.42, 5, 0.42, 0x162e4b],
-            [sign * half, y + 1, -d, 0.65, 2.6, 0.7, 0xff5022],
-          )
-          if (d === 6)
-            boxes.push([
-              sign * (half + 0.56),
-              y + 3.12,
-              -d,
-              1.12,
-              2.9,
-              0.16,
-              0xff5022,
-            ])
-        }
-        if (d === c.length) {
-          boxes.push([0, y + 4.5, -d, half * 2, 1, 0.4, 0x162e4b])
-          for (let i = -18; i < 18; i++)
-            boxes.push([
-              i + 0.5,
-              y + 4.5,
-              -d + 0.22,
-              1,
-              0.5,
-              0.06,
-              i % 2 ? 0xffffff : 0xff5022,
-            ])
-        }
-      }
-    function batch(geometry, mat, items) {
-      if (!items.length) return
-      const mesh = new THREE.InstancedMesh(geometry, mat, items.length),
-        obj = new THREE.Object3D()
-      items.forEach(([x, y, z, a, b, l, col], i) => {
-        obj.position.set(x, y, z)
-        obj.scale.set(a, b, l)
-        if (mat === shade) {
-          obj.rotation.set(-Math.PI / 2 - 0.22, 0, 1.06)
-          obj.position.y = height(x, z) + 0.16
-        }
-        obj.updateMatrix()
-        mesh.setMatrixAt(i, obj.matrix)
-        if (mat !== shade) mesh.setColorAt(i, new THREE.Color(col))
-      })
-      mesh.frustumCulled = false
-      group.add(mesh)
-    }
-    batch(pine, flat, firs)
-    batch(wood, solid, boxes)
-    batch(shadowGeo, shade, shadows)
+    upper = lower
   }
-  return (distance, range) => {
-    for (const { start, group } of chunks)
-      group.visible = start + 80 > distance - 14 && start < distance + range
-  }
+  // Fill everything below the last band so nearer layers never show gaps.
+  ctx.fillStyle = r.forest || r.shade
+  ctx.beginPath()
+  ctx.moveTo(0, h)
+  for (const [x, y] of upper) ctx.lineTo(x, y - 1)
+  ctx.lineTo(w, h)
+  ctx.fill()
+}
+
+function facet(ctx, a, b, c, color) {
+  ctx.fillStyle = ctx.strokeStyle = color
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(a[0], a[1])
+  ctx.lineTo(b[0], b[1])
+  ctx.lineTo(c[0], c[1])
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+}
+
+function withAlpha(hex, alpha) {
+  const c = new THREE.Color(hex)
+  return `rgba(${(c.r * 255) | 0},${(c.g * 255) | 0},${(c.b * 255) | 0},${alpha})`
 }
 
 
@@ -2495,6 +3202,7 @@ function createSnow(scene, { getTerrainHeight }) {
 
 
 
+
 function world(course) {
   const scene = new THREE.Scene(),
     camera = new THREE.PerspectiveCamera(58, 1, 0.12, 320)
@@ -2503,19 +3211,25 @@ function world(course) {
     alpha: true,
     antialias: true,
   })
-  scene.fog = new THREE.Fog(0xe1f5ff, 72, 245)
-  const sun = new THREE.DirectionalLight(0xfff2d4, 0.75)
-  sun.position.set(7, 10, -4)
-  scene.add(sun, new THREE.HemisphereLight(0xe2f5ff, 0x96b2e6, 0.92))
-  const cull = buildSlope(scene, course),
-    snow = createSnow(scene, course)
+  const level = buildLevel(scene, course, course.art),
+    theme = level.theme,
+    cull = level.cull
+  const { fog, light } = theme
+  scene.fog = new THREE.Fog(fog.color, fog.near, fog.far)
+  const sun = new THREE.DirectionalLight(light.sun.color, light.sun.intensity)
+  sun.position.set(...light.sun.position)
+  scene.add(
+    sun,
+    new THREE.HemisphereLight(light.sky.color, light.sky.ground, light.sky.intensity),
+  )
+  const snow = createSnow(scene, course)
   const rider = createSkierMesh(scene),
     ghost = createSkierMesh(scene, true)
   const normal = new THREE.Vector3()
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(1, 20),
     new THREE.MeshBasicMaterial({
-      color: 0x426497,
+      color: theme.shadow.color,
       transparent: true,
       opacity: 0.36,
       depthWrite: false,
@@ -2527,7 +3241,7 @@ function world(course) {
     slow = 0,
     range
   function resize() {
-    skyline(document.querySelector('#sky'))
+    paintSky(document.querySelector('#sky'), theme.sky)
     camera.aspect = innerWidth / innerHeight
     camera.fov = camera.aspect < 0.9 ? 70 : 58
     camera.updateProjectionMatrix()
@@ -2538,19 +3252,20 @@ function world(course) {
     )
     renderer.setPixelRatio(ratio)
     renderer.setSize(innerWidth, innerHeight, false)
-    range = 245
+    range = fog.far
     scene.fog.far = range
     slow = 0
   }
   resize()
   function adapt(dt) {
     slow = Math.min(120, Math.max(0, slow + (dt > 0.028 ? 1 : -0.5)))
-    if (slow > 60 && range > 170) {
-      range = 170
+    const reduced = fog.far * 0.7
+    if (slow > 60 && range > reduced) {
+      range = reduced
       scene.fog.far = range
     }
-    if (slow < 10 && range < 245) {
-      range = 245
+    if (slow < 10 && range < fog.far) {
+      range = fog.far
       scene.fog.far = range
     }
   }

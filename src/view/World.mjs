@@ -1,5 +1,6 @@
 import { FollowCamera, racePitch } from './FollowCamera.mjs'
-import { skyline, buildSlope } from './Alpine.mjs'
+import { buildLevel } from '../gfx/Level.mjs'
+import { paintSky } from '../gfx/Sky.mjs'
 import { createSkierMesh } from './Rider.mjs'
 import { createSnow } from './Snow.mjs'
 
@@ -11,19 +12,25 @@ export function world(course) {
     alpha: true,
     antialias: true,
   })
-  scene.fog = new THREE.Fog(0xe1f5ff, 72, 245)
-  const sun = new THREE.DirectionalLight(0xfff2d4, 0.75)
-  sun.position.set(7, 10, -4)
-  scene.add(sun, new THREE.HemisphereLight(0xe2f5ff, 0x96b2e6, 0.92))
-  const cull = buildSlope(scene, course),
-    snow = createSnow(scene, course)
+  const level = buildLevel(scene, course, course.art),
+    theme = level.theme,
+    cull = level.cull
+  const { fog, light } = theme
+  scene.fog = new THREE.Fog(fog.color, fog.near, fog.far)
+  const sun = new THREE.DirectionalLight(light.sun.color, light.sun.intensity)
+  sun.position.set(...light.sun.position)
+  scene.add(
+    sun,
+    new THREE.HemisphereLight(light.sky.color, light.sky.ground, light.sky.intensity),
+  )
+  const snow = createSnow(scene, course)
   const rider = createSkierMesh(scene),
     ghost = createSkierMesh(scene, true)
   const normal = new THREE.Vector3()
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(1, 20),
     new THREE.MeshBasicMaterial({
-      color: 0x426497,
+      color: theme.shadow.color,
       transparent: true,
       opacity: 0.36,
       depthWrite: false,
@@ -35,7 +42,7 @@ export function world(course) {
     slow = 0,
     range
   function resize() {
-    skyline(document.querySelector('#sky'))
+    paintSky(document.querySelector('#sky'), theme.sky)
     camera.aspect = innerWidth / innerHeight
     camera.fov = camera.aspect < 0.9 ? 70 : 58
     camera.updateProjectionMatrix()
@@ -46,19 +53,20 @@ export function world(course) {
     )
     renderer.setPixelRatio(ratio)
     renderer.setSize(innerWidth, innerHeight, false)
-    range = 245
+    range = fog.far
     scene.fog.far = range
     slow = 0
   }
   resize()
   function adapt(dt) {
     slow = Math.min(120, Math.max(0, slow + (dt > 0.028 ? 1 : -0.5)))
-    if (slow > 60 && range > 170) {
-      range = 170
+    const reduced = fog.far * 0.7
+    if (slow > 60 && range > reduced) {
+      range = reduced
       scene.fog.far = range
     }
-    if (slow < 10 && range < 245) {
-      range = 245
+    if (slow < 10 && range < fog.far) {
+      range = fog.far
       scene.fog.far = range
     }
   }
