@@ -1,17 +1,27 @@
+import { cometPass } from './levels/Comet.mjs'
+import { momentum, powderSurf, steeringAt } from './player/SkiController.mjs'
 import { sunridge } from './levels/Sunridge.mjs'
 import { Run, tick } from './race/Run.mjs'
 import { input } from './player/Input.mjs'
 import { world } from './view/World.mjs'
 
 const $ = (id) => document.getElementById(id)
-let sprint = location.hash === '#sprint'
-const course = sunridge(sprint),
-  key = 'skiddle.v1.' + course.name
+const [route = 'comet', mode = 'test'] = location.hash
+  .slice(1)
+  .split('/')
+  .map((v) => v || undefined)
+const sprint = route === 'sprint',
+  arcade = route === 'comet'
+const handling = mode === 'classic' ? powderSurf : momentum
+const course = arcade ? cometPass() : sunridge(sprint)
+const key =
+  'skiddle.v1.' + course.name + (handling === momentum ? '.momentum' : '')
+const target = arcade ? ' rings' : ' gates'
 let best
 try {
   best = JSON.parse(localStorage.getItem(key))
 } catch {}
-let run = new Run(course, best),
+let run = new Run(course, best, handling),
   state = 'menu',
   last,
   acc = 0,
@@ -44,17 +54,20 @@ function show(next) {
 }
 function menu() {
   show('menu')
-  run = new Run(course, best)
-  $('full').setAttribute('aria-pressed', !sprint)
+  run = new Run(course, best, handling)
+  $('full').setAttribute('aria-pressed', route === 'full')
   $('short').setAttribute('aria-pressed', sprint)
+  $('comet').setAttribute('aria-pressed', arcade)
+  $('test').setAttribute('aria-pressed', handling === momentum)
+  $('classic').setAttribute('aria-pressed', handling === powderSurf)
   $('best').textContent = best
     ? 'Best  ' + best.total.toFixed(2) + ' s   ·   Ghost on'
-    : '8 gates   ·   +2 s per miss'
+    : course.gates.length + target + '   ·   +2 s per miss'
   view.snow.reset()
   view.draw(run, 0, true)
 }
 function start() {
-  run = new Run(course, best)
+  run = new Run(course, best, handling)
   until = 0
   show('running')
   view.snow.reset()
@@ -67,7 +80,12 @@ function pause() {
   $('status').textContent = course.name.toUpperCase()
   $('result').textContent = 'Paused'
   $('details').textContent =
-    'Pass left of red flags and right of blue. Release tuck for sharper turns.'
+    (arcade
+      ? 'Thread the gold rings. Violet strips boost speed.'
+      : 'Left of red, right of blue.') +
+    (handling === momentum
+      ? ' Slow down to turn tighter.'
+      : ' Release tuck for sharper turns.')
   $('resume').hidden = false
 }
 function resume() {
@@ -89,10 +107,17 @@ function finish() {
     run.penalty +
     ' s penalties\n' +
     run.passed +
-    '/8 gates  ·  ' +
+    '/' +
+    course.gates.length +
+    target +
+    '  ·  ' +
     Math.round(run.peak) +
-    ' km/h' +
-    (sprint ? '' : '  ·  ' + run.pumps + '/3 pumps') +
+    ' MPH' +
+    (arcade
+      ? '  ·  ' + run.boosts + ' boosts'
+      : sprint
+        ? ''
+        : '  ·  ' + run.pumps + '/3 pumps') +
     '\nBest  ' +
     best.total.toFixed(2) +
     ' s'
@@ -105,13 +130,25 @@ function hud() {
   $('time').textContent = run.total.toFixed(2) + ' s'
   $('stats').textContent =
     run.passed +
-    '/8 gates  ·  +' +
+    '/' +
+    course.gates.length +
+    target +
+    '  ·  +' +
     run.penalty +
     ' s' +
     (run.delta == null
       ? ''
       : '  /  ' + (run.delta > 0 ? '+' : '') + run.delta.toFixed(2))
-  $('speed').textContent = Math.round(p.speed * 3.6) + ' km/h'
+  $('dial').classList.toggle('boost', run.frames < run.boostUntil)
+  const mph = Math.round(p.speed * 2.236936)
+  $('speed').textContent = mph
+  $('zone').textContent = course.getZoneName(p.z)
+  $('meter').style.strokeDasharray = Math.min(100, mph / 1.04) + ' 100'
+  $('angle').textContent = p.grounded
+    ? 'LIMIT ' +
+      Math.round((steeringAt(p.speed, handling).limit * 180) / Math.PI) +
+      '°'
+    : 'AIR'
   let hint = course.getZoneName(p.z)
   if (g && g.z * -1 - d < 90)
     hint =
@@ -125,6 +162,21 @@ function hud() {
   else if (!sprint && d > 938)
     hint = 'Finish  ·  ' + Math.ceil(course.length - d) + ' m'
   else if (p.surface !== 'GROOMED') hint = p.surface
+  if (arcade) {
+    const dx = g ? g.x - p.x : 0
+    hint = !g
+      ? 'Finish · ' + Math.max(0, Math.ceil(course.length - d)) + ' m'
+      : g.alternate != null
+        ? 'Take either ring'
+        : (dx > 3 ? 'Right  ›' : dx < -3 ? '‹  Left' : 'Ahead') +
+          '  ·  ' +
+          Math.ceil(-g.z - d) +
+          ' m'
+    if (d < 40) hint = 'Gold rings  ·  Violet boosts'
+    if (course.jumps.some((j) => j - d > 0 && j - d < 44))
+      hint = 'Jump ahead  ·  Line up'
+    if (!p.grounded) hint = 'Airborne'
+  }
   $('hint').textContent = hint
   $('flash').hidden = run.frames >= until
 }
@@ -143,6 +195,7 @@ function frame(now) {
     acc -= tick
     const ev = run.advance(controls.read()),
       p = run.player
+    if (ev.boost) run.boostUntil = run.frames + 48
     if (ev.message) {
       $('flash').textContent = ev.message
       until = run.frames + 40
@@ -155,12 +208,19 @@ function frame(now) {
   hud()
   if (run.done) finish()
 }
-$('short').onclick = () => {
-  if (!sprint) location.hash = 'sprint'
+for (const [id, name] of [
+  ['short', 'sprint'],
+  ['full', 'full'],
+  ['comet', 'comet'],
+]) {
+  $(id).onclick = () => {
+    if (name !== route) location.hash = name + '/' + mode
+  }
 }
-$('full').onclick = () => {
-  if (sprint) location.hash = 'full'
-}
+for (const id of ['test', 'classic'])
+  $(id).onclick = () => {
+    if (mode !== id) location.hash = route + '/' + id
+  }
 window.onhashchange = () => location.reload()
 $('home').onclick = menu
 $('pause').onclick = pause

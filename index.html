@@ -12,27 +12,40 @@
         <svg viewBox="0 0 48 22" width="41" fill="none" stroke="currentColor" stroke-width="3">
           <path d="M1 20L15 3L22 12L30 2L46 20M13 20L21 11M26 19L32 12L39 20" />
         </svg>
-        POWDER SURF
+        ALPINE RACING
       </div>
       <h1>SKIDDLE<span>.</span></h1>
     </header>
     <section>
       <div id="routes">
+        <button id="comet">Comet Pass<small>1,340 m</small></button>
         <button id="full">Sunridge <small>1,120 m</small></button
-        ><button id="short">Slalom sprint <small>400 m</small></button>
+        ><button id="short">Sprint <small>400 m</small></button>
       </div>
-      <button class="go" id="start">Start run <b>→</b></button>
+      <div id="modes">
+        <button id="test">Momentum <em>TEST</em></button><button id="classic">Powder Surf</button>
+      </div>
+      <button class="go" id="start">Race <b>→</b></button>
       <div id="best"></div>
     </section>
   </main>
   <div id="hud" hidden>
-    <div id="progress"></div>
+    <div id="distance"><div id="progress"></div></div>
     <div id="clock">
+      <div id="zone"></div>
       <strong id="time"></strong>
       <div id="stats"></div>
     </div>
     <button id="pause" aria-label="Pause">Ⅱ</button>
-    <div id="speed"></div>
+    <div id="dial">
+      <svg viewBox="0 0 120 120">
+        <path id="track" pathLength="100" d="M23 97A52 52 0 1 1 97 97" />
+        <use href="#track" id="meter" />
+      </svg>
+      <div id="speed"></div>
+      <div id="mph">MPH</div>
+      <div id="angle"></div>
+    </div>
     <div id="hint"></div>
     <div id="flash"></div>
     <div id="touch">

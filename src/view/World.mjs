@@ -10,7 +10,7 @@ export function world(course) {
     alpha: true,
     antialias: true,
   })
-  scene.fog = new THREE.Fog(0xe1f5ff, 42, 220)
+  scene.fog = new THREE.Fog(0xe1f5ff, 72, 245)
   const sun = new THREE.DirectionalLight(0xfff2d4, 0.75)
   sun.position.set(7, 10, -4)
   scene.add(sun, new THREE.HemisphereLight(0xe2f5ff, 0x96b2e6, 0.92))
@@ -40,24 +40,25 @@ export function world(course) {
     camera.updateProjectionMatrix()
     ratio = Math.min(
       devicePixelRatio,
-      1.6,
-      Math.sqrt(2100000 / (innerWidth * innerHeight)),
+      2.5,
+      Math.max(1, Math.sqrt(3600000 / (innerWidth * innerHeight))),
     )
     renderer.setPixelRatio(ratio)
     renderer.setSize(innerWidth, innerHeight, false)
-    range = 220
+    range = 245
     scene.fog.far = range
     slow = 0
   }
   resize()
   function adapt(dt) {
-    slow = Math.max(0, slow + (dt > 0.026 ? 1 : -0.5))
-    if (slow > 45 && ratio > 0.7) {
-      ratio = Math.max(0.7, ratio * 0.8)
-      renderer.setPixelRatio(ratio)
-      range = 155
+    slow = Math.min(120, Math.max(0, slow + (dt > 0.028 ? 1 : -0.5)))
+    if (slow > 60 && range > 170) {
+      range = 170
       scene.fog.far = range
-      slow = 0
+    }
+    if (slow < 10 && range < 245) {
+      range = 245
+      scene.fog.far = range
     }
   }
   function pose(model, p) {
@@ -94,16 +95,23 @@ export function world(course) {
     course.getTerrainNormal(p.x, p.z, normal)
     shadow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal)
     shadow.rotateZ(-0.68)
-    const smooth = 1 - Math.exp(-dt * 7)
+    const smooth = 1 - Math.exp(-dt * 9)
+    const baseFov = camera.aspect < 0.9 ? 70 : 58
+    const kick = Math.max(0, ((run.boostUntil ?? 0) - run.frames) / 48)
+    const fov = baseFov + kick * 7
+    if (camera.fov !== fov) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
     if (!dt) {
       focusY = y
       focusX = p.x
     }
-    focusY += (y - focusY) * smooth
+    focusY += (Math.max(y, p.y - 1) - focusY) * smooth
     focusX += (p.x - focusX) * smooth
     const back = intro ? (innerHeight < 730 ? 8.4 : 7.3) : 9
     camera.position.set(
-      focusX,
+      focusX - Math.sin(p.velAngle) * 2,
       Math.max(
         focusY + (intro ? 3.5 : 5.6),
         course.getTerrainHeight(focusX, p.z + back) + 1.2,
@@ -111,6 +119,8 @@ export function world(course) {
       p.z + back,
     )
     camera.rotation.x = intro ? (innerHeight < 730 ? -0.316 : -0.292) : -0.325
+    camera.rotation.order = 'YXZ'
+    camera.rotation.y = -p.velAngle * 0.34
     cull(-p.z, range)
     renderer.render(scene, camera)
   }

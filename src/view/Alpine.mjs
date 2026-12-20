@@ -1,3 +1,4 @@
+import { addCometArt } from './CometArt.mjs'
 function randomStream(seed) {
   return () =>
     (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
@@ -6,8 +7,9 @@ function randomStream(seed) {
 // Paint the distant skyline once. The chase camera always faces downhill.
 export function skyline(canvas) {
   const rand = randomStream(341)
-  const w = (canvas.width = Math.min(2200, innerWidth * 1.5)),
-    h = (canvas.height = Math.min(1600, innerHeight * 1.5))
+  const scale = Math.min(Math.max(1.5, devicePixelRatio), 2.5)
+  const w = (canvas.width = innerWidth * scale),
+    h = (canvas.height = innerHeight * scale)
   const ctx = canvas.getContext('2d'),
     sky = ctx.createLinearGradient(0, 0, 0, h * 0.49)
   sky.addColorStop(0, '#369bd5')
@@ -90,8 +92,23 @@ export function buildSlope(scene, c) {
   const rand = randomStream(77),
     height = c.getTerrainHeight
   const chunks = []
+  const middle = (d) => c.center?.(d) ?? 0
+  const flakes = new Uint8Array(256 * 256 * 4)
+  for (let i = 0; i < flakes.length; i += 4) {
+    const shade = 242 + Math.random() * 13
+    flakes[i] = flakes[i + 1] = flakes[i + 2] = shade
+    flakes[i + 3] = 255
+  }
+  const grain = new THREE.DataTexture(flakes, 256, 256, THREE.RGBAFormat)
+  grain.wrapS = grain.wrapT = THREE.RepeatWrapping
+  grain.generateMipmaps = true
+  grain.minFilter = THREE.LinearMipmapLinearFilter
+  grain.magFilter = THREE.LinearFilter
+  grain.anisotropy = 4
+  grain.needsUpdate = true
   const matte = new THREE.MeshBasicMaterial({
     vertexColors: true,
+    map: grain,
     side: THREE.DoubleSide,
   })
   const pine = new THREE.ConeGeometry(1, 1, 7, 1, true)
@@ -111,18 +128,20 @@ export function buildSlope(scene, c) {
     scene.add(group)
     chunks.push({ group, start })
     const pos = [],
+      uv = [],
       rgb = [],
       indices = [],
       cols = 64
     for (let j = 0; j <= 80; j++) {
       const z = -start - j
       for (let i = 0; i <= cols; i++) {
-        const x = (i - cols / 2) * 1.5,
+        const x = middle(-z) + (i - cols / 2) * 1.5,
           type = c.getSurfaceType(x, z)
         const base =
           type === 'ICE' ? 0x75d7fa : type === 'POWDER' ? 0xc5dcf7 : 0xf3f9ff
         const color = new THREE.Color(base)
-        const band = Math.abs(x)
+        const band = Math.abs(x - middle(-z))
+        uv.push(x / 10, z / 10)
         color.multiplyScalar(
           0.972 + rand() * 0.028 - 0.055 * Math.cos(z * 0.075 + x * 0.12) ** 8,
         )
@@ -142,6 +161,7 @@ export function buildSlope(scene, c) {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
     geo.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3))
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     geo.setIndex(indices)
     group.add(new THREE.Mesh(geo, matte))
     const firs = [],
@@ -185,28 +205,31 @@ export function buildSlope(scene, c) {
     for (let j = 0; j < 36; j++)
       for (const sign of [-1, 1]) {
         const z = -start - rand() * 80
-        if (-z > 0) tree(sign * (24 + rand() * 20), z, 5 + rand() * 12)
+        if (-z > 0)
+          tree(middle(-z) + sign * (24 + rand() * 20), z, 5 + rand() * 12)
       }
     for (const t of c.trees)
       if (-t.z >= start && -t.z < start + 80) tree(t.x, t.z, 6)
     for (let d = Math.max(10, start + 10); d < start + 80; d += 20)
       for (const sign of [-1, 1]) {
-        const x = sign * 18,
+        const x = middle(d) + sign * 18,
           y = height(x, -d)
         boxes.push(
           [x, y + 0.63, -d, 0.1, 1.5, 0.1, 0x29466a],
           [x, y + 1.3, -d, 0.14, 0.42, 0.14, 0xff5320],
         )
       }
-    for (const g of c.gates)
-      if (-g.z >= start && -g.z < start + 80) {
-        const y = height(g.x, g.z),
-          col = g.side === 'LEFT' ? 0xff303c : 0x1261fa
-        boxes.push(
-          [g.x, y + 1.7, g.z, 0.14, 3.6, 0.14, col],
-          [g.x - Math.sign(g.x) * 1.1, y + 2.7, g.z, 2.2, 1.27, 0.1, col],
-        )
-      }
+    if (c.center) addCometArt(group, c, start)
+    else
+      for (const g of c.gates)
+        if (-g.z >= start && -g.z < start + 80) {
+          const y = height(g.x, g.z),
+            col = g.side === 'LEFT' ? 0xff303c : 0x1261fa
+          boxes.push(
+            [g.x, y + 1.7, g.z, 0.14, 3.6, 0.14, col],
+            [g.x - Math.sign(g.x) * 1.1, y + 2.7, g.z, 2.2, 1.27, 0.1, col],
+          )
+        }
     for (const d of c.rollers)
       if (d >= start && d < start + 80) {
         for (let x = -17; x <= 17; x++)

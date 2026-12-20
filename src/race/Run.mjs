@@ -2,8 +2,10 @@ import { createSkier, stepSkier } from '../player/SkiController.mjs'
 
 export const tick = 1 / 60
 export class Run {
-  constructor(course, best) {
+  constructor(course, best, handling) {
     this.course = course
+    this.handling = handling
+    this.boosts = 0
     this.best = best
     this.player = createSkier(course)
     this.frames =
@@ -44,7 +46,7 @@ export class Run {
       c = this.course,
       oldX = p.x,
       oldZ = p.z
-    const events = stepSkier(p, keys, c, tick)
+    const events = stepSkier(p, keys, c, tick, this.handling)
     const d = -p.z
     if (events.rebound) events.message = 'Carve rebound'
     for (const crest of c.rollers) {
@@ -56,8 +58,11 @@ export class Run {
       ) {
         this.hit.add(crest)
         this.pumps++
-        p.speed = Math.min(43, p.speed + 2.8)
-        events.message = 'Pump +2.8 m/s'
+        p.speed = Math.min(
+          this.handling?.speedSteering ? 46 : 43,
+          p.speed + 2.8,
+        )
+        events.message = 'Pump +6 MPH'
       }
     }
     for (const t of c.trees) {
@@ -68,16 +73,62 @@ export class Run {
         events.message = 'Tree graze'
       }
     }
+    if (c.pads) {
+      for (const pad of c.pads) {
+        if (
+          !this.hit.has(pad) &&
+          Math.abs(d - pad.d) < 3.5 &&
+          Math.abs(p.x - pad.x) <= 3.4 &&
+          p.grounded
+        ) {
+          this.hit.add(pad)
+          this.boosts++
+          p.speed = Math.min(
+            this.handling?.speedSteering ? 46 : 41,
+            p.speed + 7,
+          )
+          events.boost = true
+          events.message = 'Turbo strip'
+        }
+      }
+      for (const lip of c.jumps) {
+        if (-oldZ < lip && d >= lip && p.grounded) {
+          p.grounded = false
+          p.vy = 2.5 + p.speed * 0.05
+          events.message = 'Liftoff!'
+        }
+      }
+      // The centre spire splits the lane. Brush past it on the nearer side.
+      if (d > 890 && d < 957) {
+        const width = Math.min(4, (d - 890) * 0.32, (957 - d) * 0.32)
+        if (Math.abs(p.x) < width) {
+          const side = Math.sign(p.x || p.heading || 1)
+          p.x = side * width
+          p.heading = side * 0.24
+          if (!this.hit.has('spire')) {
+            this.hit.add('spire')
+            p.speed *= 0.65
+            events.message = 'Spire graze'
+          }
+        }
+      }
+    }
     this.frames++
-    this.peak = Math.max(this.peak, p.speed * 3.6)
+    this.peak = Math.max(this.peak, p.speed * 2.236936)
     if (this.frames % 3 === 0) this.sample()
     const gate = c.gates[this.next]
     if (gate && p.z <= gate.z) {
       const x = oldX + ((p.x - oldX) * (oldZ - gate.z)) / (oldZ - p.z)
       this.next++
-      if (gate.side === 'LEFT' ? x <= gate.x + 0.8 : x >= gate.x - 0.8) {
+      if (
+        c.pads
+          ? Math.abs(x - gate.x) <= 4.5 || Math.abs(x - gate.alternate) <= 4.5
+          : gate.side === 'LEFT'
+            ? x <= gate.x + 0.8
+            : x >= gate.x - 0.8
+      ) {
         this.passed++
-        events.message = 'Clean gate'
+        events.message = c.pads ? 'Ring cleared' : 'Clean gate'
       } else {
         this.penalty += 2
         events.message = 'Miss +2 s'

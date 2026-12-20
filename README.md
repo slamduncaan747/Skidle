@@ -27,3 +27,13 @@ On touchscreens hold a turn and tuck together. Release the turn to hold your hea
 - [Design notes](GAME_PLAN.md) outline what to playtest next.
 
 Run `node --test tests/*.test.mjs` with modern Node.js. Edit source files, then regenerate the offline version. The small Python packer handles this project's named imports with unique top-level names. Use a standard bundler if adding package imports or aliases.
+
+## Comet Pass and Momentum test
+
+The new default pairs Comet Pass with Momentum. Use the two selectors to try any course with either handling model. Each combination has its own best time and ghost. Powder Surf keeps the original steering and speed caps.
+
+On Comet Pass, pass through gold arches, aim for violet turbo strips and line up before the two red jumps. Take either side of the crystal island. Each missed arch costs two seconds. The ice tunnel rewards starting the turn early.
+
+The dial shows MPH and your current maximum heading to either side of downhill. In Momentum, heading ranges from 68° below 16 mph to 22° above 89 mph. Steering also slows from 3.25 to 0.90 radians per second. Release tuck for more steering authority, then tap brake if a bend is still too tight. Coasting preserves excess speed and clean turns lose less speed to slip.
+
+Graphics use a 3.6 megapixel target with a floor of one render pixel per CSS pixel and a maximum scale of 2.5. Sustained slow frames shorten the view distance. Normal distance returns when frame times recover.

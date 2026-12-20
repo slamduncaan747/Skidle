@@ -7,7 +7,15 @@ export const powderSurf = Object.freeze({
   carveRebound: 2.1,
 })
 
-const MAX_HEADING = (70 * Math.PI) / 180 // ±70° strict clamp
+const MAX_HEADING = (70 * Math.PI) / 180
+export const momentum = Object.freeze({ ...powderSurf, speedSteering: true })
+export function steeringAt(speed, params = powderSurf) {
+  if (!params.speedSteering)
+    return { limit: MAX_HEADING, rate: params.turnRate }
+  const f = Math.min(1, Math.max(0, (speed - 7) / 33))
+  const t = f * f * (3 - 2 * f)
+  return { limit: ((68 - 46 * t) * Math.PI) / 180, rate: 3.25 - 2.35 * t }
+}
 const MAX_SLIP = (35 * Math.PI) / 180 // ±35° strict clamp
 
 export function createSkier(terrain) {
@@ -58,8 +66,9 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
   if (skier.grounded) {
     // 1. Update ski heading (wider turning radius when tucking)
     const turnMult = skier.tucking ? 0.56 : skier.braking ? 1.15 : 1.0
-    skier.heading += steer * params.turnRate * turnMult * dt
-    skier.heading = Math.max(-MAX_HEADING, Math.min(MAX_HEADING, skier.heading))
+    const { limit, rate } = steeringAt(skier.speed, params)
+    skier.heading += steer * rate * turnMult * dt
+    skier.heading = Math.max(-limit, Math.min(limit, skier.heading))
 
     // 2. Coupled velocity tracking toward ski heading based on surface grip
     const effectiveGrip = skier.braking ? surfGrip * 0.42 : surfGrip
@@ -102,10 +111,11 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
     // Skid / Edge Braking friction
     const absSlip = Math.abs(skier.slip)
     const skidDecel =
-      absSlip * absSlip * 26.0 + (skier.braking ? 10.5 + skier.speed * 0.45 : 0)
+      absSlip * absSlip * (params.speedSteering ? 12 : 26) +
+      (skier.braking ? 10.5 + skier.speed * 0.45 : 0)
 
     skier.speed += (gravAccel - dragDecel - skidDecel) * dt
-    const maxSpeed = skier.tucking ? 41.0 : 34.0
+    const maxSpeed = params.speedSteering ? 46 : skier.tucking ? 41.0 : 34.0
     skier.speed = Math.max(3.5, Math.min(maxSpeed, skier.speed))
 
     // 4. Clean Carving & Carve Rebound
@@ -123,7 +133,10 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
         skier.carveEnergy >= 0.55
       ) {
         const boost = params.carveRebound * skier.carveEnergy
-        skier.speed = Math.min(43.0, skier.speed + boost)
+        skier.speed = Math.min(
+          params.speedSteering ? 46 : 43,
+          skier.speed + boost,
+        )
         skier.carveEnergy = 0
         rebound = true
       }
@@ -168,14 +181,17 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
   skier.x += vx * dt
   skier.z += vz * dt
 
-  // Keep skier gently inside outer canyon walls
-  if (skier.x < -WORLD_HALF_WIDTH + 6) {
-    skier.x = -WORLD_HALF_WIDTH + 6
-    skier.heading = Math.max(0, skier.heading)
-  }
-  if (skier.x > WORLD_HALF_WIDTH - 6) {
-    skier.x = WORLD_HALF_WIDTH - 6
-    skier.heading = Math.min(0, skier.heading)
+  // Limit travel relative to the moving centre of the piste.
+  const middle = terrain.center?.(-skier.z) ?? 0
+  const half = WORLD_HALF_WIDTH - 6
+  const side = Math.sign(skier.x - middle)
+  if (Math.abs(skier.x - middle) > half) {
+    skier.x = middle + side * half
+    if (side * skier.heading > 0) skier.heading = 0
+    if (terrain.center && skier.grounded) {
+      skier.velAngle = -side * 0.18
+      skier.speed = Math.max(5, skier.speed - 0.75 * skier.speed * dt)
+    }
   }
 
   // Ground-Hugging Suspension & terrain Roller Pumping
