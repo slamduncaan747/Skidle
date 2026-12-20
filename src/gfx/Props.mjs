@@ -8,6 +8,8 @@
 //        ground(x, d, lift), from, to }
 // lit and glow are MeshBuilders: lit is shaded by the sun, glow ignores light.
 
+import { pathX } from './Path.mjs'
+
 export const props = {}
 
 // Register a builder. A level designer can list props.* to offer a palette.
@@ -217,12 +219,13 @@ defineProp(
   'jumpRamp',
   (ctx, p) => {
     const { d: lip, length, half } = p
-    const a = ctx.color('coral'),
-      b = ctx.color('cream')
+    const a = ctx.color(p.paint),
+      b = ctx.color(p.line)
     for (let d = Math.ceil(ctx.from); d < ctx.to; d++)
       for (let i = -half; i < half; i++) {
-        const m0 = ctx.mid(d),
-          m1 = ctx.mid(d + 1)
+        const line = (s) => (p.path ? pathX(p.path, s) : ctx.mid(s))
+        const m0 = line(d),
+          m1 = line(d + 1)
         ctx.lit.quad(
           ctx.ground(m0 + i, d, 0.1),
           ctx.ground(m0 + i + 1, d, 0.1),
@@ -233,25 +236,28 @@ defineProp(
       }
     if (lip >= ctx.chunkStart && lip < ctx.chunkEnd)
       for (const side of [-1, 1]) {
-        const fx = ctx.mid(lip) + side * (half + 0.6),
+        const fx = (p.path ? pathX(p.path, lip) : ctx.mid(lip)) + side * (half + 0.6),
           y = ctx.h(fx, lip)
         ctx.lit.shape('cyl:6', { x: fx, y, z: -lip, sx: 0.07, sy: 3.2, sz: 0.07 }, ctx.color('ink'))
         ctx.glow.tri([fx, y + 3.1, -lip], [fx, y + 2.1, -lip], [fx - side * 1.4, y + 2.6, -lip], a)
       }
   },
-  { length: 16, half: 14 },
+  { length: 16, half: 14, paint: 'coral', line: 'cream' },
   (p) => [p.d - p.length, p.d],
 )
 
 // A low wall that follows the course centre line between from and to.
+// Give path ([d, x] knots) to follow another line, such as a branch lane.
+// offset may also be knots, for lanes that change width.
 defineProp(
   'trackBarrier',
   (ctx, p) => {
     const colors = p.colors.map(ctx.color)
+    const edge = (s, side) => (p.path ? pathX(p.path, s) : ctx.mid(s)) + side * pathX(p.offset, s)
     for (let d = Math.ceil(ctx.from); d < ctx.to; d++)
       for (const side of p.sides) {
-        const x = ctx.mid(d) + side * p.offset,
-          b = ctx.mid(d + 1) + side * p.offset
+        const x = edge(d, side),
+          b = edge(d + 1, side)
         const out = side * p.width
         const col = colors[Math.floor(d / p.stripe) % colors.length]
         ctx.glow.quad(

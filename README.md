@@ -17,6 +17,22 @@ Run `python3 -m http.server 8000` from the repository root and visit [localhost]
 
 On touchscreens hold a turn and tuck together. Release the turn to hold your heading. Countersteer to straighten out. Pass to the left of red flags and right of blue flags. Each miss costs two seconds. Tuck on green roller lines for a speed boost. Race your best ghost on the next attempt. Records stay in local browser storage when available.
 
+## Daily tracks
+
+The menu opens on today's track. Seven backcountry tracks rotate one per day from 20 December 2026, and every other week they run mirrored, so each day has a fresh line for two weeks. Each daily number keeps its own best time and ghost. Practise any track with `#track/<id>` or `#track/<id>/mirror` in the URL.
+
+| Track | Signature |
+| --- | --- |
+| Fox Run | Big S-bends with the Fox Hole tree run cutting through them, rollers, a finishing kicker |
+| Widowmaker | Steep dusk run. Traverse the long way round or send the Widow Gap |
+| Whiteout | Close storm fog and tight flag alleys. The Powder Stash cuts the fold |
+| Moonlight Couloir | Night run down a couloir that narrows to 11 m of ice, two big airs, the Moon Spine fork |
+| Glacier Tongue | A crevasse to clear on the main line and the all-ice Blue Chute |
+| Larch Labyrinth | Three lines through the forest: tight Needle Line, open main, tree-packed Larch Gully |
+| Summit Sunday | 1.7 km with three shortcuts, a gap jump, ice and trees |
+
+Tracks are plain data in [Tracks](src/tracks/Tracks.mjs). [Track](src/tracks/Track.mjs) turns a definition into a level: a main lane plus branch lanes that leave and rejoin it, with ridges between them, gates (pass between the flags, any lane's gate counts), kickers, gap jumps that drop a slow rider into deep snow, rollers, ice, powder and trees. It throws on authoring mistakes such as a gate a branch can't reach. [TrackArt](src/tracks/TrackArt.mjs) generates the scenery, and [Daily](src/tracks/Daily.mjs) picks the day's track. [tests/tracks.test.mjs](tests/tracks.test.mjs) drives a scripted racer down every line of every track in both directions.
+
 ## Develop
 
 - [Ski controller](src/player/SkiController.mjs) owns movement and the frozen Powder Surf values. It needs only a terrain sampler, player state, input and a time step. Positive X is right. Downhill is negative Z.
