@@ -28,6 +28,7 @@ const naturalPalette = {
   pole: 0xcdb37a,
   lane: 0xe2ecf4,
   laneLine: 0xcfdde9,
+  lip: 0xe3edf8,
   bunting: [0xc04a3e, 0xd2a04a, 0xece2cc, 0x3f6c9e, 0x6f9c86],
 }
 
@@ -107,6 +108,90 @@ export const themes = {
 }
 // Older level data names the Comet Pass look "comet".
 themes.comet = themes.goldenHour
+
+// Backcountry variations on the alpine day: same snow and props, new light.
+const alpinePalette = themes.alpineDay.palette
+themes.dusk = {
+  ...themes.alpineDay,
+  sky: {
+    stops: [
+      [0, '#3b3f7a'],
+      [0.45, '#b77aa0'],
+      [0.8, '#f4b48c'],
+      [1, '#ffe2b8'],
+    ],
+    horizon: 0.5,
+    sun: { x: 0.2, y: 0.42, size: 0.05, color: '#fff1d0', glow: '#ffb27a' },
+    clouds: { color: '#ffd9c2', count: 6, alpha: 0.45, band: [0.12, 0.32] },
+    ridges: [
+      { base: 0.27, amp: 0.15, freq: 4.7, seed: 52, lit: '#ffd7c4', mid: '#c59ab6', shade: '#7c6a9c', snowline: 0.5 },
+      { base: 0.35, amp: 0.11, freq: 3.9, seed: 18, lit: '#e9b8b8', mid: '#9a7ca6', shade: '#5c5788', snowline: 0.3 },
+      { base: 0.43, amp: 0.07, freq: 3, seed: 64, lit: '#a88ba8', mid: '#715f8a', shade: '#4a4670', snowline: 0.12, forest: '#3c3d63' },
+    ],
+    mist: { from: 0.3, to: 0.53, color: '#f3d4cc' },
+  },
+  light: {
+    sun: { color: 0xffc9a0, intensity: 0.6, position: [-8, 5, -6] },
+    sky: { color: 0xe9d4e6, ground: 0x7c6f9e, intensity: 0.6 },
+  },
+  fog: { color: 0xf0d4cf, near: 60, far: 230 },
+  snow: { ...themes.alpineDay.snow, groomed: 0xfbf1f0, powder: 0xe7dcea, offPiste: 0xc9b9d6, edgeLine: 0xc6a9c4, ice: 0x8fc9e6 },
+  shadow: { color: 0x5a4a86, opacity: 0.26 },
+  palette: { ...alpinePalette, pine: [0x23384f, 0x2b4357, 0x344c5c], pineSnow: 0xfbeef0, rock: 0x6a6280 },
+}
+themes.storm = {
+  ...themes.alpineDay,
+  sky: {
+    stops: [
+      [0, '#7f8fa3'],
+      [0.6, '#c3ccd6'],
+      [1, '#e6eaef'],
+    ],
+    horizon: 0.5,
+    clouds: { color: '#eef2f6', count: 12, alpha: 0.7, band: [0.05, 0.35] },
+    ridges: [
+      { base: 0.3, amp: 0.12, freq: 4.2, seed: 8, lit: '#dfe5ec', mid: '#c4ccd6', shade: '#a9b4c1', snowline: 0.5 },
+      { base: 0.4, amp: 0.08, freq: 3.1, seed: 44, lit: '#cbd3dc', mid: '#b2bcc8', shade: '#97a3b2', snowline: 0.2, forest: '#8996a6' },
+    ],
+    mist: { from: 0.25, to: 0.5, color: '#dfe4ea' },
+  },
+  light: {
+    sun: { color: 0xf2f4f8, intensity: 0.32, position: [3, 10, -2] },
+    sky: { color: 0xeef1f5, ground: 0xa3adbd, intensity: 0.85 },
+  },
+  // Close fog: you read the line from the flags, not the horizon.
+  fog: { color: 0xdfe4ea, near: 26, far: 120 },
+  snow: { ...themes.alpineDay.snow, groomed: 0xf4f6f9, powder: 0xe3e8ef, offPiste: 0xcdd5e0, edgeLine: 0xa8b6c8, ice: 0x9fc7dc },
+  shadow: { color: 0x6b7a90, opacity: 0.14 },
+  palette: { ...alpinePalette, pine: [0x2a3b45, 0x33464f, 0x3c5059], pineSnow: 0xf4f7fa, rock: 0x6c7684 },
+}
+themes.night = {
+  ...themes.alpineDay,
+  sky: {
+    stops: [
+      [0, '#08122b'],
+      [0.6, '#1c2f5a'],
+      [1, '#3d5486'],
+    ],
+    horizon: 0.5,
+    stars: { count: 260, color: '#ffffff', band: 0.42 },
+    sun: { x: 0.78, y: 0.14, size: 0.03, color: '#f3f6ff', glow: '#9fb6ff' },
+    ridges: [
+      { base: 0.28, amp: 0.15, freq: 4.9, seed: 31, lit: '#7d93c4', mid: '#4f6596', shade: '#33466f', snowline: 0.5 },
+      { base: 0.36, amp: 0.11, freq: 3.7, seed: 90, lit: '#5d74a6', mid: '#3c5180', shade: '#283a60', snowline: 0.3 },
+      { base: 0.44, amp: 0.07, freq: 2.8, seed: 7, lit: '#41578a', mid: '#2e4170', shade: '#1f2e52', snowline: 0.1, forest: '#18254a' },
+    ],
+    mist: { from: 0.32, to: 0.53, color: '#2c4170' },
+  },
+  light: {
+    sun: { color: 0xbfd0ff, intensity: 0.42, position: [6, 9, -3] },
+    sky: { color: 0x9cb2e6, ground: 0x2c3c6e, intensity: 0.62 },
+  },
+  fog: { color: 0x2c4170, near: 55, far: 200 },
+  snow: { ...themes.alpineDay.snow, groomed: 0xdfe8fb, powder: 0xc7d3ee, offPiste: 0x8597c4, edgeLine: 0x7f93c9, ice: 0x6d9ccc },
+  shadow: { color: 0x101a3a, opacity: 0.3 },
+  palette: { ...alpinePalette, pine: [0x14243d, 0x1a2c48, 0x203452], pineSnow: 0xd6e2fb, rock: 0x47557a, lip: 0xcfdaf3 },
+}
 
 // Resolve a theme name or { base, ...overrides } into a full theme object.
 export function resolveTheme(spec) {

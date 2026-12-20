@@ -78,10 +78,12 @@ export function buildTerrain(ctx, length) {
         const ripple = 0.5 + 0.5 * Math.sin(d * 0.8 + x * 0.3 + n * 5)
         color.multiplyScalar(0.965 + 0.035 * ripple)
       } else color.multiplyScalar(0.975 + 0.025 * n)
-      const band = Math.abs(xs[i])
-      if (band > piste)
-        color.lerp(offPiste, Math.min(0.6, (band - piste) * 0.035))
-      const edge = Math.max(0, 1 - Math.abs(band - piste) / 1.6)
+      // Distance outside the piste. Multi-lane tracks measure to the nearest lane.
+      const out = course.edgeDistance
+        ? course.edgeDistance(x, d)
+        : Math.abs(xs[i]) - piste
+      if (out > 0) color.lerp(offPiste, Math.min(0.6, out * 0.035))
+      const edge = Math.max(0, 1 - Math.abs(out) / 1.6)
       if (edge) color.lerp(edgeLine, edge * 0.3)
       course.getTerrainNormal(x, z, normal)
       pos.push(x, course.getTerrainHeight(x, z), z)

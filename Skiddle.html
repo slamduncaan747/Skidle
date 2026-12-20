@@ -622,6 +622,20 @@ em {
 #sound[aria-pressed="false"] #waves {
   display: none;
 }
+
+/* Today's track sits above the practice courses. */
+#daily {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 11px 14px;
+  text-align: left;
+  font-size: 16px;
+}
+#daily[aria-pressed="true"] {
+  background: #133451;
+  color: white;
+}
 </style>
   <canvas id="sky"></canvas
   ><canvas id="game"></canvas>
@@ -636,6 +650,7 @@ em {
       <h1>SKIDDLE<span>.</span></h1>
     </header>
     <section>
+      <button id="daily" aria-pressed="false"><b id="dailyName">Today</b><small id="dailyInfo"></small></button>
       <div id="routes">
         <button id="comet">Comet Pass<small>1,340 m</small></button>
         <button id="full">Sunridge <small>1,120 m</small></button
@@ -1183,6 +1198,699 @@ function sunridge(sprint = false) {
 }
 
 
+// The daily track pack. Every track is plain data for buildTrack (Track.mjs),
+// so a level designer can write or tweak them directly. Distances (d) run
+// downhill in metres; x and offsets are metres right of the lane centre.
+//
+// Design rules that keep them hard and fun:
+// - Every branch lane is a real choice: shorter or faster, but riskier.
+// - Gates set the rhythm. Tight gates (r < 4) fly red and punish a lazy line.
+// - Each track has one signature feature and a distinct light.
+
+const foxRun = {
+  id: 'fox-run',
+  name: 'Fox Run',
+  tagline: 'Big S-bends, a tree run and a kicker to finish',
+  tip: 'The Fox Hole cuts both bends but the trees will not move for you.',
+  theme: 'alpineDay',
+  seed: 11,
+  length: 1300,
+  half: 12,
+  grade: [[0, 0.27], [160, 0.23], [480, 0.25], [700, 0.21], [960, 0.27], [1180, 0.22]],
+  path: [[0, 0], [90, 0], [170, -14], [320, 46], [470, -6], [560, -6], [640, 14], [760, 14], [900, -18], [1040, 6], [1300, 0]],
+  lanes: [
+    {
+      id: 'fox',
+      name: 'Fox Hole',
+      half: 4.5,
+      path: [[180, -12], [250, -2], [400, 2], [460, -4]],
+    },
+  ],
+  gates: [
+    [120, -3], [175, 3], [250, -3], [320, 3], [400, -3], [470, 0],
+    [250, 0, 'fox', 3.5], [320, 0, 'fox', 3.5], [400, 0, 'fox', 3.5],
+    [560, -3, 'main', 3.5], [610, 3], [700, 0], [830, -2, 'main', 3.5], [900, 3], [980, -3], [1060, 0], [1220, 0],
+  ],
+  trees: [[230, -2, 'fox'], [275, 2.2, 'fox'], [300, -1.5, 'fox'], [350, 2, 'fox'], [375, -2.2, 'fox'], [425, 1.8, 'fox']],
+  rollers: [{ from: 640, to: 790, wave: 50, amp: 1.3 }],
+  jumps: [{ d: 1130, height: 2.6 }],
+  zones: [[160, 'Fox Drop'], [480, 'The Esses'], [640, 'Hollow'], [790, 'Rollers'], [1100, 'Larch Bend'], [1300, 'Last Kicker']],
+}
+
+
+const widowmaker = {
+  id: 'widowmaker',
+  name: 'Widowmaker',
+  tagline: 'Steep dusk descent with a cliff gap for the brave',
+  tip: 'The Widow Gap needs every bit of speed. Come in slow and you swim.',
+  theme: 'dusk',
+  seed: 23,
+  length: 1380,
+  half: 11,
+  grade: [[0, 0.3], [140, 0.26], [420, 0.31], [600, 0.22], [860, 0.29], [1100, 0.24]],
+  path: [[0, 0], [70, 0], [200, -26], [330, 22], [440, 22], [540, -58], [640, -58], [730, 4], [820, 18], [960, -16], [1100, 12], [1240, -6], [1380, 0]],
+  ice: [[420, 600]],
+  lanes: [
+    {
+      id: 'gap',
+      name: 'Widow Gap',
+      half: 5,
+      path: [[450, 16], [500, 10], [640, 6], [740, 4]],
+    },
+  ],
+  gates: [
+    [110, -3], [200, 3, 'main', 3.5], [270, 0], [330, -3, 'main', 3.5], [440, 3],
+    [520, -4], [660, 0], [700, 0],
+    [520, 0, 'gap'], [660, 0, 'gap'], [700, 0, 'gap'],
+    [760, 3], [820, -3, 'main', 3.5], [890, 3], [960, 3, 'main', 3.5], [1030, -3], [1100, -3, 'main', 3.5], [1170, 3], [1240, 0], [1320, 0],
+  ],
+  jumps: [{ d: 560, lane: 'gap', height: 1.8, gap: 26, depth: 8, pop: 3.6 }],
+  rollers: [{ from: 1120, to: 1260, wave: 46, amp: 1.2 }],
+  zones: [[140, 'Cornice'], [440, 'Switchbacks'], [700, 'Ice Shelf'], [1100, 'Larch Steeps'], [1380, 'Runout']],
+}
+
+const whiteout = {
+  id: 'whiteout',
+  name: 'Whiteout',
+  tagline: 'Read the flags. The fog will not help you.',
+  tip: 'The Powder Stash is short but deep. Hold a tuck through it.',
+  theme: 'storm',
+  seed: 31,
+  length: 1240,
+  half: 10,
+  forest: 0.45,
+  grade: [[0, 0.25], [200, 0.27], [520, 0.22], [760, 0.28], [1000, 0.24]],
+  path: [[0, 0], [60, 0], [140, 16], [220, -16], [300, 16], [380, -16], [460, 0], [560, 44], [700, 44], [820, -6], [900, 14], [980, -14], [1060, 10], [1240, 0]],
+  lanes: [
+    {
+      id: 'stash',
+      name: 'Powder Stash',
+      half: 6,
+      powder: [[600, 645]],
+      path: [[470, 4], [540, 2], [700, 2], [800, -2]],
+    },
+  ],
+  gates: [
+    [100, 3], [140, 3, 'main', 3.2], [180, 0], [220, -3, 'main', 3.2], [260, 0], [300, 3, 'main', 3.2], [340, 0], [380, -3, 'main', 3.2], [420, 0],
+    [600, 0], [600, 0, 'stash'], [700, 0], [700, 0, 'stash'],
+    [820, 0], [860, 0], [900, 3, 'main', 3.2], [940, 0], [980, -3, 'main', 3.2], [1020, 0], [1060, 3, 'main', 3.2], [1140, 0], [1200, 0],
+  ],
+  rollers: [{ from: 560, to: 760, wave: 40, amp: 1.1 }],
+  zones: [[100, 'Drop In'], [460, 'Flag Alley'], [800, 'The Fold'], [1100, 'Blind Gates'], [1240, 'Home']],
+}
+
+const moonlight = {
+  id: 'moonlight',
+  name: 'Moonlight Couloir',
+  tagline: 'A narrow night couloir and two big airs',
+  tip: 'The couloir narrows to a few metres. Small, early turns.',
+  theme: 'night',
+  seed: 47,
+  length: 1420,
+  half: [[0, 12], [300, 12], [360, 5.5], [520, 5.5], [580, 12]],
+  grade: [[0, 0.24], [300, 0.33], [560, 0.22], [800, 0.25], [1060, 0.28], [1250, 0.22]],
+  path: [[0, 0], [80, 0], [200, 20], [300, 6], [380, 0], [440, 5], [500, -3], [600, -20], [720, 10], [860, 12], [980, -38], [1120, 10], [1260, -4], [1420, 0]],
+  ice: [[360, 520]],
+  lanes: [
+    {
+      id: 'spine',
+      name: 'Moon Spine',
+      half: 4.5,
+      path: [[880, 6], [930, 0], [1040, 0], [1110, 4]],
+    },
+  ],
+  gates: [
+    [120, 3], [200, -3, 'main', 3.5], [260, 3], [330, 0],
+    [430, 0, 'main', 3.5], [490, 0, 'main', 3.5],
+    [600, 3], [660, 0], [720, -3, 'main', 3.5], [790, 0],
+    [940, 0], [940, 0, 'spine', 3.2], [1000, 0], [1000, 0, 'spine', 3.2],
+    [1120, -3, 'main', 3.5], [1190, 0], [1260, 3], [1340, 0],
+  ],
+  trees: [[960, 1.8, 'spine'], [985, -1.8, 'spine'], [1025, 1.6, 'spine']],
+  jumps: [{ d: 820, height: 3.2, pop: 3 }, { d: 1300, height: 3 }],
+  rollers: [{ from: 1140, to: 1260, wave: 40, amp: 1 }],
+  zones: [[300, 'Moon Bowl'], [560, 'The Couloir'], [860, 'Night Kicker'], [1120, 'Spine Fork'], [1420, 'Last Air']],
+}
+
+const glacier = {
+  id: 'glacier',
+  name: 'Glacier Tongue',
+  tagline: 'Blue ice, a crevasse to clear and a glassy chute',
+  tip: 'Clear the crevasse on the main line. The Blue Chute is all ice.',
+  theme: 'alpineDay',
+  seed: 59,
+  length: 1360,
+  half: 13,
+  forest: 0.3,
+  grade: [[0, 0.25], [180, 0.22], [420, 0.27], [640, 0.2], [900, 0.26], [1150, 0.23]],
+  path: [[0, 0], [80, 0], [220, -24], [360, 24], [480, 0], [600, 0], [740, 40], [880, 40], [1000, -10], [1120, 14], [1260, 0], [1360, 0]],
+  ice: [[180, 360], [660, 760], [1040, 1160]],
+  lanes: [
+    {
+      id: 'chute',
+      name: 'Blue Chute',
+      half: 4.5,
+      ice: [[690, 900]],
+      path: [[680, 20], [740, 8], [850, 6], [930, 18]],
+    },
+  ],
+  gates: [
+    [140, -3], [220, 3, 'main', 3.5], [290, 0], [360, -3, 'main', 3.5], [430, 0],
+    [640, 0], [760, -3], [760, 0, 'chute', 3.2], [850, 3], [850, 0, 'chute', 3.2],
+    [960, 0], [1040, 3, 'main', 3.5], [1120, -3, 'main', 3.5], [1200, 0], [1300, 0],
+  ],
+  jumps: [{ d: 540, height: 1.8, gap: 20, depth: 9, pop: 3.4 }],
+  rollers: [{ from: 1170, to: 1290, wave: 40, amp: 1 }],
+  zones: [[180, 'Moraine'], [480, 'Ice Tongue'], [620, 'Crevasse'], [940, 'Serac Bend'], [1360, 'Glacier Foot']],
+}
+
+const larch = {
+  id: 'larch',
+  name: 'Larch Labyrinth',
+  tagline: 'Three lines through the forest. Pick one.',
+  tip: 'Left is short and tight, right is long and smooth, the middle is pure trees.',
+  theme: 'dusk',
+  seed: 71,
+  length: 1320,
+  half: 11,
+  forest: 0.75,
+  grade: [[0, 0.26], [200, 0.24], [500, 0.27], [800, 0.22], [1050, 0.27]],
+  path: [[0, 0], [80, 0], [200, 22], [320, 44], [460, 44], [600, 0], [760, -18], [900, 10], [1040, -12], [1180, 4], [1320, 0]],
+  lanes: [
+    {
+      id: 'left',
+      name: 'Needle Line',
+      half: 4,
+      path: [[120, 4], [200, -4], [330, -6], [470, 2], [560, 2]],
+    },
+    {
+      id: 'middle',
+      name: 'Larch Gully',
+      half: 6,
+      path: [[170, 16], [250, 16], [440, 16], [540, 14]],
+    },
+  ],
+  gates: [
+    [110, 0], [300, 0], [300, 0, 'left', 3], [300, 0, 'middle'], [420, 0], [420, 0, 'left', 3], [420, 0, 'middle'],
+    [600, -3, 'main', 3.5], [680, 3], [760, 0, 'main', 3.5], [830, -3], [900, 3, 'main', 3.5], [970, 0], [1040, -3, 'main', 3.5], [1110, 3], [1180, 0], [1260, 0],
+  ],
+  trees: [
+    [230, 2, 'left'], [270, -2, 'left'], [350, 2, 'left'], [385, -1.8, 'left'], [450, 1.8, 'left'],
+    [280, -3, 'middle'], [330, 0.5, 'middle'], [375, -3, 'middle'], [400, 0.5, 'middle'], [450, -3.5, 'middle'], [470, 2, 'middle'],
+  ],
+  jumps: [{ d: 1220, height: 2.6 }],
+  rollers: [{ from: 620, to: 760, wave: 46, amp: 1.2 }],
+  zones: [[160, 'Trailhead'], [560, 'The Labyrinth'], [780, 'Rollers'], [1180, 'Larch Esses'], [1320, 'Finish Kicker']],
+}
+
+const summit = {
+  id: 'summit',
+  name: 'Summit Sunday',
+  tagline: 'The long one. Every trick on the mountain.',
+  tip: 'Three shortcuts, one gap, ice and trees. Plan your line before you drop.',
+  theme: 'alpineDay',
+  seed: 83,
+  length: 1720,
+  half: 12,
+  grade: [[0, 0.28], [180, 0.24], [480, 0.27], [760, 0.21], [1000, 0.28], [1300, 0.23], [1560, 0.26]],
+  path: [[0, 0], [80, 0], [220, 40], [380, -40], [520, 0], [620, 0], [760, -44], [900, -44], [1040, 6], [1180, 40], [1320, -6], [1440, -6], [1560, 22], [1720, 0]],
+  ice: [[560, 700]],
+  lanes: [
+    { id: 'ridge', name: 'Ridge Cut', half: 4.5, path: [[180, 28], [260, 8], [360, -14], [420, -28]] },
+    { id: 'drop', name: 'Eagle Drop', half: 5, path: [[640, -6], [700, -6], [860, -10], [980, -16]] },
+    { id: 'woods', name: 'Hermit Woods', half: 4.5, path: [[1080, 14], [1160, 8], [1260, 2], [1330, -4]] },
+  ],
+  gates: [
+    [130, 0], [220, -3, 'main', 3.5], [220, 0, 'ridge'], [300, 0], [300, 0, 'ridge', 3.5], [380, 3, 'main', 3.5], [380, 0, 'ridge'], [460, 0],
+    [560, 0], [640, 0], [760, 3], [760, 0, 'drop'], [850, 0], [850, 0, 'drop'], [960, 0], [960, 0, 'drop'],
+    [1040, 0], [1180, -3, 'main', 3.5], [1180, 0, 'woods', 3.5], [1260, 0], [1260, 0, 'woods', 3.5],
+    [1380, 0], [1460, 3, 'main', 3.5], [1560, -3, 'main', 3.5], [1640, 0], [1690, 0],
+  ],
+  trees: [[1140, 2, 'woods'], [1205, -1.8, 'woods'], [1235, 1.8, 'woods'], [1290, -2, 'woods'], [235, 1.8, 'ridge'], [330, -1.8, 'ridge']],
+  jumps: [{ d: 720, lane: 'drop', height: 1.8, gap: 24, depth: 8, pop: 3.6 }, { d: 1500, height: 2.8 }],
+  rollers: [{ from: 900, to: 1040, wave: 46, amp: 1.2 }],
+  zones: [[180, 'Summit'], [520, 'Ridge Esses'], [700, 'Ice Shelf'], [1040, 'Eagle Bowl'], [1330, 'Hermit Woods'], [1560, 'Big Air'], [1720, 'Village']],
+}
+
+// One per weekday. Daily.mjs cycles through these and mirrors alternate weeks.
+const tracks = [foxRun, widowmaker, whiteout, moonlight, glacier, larch, summit]
+
+
+// Smooth centre lines through [d, x] knots. Each span eases in and out, so a
+// lane holds its line at every knot and bends between them. Levels and the
+// props that follow a lane share this so the art always matches the physics.
+function pathX(knots, d) {
+  if (typeof knots === 'number') return knots
+  if (d <= knots[0][0]) return knots[0][1]
+  for (let i = 1; i < knots.length; i++) {
+    const [end, x] = knots[i]
+    if (d <= end) {
+      const [start, prev] = knots[i - 1]
+      const t = (d - start) / (end - start)
+      return prev + (x - prev) * t * t * (3 - 2 * t)
+    }
+  }
+  return knots[knots.length - 1][1]
+}
+
+
+// Deterministic randomness so every level looks identical on every visit.
+function randomStream(seed) {
+  let s = seed >>> 0
+  return () => (s = (Math.imul(1664525, s) + 1013904223) >>> 0) / 4294967296
+}
+
+// Smooth value noise in [0, 1] for snow and ice variation.
+function noise2(x, y) {
+  const xi = Math.floor(x),
+    yi = Math.floor(y),
+    xf = x - xi,
+    yf = y - yi
+  const u = xf * xf * (3 - 2 * xf),
+    v = yf * yf * (3 - 2 * yf)
+  const a = hash2(xi, yi),
+    b = hash2(xi + 1, yi),
+    c = hash2(xi, yi + 1),
+    d = hash2(xi + 1, yi + 1)
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
+}
+
+function hash2(x, y) {
+  let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)
+  n = Math.imul(n ^ (n >>> 13), 1274126177)
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296
+}
+
+
+
+
+// Scenery for a track, generated from the built level as plain data.
+// Forest and rocks fill the ground outside every lane, so the ridges
+// between a shortcut and the main run read as tree lines. Nothing decorative
+// is ever placed where a rider can go.
+function trackArt(level) {
+  const { def, length, lanes, laneX, halfAt, edgeDistance, center } = level
+  const rand = randomStream(def.seed ?? 4040)
+  const main = lanes[0]
+  const placements = [
+    { prop: 'startGate', d: 6, x: center(6), half: Math.min(halfAt(main, 6), 8) },
+    { prop: 'finishArch', d: length, x: center(length), half: halfAt(main, length) + 3 },
+  ]
+  const put = (p) => placements.push(p)
+
+  // A gate is a pair of flags; pass between them. Tight gates fly red.
+  for (const g of level.gates)
+    for (const ring of g.rings) {
+      const color = ring.r < 4 ? 'red' : 'blue'
+      put({ prop: 'slalomGate', d: -g.z, x: ring.x - ring.r - 2.3, side: 'LEFT', color })
+      put({ prop: 'slalomGate', d: -g.z, x: ring.x + ring.r + 2.3, side: 'RIGHT', color })
+    }
+  for (const j of level.jumps) {
+    const l = lanes.find((l) => l.id === j.lane)
+    put({ prop: 'jumpRamp', d: j.d, path: l.path, half: Math.round(halfAt(l, j.d)), paint: 'lip', line: 'pineSnow' })
+    if (j.gap) {
+      // Red marker poles either side of the landing show how far to fly.
+      const land = j.d + j.gap
+      for (const side of [-1, 1])
+        put({ prop: 'pistePole', d: land, x: laneX(l, land) + side * (halfAt(l, land) + 1), color: 'coral' })
+    }
+  }
+  for (const t of level.trees) put({ prop: 'pine', d: -t.z, x: t.x, h: 7 + rand() * 3 })
+  for (const d of level.rollers) put({ prop: 'crestLine', d, x: center(d), half: halfAt(main, d) })
+
+  // Piste poles along every lane edge. Skip any
+  // stretch that runs through another lane, so branch mouths stay open.
+  const blocked = (x, d, self) =>
+    lanes.some((o) => o !== self && d >= o.from && d <= o.to && Math.abs(x - laneX(o, d)) < halfAt(o, d) + 1)
+  for (const l of lanes) {
+    const from = Math.max(0, l.from),
+      to = Math.min(length + 30, l.to)
+    for (const side of [-1, 1]) {
+      let open = null
+      for (let d = from; d <= to + 1; d++) {
+        const ok = d <= to && !blocked(laneX(l, d) + side * halfAt(l, d), d, l)
+        if (ok && open == null) open = d
+        if (!ok && open != null) {
+          if (d - open > 3) {
+            for (let p = Math.ceil(open / 16) * 16; p < d - 1; p += 16)
+                put({ prop: 'pistePole', d: p, x: laneX(l, p) + side * (halfAt(l, p) + 0.6) })
+          }
+          open = null
+        }
+      }
+    }
+    if (l.id === 'main') continue
+    // Mark each branch mouth with a sign pointing into it.
+    const dir = Math.sign(laneX(l, l.from + 30) - center(l.from + 30)) || 1
+    for (const d of [l.from - 30, l.from - 12])
+      put({ prop: 'chevronSign', d, x: center(d) - dir * (halfAt(main, d) + 2.2), dir, color: 'orange' })
+  }
+
+  // Bends on the main lane get chevrons on the outside of the turn.
+  for (let d = 30; d < length - 20; d += 14)
+    for (const side of [-1, 1])
+      if (side * (center(d + 25) - center(d)) < -4) {
+        const x = center(d) + side * (halfAt(main, d) + 2.2)
+        if (edgeDistance(x, d) > 1) put({ prop: 'chevronSign', d, x, dir: -side, color: 'orange' })
+      }
+
+  // Fill the mountain outside the lanes.
+  for (let d = -30; d < length + 90; d += 2.2) {
+    for (let k = 0; k < 2; k++) {
+      const x = center(d) + (rand() * 2 - 1) * 58
+      const out = edgeDistance(x, d)
+      if (out < 3.5) continue
+      const r = rand()
+      if (r < 0.12) put({ prop: 'rock', d, x, s: 0.6 + rand() * 1.1 })
+      else if (r < 0.12 + (def.forest ?? 0.6)) put({ prop: 'pine', d, x, h: 6 + rand() * 9 + Math.min(out, 20) * 0.2 })
+    }
+  }
+  return {
+    theme: def.theme,
+    terrain: { width: 72, pisteHalf: halfAt(main, 0) },
+    scatter: [],
+    placements,
+  }
+}
+
+
+
+
+
+// Turns a track definition (plain JSON data, see Tracks.mjs) into a level the
+// race, controller and renderer understand.
+//
+// A track is a main lane plus optional branch lanes. Each lane is a smooth
+// centre line through [d, x] knots with a half width. Branches leave and rejoin
+// the main lane; the ground between lanes rises into a ridge, so a branch is a
+// real alternative line: a shortcut, a gap jump or a tree run.
+//
+// def = {
+//   id, name, tagline, tip, theme, length,
+//   grade: [[d, slope], ...],          // slope applies from d onward
+//   path: [[d, x], ...], half,         // main lane
+//   lanes: [{ id, name, path, half, ice, powder }],
+//   ice: [[from, to]], powder: [[from, to]],   // main lane surfaces
+//   gates: [[d, offset, lane, r]] (pass within r of the centre),
+//   jumps: [{ d, lane, height, gap, depth, pop }],
+//   rollers: [{ from, to, wave, amp }], trees: [[d, offset, lane]],
+//   zones: [[end, name]], splits: [d, ...], forest: 0..1, seed,
+// }
+const BANK = 1.6 // metres a rider can climb the bank before the wall holds them
+
+function buildTrack(source, mirrored = false) {
+  const def = mirrored ? mirrorTrack(source) : source
+  const length = def.length
+  const lanes = [
+    { id: 'main', name: def.name, path: def.path, half: def.half ?? 13, ice: def.ice, powder: def.powder },
+    ...(def.lanes || []),
+  ].map((l) => ({
+    half: 5,
+    ice: [],
+    powder: [],
+    ...l,
+    from: l.id === 'main' ? -80 : l.path[0][0],
+    to: l.id === 'main' ? length + 400 : l.path[l.path.length - 1][0],
+  }))
+  const lane = Object.fromEntries(lanes.map((l) => [l.id, l]))
+  const main = lane.main
+  const laneX = (l, d) => pathX(l.path, d)
+  const halfAt = (l, d) => pathX(l.half, d)
+  const center = (d) => laneX(main, d)
+  const active = (d) => lanes.filter((l) => d >= l.from && d <= l.to)
+  const at = (id = 'main') => {
+    if (!lane[id]) throw new Error(def.id + ': unknown lane ' + id)
+    return lane[id]
+  }
+
+  // Nearest lane and how far x sits outside its piste (negative is inside).
+  function laneAt(x, d) {
+    let best = main,
+      out = Infinity
+    for (const l of active(d)) {
+      const e = Math.abs(x - laneX(l, d)) - halfAt(l, d)
+      if (e < out) (out = e), (best = l)
+    }
+    return { lane: best, out }
+  }
+  const edgeDistance = (x, d) => laneAt(x, d).out
+
+  // Elevation along the fall line from piecewise grades.
+  const grades = def.grade || [[0, 0.24]]
+  const drops = [0]
+  for (let i = 1; i < grades.length; i++)
+    drops[i] = drops[i - 1] + (grades[i][0] - grades[i - 1][0]) * grades[i - 1][1]
+  function fall(d) {
+    if (d <= 0) return 0
+    let i = grades.length - 1
+    while (i > 0 && grades[i][0] > d) i--
+    const g = d > length + 20 ? 0.05 : grades[i][1]
+    if (d > length + 20) return fall(length + 20) + (d - length - 20) * g
+    return drops[i] + (d - grades[i][0]) * g
+  }
+  const ease = (a, b, v) => {
+    const t = Math.max(0, Math.min(1, (v - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+  }
+
+  // Jumps: a kicker on one lane, optionally followed by a gap to clear.
+  const jumps = (def.jumps || []).map((j) => {
+    const l = at(j.lane)
+    return {
+      d: j.d,
+      lane: l.id,
+      x: laneX(l, j.d),
+      half: halfAt(l, j.d) + BANK,
+      height: j.height ?? 3,
+      gap: j.gap ?? 0,
+      depth: j.depth ?? 6,
+      pop: j.pop ?? 2.5,
+    }
+  })
+  function jumpLift(x, d) {
+    let h = 0
+    for (const j of jumps) {
+      const a = d - j.d
+      if (a < -16 || a > j.gap + 10) continue
+      const l = lane[j.lane]
+      const side = 1 - ease(halfAt(l, d), halfAt(l, d) + 5, Math.abs(x - laneX(l, d)))
+      if (side <= 0) continue
+      if (a <= 0) h += side * j.height * ((16 + a) / 16) ** 2
+      else if (a < 8) h += side * j.height * (1 - a / 8)
+      if (j.gap && a > 0) h -= side * j.depth * ease(1, 4, a) * (1 - ease(j.gap - 2, j.gap + 2, a))
+    }
+    return h
+  }
+  const inGap = (x, d) =>
+    jumps.some(
+      (j) =>
+        j.gap &&
+        d > j.d + 3 &&
+        d < j.d + j.gap &&
+        Math.abs(x - laneX(lane[j.lane], d)) < halfAt(lane[j.lane], d) + 2,
+    )
+
+  const rollers = []
+  for (const r of def.rollers || []) {
+    const wave = r.wave ?? 50
+    for (let d = r.from + wave / 4; d < r.to - wave / 4; d += wave) rollers.push(d)
+  }
+  function rollerLift(d) {
+    let h = 0
+    for (const r of def.rollers || []) {
+      if (d < r.from || d > r.to) continue
+      const wave = r.wave ?? 50
+      const mask = ease(r.from, r.from + 12, d) * (1 - ease(r.to - 12, r.to, d))
+      h += mask * (r.amp ?? 1.4) * Math.sin(((d - r.from) / wave) * Math.PI * 2)
+    }
+    return h
+  }
+
+  const top = 420
+  function getTerrainHeight(x, z) {
+    const d = -z
+    let y = top - fall(d) + 0.5 * Math.sin(d * 0.021) + 0.18 * Math.cos(x * 0.07 + d * 0.013)
+    const out = edgeDistance(x, d)
+    if (out > 0) {
+      const e = Math.min(out, 18)
+      y += e * e * 0.05 + Math.max(0, out - 18) * 0.7
+    }
+    return y + rollerLift(d) + jumpLift(x, d)
+  }
+  function getTerrainNormal(x, z, out) {
+    const h = getTerrainHeight
+    return out
+      .set(h(x - 0.2, z) - h(x + 0.2, z), 0.4, h(x, z - 0.2) - h(x, z + 0.2))
+      .normalize()
+  }
+  const within = (ranges = [], d) => ranges.some(([a, b]) => d >= a && d <= b)
+  function getSurfaceType(x, z) {
+    const d = -z
+    const { lane: l, out } = laneAt(x, d)
+    if (out > 0.5 || inGap(x, d)) return 'POWDER'
+    if (within(l.ice, d)) return 'ICE'
+    if (within(l.powder, d)) return 'POWDER'
+    return 'GROOMED'
+  }
+  // Keep the rider inside the union of the lanes at this distance.
+  function limit(x, d) {
+    let best = x,
+      gap = Infinity
+    for (const l of active(d)) {
+      const c = laneX(l, d),
+        w = halfAt(l, d) + BANK
+      if (Math.abs(x - c) <= w) return x
+      const edge = c + Math.sign(x - c) * w
+      if (Math.abs(x - edge) < gap) (gap = Math.abs(x - edge)), (best = edge)
+    }
+    return best
+  }
+
+  // Rings at the same distance form one gate; any of its rings counts.
+  const byD = new Map()
+  for (const [d, offset = 0, id, r = 4.5] of def.gates || []) {
+    const l = at(id)
+    if (!byD.has(d)) byD.set(d, [])
+    byD.get(d).push({ x: laneX(l, d) + offset, r, lane: l.id })
+  }
+  const gates = [...byD.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([d, rings]) => ({
+      z: -d,
+      x: rings[0].x,
+      r: rings[0].r,
+      rings,
+      options: rings.slice(1).map((g) => g.x),
+    }))
+  // Branches must leave from and rejoin the main lane.
+  for (const l of lanes.slice(1))
+    for (const d of [l.from, l.to])
+      if (Math.abs(laneX(l, d) - center(d)) + halfAt(l, d) > halfAt(main, d) + 0.5)
+        throw new Error(`${def.id}: lane ${l.id} is outside the main lane at ${d} m`)
+  // Whichever lane a rider picks, every gate must be makeable from it.
+  for (const g of gates) {
+    const d = -g.z
+    for (const l of active(d)) {
+      const apart = Math.abs(laneX(l, d) - center(d)) > main.half - 2
+      if ((l === main || apart) && !g.rings.some((r) => r.lane === l.id))
+        throw new Error(`${def.id}: gate at ${d} m has no gate on lane ${l.id}`)
+    }
+  }
+  const pads = [] // backcountry tracks have no boost strips
+  const trees = (def.trees || []).map(([d, offset = 0, id]) => ({
+    z: -d,
+    x: laneX(at(id), d) + offset,
+    r: 0.85,
+  }))
+  const zones = [...(def.zones || []), [Infinity, 'Finish']]
+  const level = {
+    id: def.id,
+    name: def.name + (mirrored ? ' (mirror)' : ''),
+    tagline: def.tagline,
+    tip: def.tip,
+    mirrored,
+    def,
+    length,
+    lanes,
+    center,
+    laneX,
+    halfAt,
+    laneAt,
+    edgeDistance,
+    limit,
+    pads,
+    jumps,
+    gates,
+    trees,
+    rollers,
+    splits: def.splits || [0.2, 0.4, 0.6, 0.8].map((f) => Math.round(length * f)),
+    WORLD_HALF_WIDTH: main.half + 6 + BANK,
+    getTerrainHeight,
+    getTerrainNormal,
+    getSurfaceType,
+    getZoneName: (z) => zones.find(([end]) => -z < end)[1],
+    canLaunch: (d) => (def.rollers || []).some((r) => d > r.from && d < r.to),
+    hint: (run) => trackHint(level, run),
+  }
+  level.art = trackArt(level)
+  return level
+}
+
+// Flip a track left to right. Daily tracks alternate between the two.
+function mirrorTrack(def) {
+  const flipPath = (p) => (typeof p === 'number' ? 0 - p : p.map(([d, x]) => [d, 0 - x]))
+  const flipRow = (r) => r.map((v, i) => (i === 1 && typeof v === 'number' ? 0 - v : v))
+  return {
+    ...def,
+    path: flipPath(def.path),
+    lanes: (def.lanes || []).map((l) => ({ ...l, path: flipPath(l.path) })),
+    gates: (def.gates || []).map(flipRow),
+    trees: (def.trees || []).map(flipRow),
+  }
+}
+
+function trackHint(level, run) {
+  const p = run.player,
+    d = -p.z
+  if (!p.grounded) return 'Airborne'
+  if (d < 40) return 'Pass between the flags'
+  const here = level.laneAt(p.x, d).lane
+  const jump = level.jumps.find(
+    (j) => j.d - d > 0 && j.d - d < 48 && (j.lane === 'main' || j.lane === here.id || j.d - d > 30),
+  )
+  if (jump && (jump.lane === here.id || jump.lane === 'main'))
+    return jump.gap ? 'Gap jump  ·  Tuck for speed' : 'Jump ahead  ·  Line up'
+  const branch = level.lanes.find((l) => l.id !== 'main' && l.from - d > 0 && l.from - d < 75)
+  if (branch) {
+    const dir = level.laneX(branch, branch.from + 25) - level.center(branch.from + 25)
+    const label = branch.name + '  ·  ' + Math.ceil(branch.from - d) + ' m'
+    return dir < 0 ? '‹  ' + label : label + '  ›'
+  }
+  if (here.id !== 'main') return here.name
+  const g = level.gates[run.next]
+  if (!g) return 'Finish  ·  ' + Math.max(0, Math.ceil(level.length - d)) + ' m'
+  const ahead = -g.z - d
+  if (ahead > 80) return level.getZoneName(p.z)
+  if (g.rings.length > 1) return 'Either gate  ·  ' + Math.ceil(ahead) + ' m'
+  const dx = g.x - p.x
+  return (dx > 3 ? 'Right  ›' : dx < -3 ? '‹  Left' : 'Ahead') + '  ·  ' + Math.ceil(ahead) + ' m'
+}
+
+
+
+
+
+// Daily rotation. Day 1 is 20 December 2026 in the player's own time zone.
+// The pack cycles in order; every other lap runs mirrored, so a track comes
+// back as a new line two weeks later.
+const FIRST_DAY = Date.UTC(2026, 11, 20)
+
+function dayNumber(date = new Date()) {
+  const local = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+  return Math.round((local - FIRST_DAY) / 86400000) + 1
+}
+
+function dailyPick(date = new Date()) {
+  const n = dayNumber(date),
+    i = (((n - 1) % tracks.length) + tracks.length) % tracks.length
+  const lap = Math.floor((n - 1) / tracks.length)
+  return { number: n, def: tracks[i], mirrored: ((lap % 2) + 2) % 2 === 1 }
+}
+
+function dailyTrack(date = new Date()) {
+  const pick = dailyPick(date)
+  const level = buildTrack(pick.def, pick.mirrored)
+  level.daily = pick.number
+  level.recordKey = 'daily.' + pick.number
+  return level
+}
+
+function trackById(id, mirrored = false) {
+  const def = tracks.find((t) => t.id === id)
+  return def && buildTrack(def, mirrored)
+}
+
+
 // Steering is digital. Use the time spent turning and the distance the skis
 // actually rotate to distinguish small corrections from loaded edges.
 const releaseMin = 0.05
@@ -1439,10 +2147,14 @@ function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
   // Limit travel relative to the moving centre of the piste.
   const middle = terrain.center?.(-skier.z) ?? 0
   const half = WORLD_HALF_WIDTH - 6
-  const side = Math.sign(skier.x - middle)
-  if (Math.abs(skier.x - middle) > half) {
+  // Tracks with several lanes supply their own limit; others use one corridor.
+  const bound = terrain.limit
+    ? terrain.limit(skier.x, -skier.z)
+    : Math.max(middle - half, Math.min(middle + half, skier.x))
+  const side = Math.sign(skier.x - bound)
+  if (bound !== skier.x) {
     clearEdges(skier)
-    skier.x = middle + side * half
+    skier.x = bound
     if (side * skier.heading > 0) skier.heading = 0
     if (terrain.center && skier.grounded) {
       skier.velAngle = -side * 0.18
@@ -1506,6 +2218,8 @@ class Run {
     this.splits = []
     this.ghost = []
     this.hit = new Set()
+    this.lanes = new Set()
+    this.jumps = this.short = 0
     this.sample()
   }
   get time() {
@@ -1579,14 +2293,21 @@ class Run {
         }
       }
       for (const lip of c.jumps) {
-        if (-oldZ < lip && d >= lip && p.grounded) {
+        const at = lip.d ?? lip
+        if (
+          -oldZ < at &&
+          d >= at &&
+          p.grounded &&
+          (lip.half == null || Math.abs(p.x - lip.x) <= lip.half)
+        ) {
           p.grounded = false
-          p.vy = 2.5 + p.speed * 0.05
-          events.message = 'Liftoff!'
+          p.vy = (lip.pop ?? 2.5) + p.speed * 0.05
+          this.jumps++
+          events.message = lip.gap ? 'Send it!' : 'Liftoff!'
         }
       }
       // The centre spire splits the lane. Brush past it on the nearer side.
-      if (d > 890 && d < 957) {
+      if (!c.lanes && d > 890 && d < 957) {
         const width = Math.min(4, (d - 890) * 0.32, (957 - d) * 0.32)
         if (Math.abs(p.x) < width) {
           const side = Math.sign(p.x || p.heading || 1)
@@ -1601,6 +2322,22 @@ class Run {
         }
       }
     }
+    if (c.laneAt && p.grounded) {
+      const here = c.laneAt(p.x, d).lane
+      const offMain = Math.abs(p.x - c.center(d)) > c.halfAt(c.lanes[0], d)
+      if (offMain && here.id !== 'main' && !this.lanes.has(here.id)) {
+        this.lanes.add(here.id)
+        events.message = here.name + '!'
+      }
+      // A gap jump that comes up short drops the rider into deep snow.
+      if (!this.landed && this.jumps && p.surface === 'POWDER' && c.jumps.some((j) => j.gap && d > j.d && d < j.d + j.gap)) {
+        this.landed = true
+        this.short++
+        events.message = 'Came up short'
+        events.graze = true
+      }
+      if (this.landed && !c.jumps.some((j) => j.gap && d > j.d && d < j.d + j.gap + 4)) this.landed = false
+    }
     this.frames++
     this.peak = Math.max(this.peak, p.speed * 2.236936)
     if (this.frames % 3 === 0) this.sample()
@@ -1609,7 +2346,9 @@ class Run {
       const x = oldX + ((p.x - oldX) * (oldZ - gate.z)) / (oldZ - p.z)
       this.next++
       if (
-        c.pads
+        gate.rings
+          ? gate.rings.some((g) => Math.abs(x - g.x) <= g.r)
+          : c.pads
           ? Math.abs(x - gate.x) <= 4.5 || Math.abs(x - gate.alternate) <= 4.5
           : gate.side === 'LEFT'
             ? x <= gate.x + 0.8
@@ -1935,6 +2674,8 @@ class MeshBuilder {
 //
 // The look is quiet backcountry: timber, rope, cloth, granite, spruce and snow.
 // Race markers stay readable through shape and a few muted cloth colours.
+
+
 
 const props = {}
 
@@ -2288,10 +3029,12 @@ defineProp(
   (ctx, p) => {
     const { d: lip, half } = p
     const packed = ctx.color('lane')
+    // Give path ([d, x] knots) to put a kicker on a branch lane.
+    const line = (s) => (p.path ? pathX(p.path, s) : ctx.mid(s))
     for (let d = Math.ceil(ctx.from); d < ctx.to; d++)
       if ((lip - d) % 4 === 1) {
-        const m0 = ctx.mid(d),
-          m1 = ctx.mid(d + 1),
+        const m0 = line(d),
+          m1 = line(d + 1),
           w = half * 0.6
         ctx.lit.quad(
           ctx.ground(m0 - w, d, 0.05),
@@ -2302,7 +3045,7 @@ defineProp(
         )
       }
     if (lip >= ctx.chunkStart && lip < ctx.chunkEnd) {
-      const m = ctx.mid(lip),
+      const m = line(lip),
         w = half * 0.6
       const tones = ctx.color('pine')
       for (let i = -w; i <= w; i += 0.9) {
@@ -2326,13 +3069,15 @@ defineProp(
 )
 
 // A rustic post-and-rope fence that follows the course centre line.
+// Give path ([d, x] knots) to follow another line, such as a branch lane.
+// offset may also be knots, for lanes that change width.
 defineProp(
   'trackBarrier',
   (ctx, p) => {
     const spacing = p.spacing
     for (const side of p.sides) {
       const post = (d) => {
-        const x = ctx.mid(d) + side * (p.offset + 0.6)
+        const x = (p.path ? pathX(p.path, d) : ctx.mid(d)) + side * (pathX(p.offset, d) + 0.6)
         return [x, ctx.h(x, d), -d]
       }
       for (let d = Math.ceil(ctx.from / spacing) * spacing; d < ctx.to; d += spacing) {
@@ -2470,34 +3215,6 @@ defineProp(
 )
 
 
-// Deterministic randomness so every level looks identical on every visit.
-function randomStream(seed) {
-  let s = seed >>> 0
-  return () => (s = (Math.imul(1664525, s) + 1013904223) >>> 0) / 4294967296
-}
-
-// Smooth value noise in [0, 1] for snow and ice variation.
-function noise2(x, y) {
-  const xi = Math.floor(x),
-    yi = Math.floor(y),
-    xf = x - xi,
-    yf = y - yi
-  const u = xf * xf * (3 - 2 * xf),
-    v = yf * yf * (3 - 2 * yf)
-  const a = hash2(xi, yi),
-    b = hash2(xi + 1, yi),
-    c = hash2(xi, yi + 1),
-    d = hash2(xi + 1, yi + 1)
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
-}
-
-function hash2(x, y) {
-  let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)
-  n = Math.imul(n ^ (n >>> 13), 1274126177)
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296
-}
-
-
 
 
 // Snow texture shared by every chunk: fine grain plus groomer corduroy.
@@ -2578,10 +3295,12 @@ function buildTerrain(ctx, length) {
         const ripple = 0.5 + 0.5 * Math.sin(d * 0.8 + x * 0.3 + n * 5)
         color.multiplyScalar(0.965 + 0.035 * ripple)
       } else color.multiplyScalar(0.975 + 0.025 * n)
-      const band = Math.abs(xs[i])
-      if (band > piste)
-        color.lerp(offPiste, Math.min(0.6, (band - piste) * 0.035))
-      const edge = Math.max(0, 1 - Math.abs(band - piste) / 1.6)
+      // Distance outside the piste. Multi-lane tracks measure to the nearest lane.
+      const out = course.edgeDistance
+        ? course.edgeDistance(x, d)
+        : Math.abs(xs[i]) - piste
+      if (out > 0) color.lerp(offPiste, Math.min(0.6, out * 0.035))
+      const edge = Math.max(0, 1 - Math.abs(out) / 1.6)
       if (edge) color.lerp(edgeLine, edge * 0.3)
       course.getTerrainNormal(x, z, normal)
       pos.push(x, course.getTerrainHeight(x, z), z)
@@ -2634,6 +3353,7 @@ const naturalPalette = {
   pole: 0xcdb37a,
   lane: 0xe2ecf4,
   laneLine: 0xcfdde9,
+  lip: 0xe3edf8,
   bunting: [0xc04a3e, 0xd2a04a, 0xece2cc, 0x3f6c9e, 0x6f9c86],
 }
 
@@ -2713,6 +3433,90 @@ const themes = {
 }
 // Older level data names the Comet Pass look "comet".
 themes.comet = themes.goldenHour
+
+// Backcountry variations on the alpine day: same snow and props, new light.
+const alpinePalette = themes.alpineDay.palette
+themes.dusk = {
+  ...themes.alpineDay,
+  sky: {
+    stops: [
+      [0, '#3b3f7a'],
+      [0.45, '#b77aa0'],
+      [0.8, '#f4b48c'],
+      [1, '#ffe2b8'],
+    ],
+    horizon: 0.5,
+    sun: { x: 0.2, y: 0.42, size: 0.05, color: '#fff1d0', glow: '#ffb27a' },
+    clouds: { color: '#ffd9c2', count: 6, alpha: 0.45, band: [0.12, 0.32] },
+    ridges: [
+      { base: 0.27, amp: 0.15, freq: 4.7, seed: 52, lit: '#ffd7c4', mid: '#c59ab6', shade: '#7c6a9c', snowline: 0.5 },
+      { base: 0.35, amp: 0.11, freq: 3.9, seed: 18, lit: '#e9b8b8', mid: '#9a7ca6', shade: '#5c5788', snowline: 0.3 },
+      { base: 0.43, amp: 0.07, freq: 3, seed: 64, lit: '#a88ba8', mid: '#715f8a', shade: '#4a4670', snowline: 0.12, forest: '#3c3d63' },
+    ],
+    mist: { from: 0.3, to: 0.53, color: '#f3d4cc' },
+  },
+  light: {
+    sun: { color: 0xffc9a0, intensity: 0.6, position: [-8, 5, -6] },
+    sky: { color: 0xe9d4e6, ground: 0x7c6f9e, intensity: 0.6 },
+  },
+  fog: { color: 0xf0d4cf, near: 60, far: 230 },
+  snow: { ...themes.alpineDay.snow, groomed: 0xfbf1f0, powder: 0xe7dcea, offPiste: 0xc9b9d6, edgeLine: 0xc6a9c4, ice: 0x8fc9e6 },
+  shadow: { color: 0x5a4a86, opacity: 0.26 },
+  palette: { ...alpinePalette, pine: [0x23384f, 0x2b4357, 0x344c5c], pineSnow: 0xfbeef0, rock: 0x6a6280 },
+}
+themes.storm = {
+  ...themes.alpineDay,
+  sky: {
+    stops: [
+      [0, '#7f8fa3'],
+      [0.6, '#c3ccd6'],
+      [1, '#e6eaef'],
+    ],
+    horizon: 0.5,
+    clouds: { color: '#eef2f6', count: 12, alpha: 0.7, band: [0.05, 0.35] },
+    ridges: [
+      { base: 0.3, amp: 0.12, freq: 4.2, seed: 8, lit: '#dfe5ec', mid: '#c4ccd6', shade: '#a9b4c1', snowline: 0.5 },
+      { base: 0.4, amp: 0.08, freq: 3.1, seed: 44, lit: '#cbd3dc', mid: '#b2bcc8', shade: '#97a3b2', snowline: 0.2, forest: '#8996a6' },
+    ],
+    mist: { from: 0.25, to: 0.5, color: '#dfe4ea' },
+  },
+  light: {
+    sun: { color: 0xf2f4f8, intensity: 0.32, position: [3, 10, -2] },
+    sky: { color: 0xeef1f5, ground: 0xa3adbd, intensity: 0.85 },
+  },
+  // Close fog: you read the line from the flags, not the horizon.
+  fog: { color: 0xdfe4ea, near: 26, far: 120 },
+  snow: { ...themes.alpineDay.snow, groomed: 0xf4f6f9, powder: 0xe3e8ef, offPiste: 0xcdd5e0, edgeLine: 0xa8b6c8, ice: 0x9fc7dc },
+  shadow: { color: 0x6b7a90, opacity: 0.14 },
+  palette: { ...alpinePalette, pine: [0x2a3b45, 0x33464f, 0x3c5059], pineSnow: 0xf4f7fa, rock: 0x6c7684 },
+}
+themes.night = {
+  ...themes.alpineDay,
+  sky: {
+    stops: [
+      [0, '#08122b'],
+      [0.6, '#1c2f5a'],
+      [1, '#3d5486'],
+    ],
+    horizon: 0.5,
+    stars: { count: 260, color: '#ffffff', band: 0.42 },
+    sun: { x: 0.78, y: 0.14, size: 0.03, color: '#f3f6ff', glow: '#9fb6ff' },
+    ridges: [
+      { base: 0.28, amp: 0.15, freq: 4.9, seed: 31, lit: '#7d93c4', mid: '#4f6596', shade: '#33466f', snowline: 0.5 },
+      { base: 0.36, amp: 0.11, freq: 3.7, seed: 90, lit: '#5d74a6', mid: '#3c5180', shade: '#283a60', snowline: 0.3 },
+      { base: 0.44, amp: 0.07, freq: 2.8, seed: 7, lit: '#41578a', mid: '#2e4170', shade: '#1f2e52', snowline: 0.1, forest: '#18254a' },
+    ],
+    mist: { from: 0.32, to: 0.53, color: '#2c4170' },
+  },
+  light: {
+    sun: { color: 0xbfd0ff, intensity: 0.42, position: [6, 9, -3] },
+    sky: { color: 0x9cb2e6, ground: 0x2c3c6e, intensity: 0.62 },
+  },
+  fog: { color: 0x2c4170, near: 55, far: 200 },
+  snow: { ...themes.alpineDay.snow, groomed: 0xdfe8fb, powder: 0xc7d3ee, offPiste: 0x8597c4, edgeLine: 0x7f93c9, ice: 0x6d9ccc },
+  shadow: { color: 0x101a3a, opacity: 0.3 },
+  palette: { ...alpinePalette, pine: [0x14243d, 0x1a2c48, 0x203452], pineSnow: 0xd6e2fb, rock: 0x47557a, lip: 0xcfdaf3 },
+}
 
 // Resolve a theme name or { base, ...overrides } into a full theme object.
 function resolveTheme(spec) {
@@ -2896,6 +3700,18 @@ function paintSky(canvas, sky) {
   for (const [at, color] of sky.stops) grad.addColorStop(at, color)
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, w, h)
+
+  const stars = sky.stars
+  if (stars) {
+    const rand = randomStream(stars.seed ?? 17)
+    for (let i = 0; i < stars.count; i++) {
+      const sx = rand() * w,
+        sy = h * stars.band * rand() ** 1.4,
+        r = (0.6 + rand() * 1.4) * scale
+      ctx.fillStyle = withAlpha(stars.color, 0.35 + rand() * 0.6)
+      ctx.fillRect(sx, sy, r, r)
+    }
+  }
 
   const sun = sky.sun
   if (sun) {
@@ -4235,17 +5051,30 @@ function createLocker(panel, initial, onChange) {
 
 
 
+
 const $ = (id) => document.getElementById(id)
 const edgeAudio = createEdgeAudio($('sound'))
-const [route = 'comet'] = location.hash
+// #daily (default), #comet, #full, #sprint, or #track/<id>[/mirror] to practise.
+const [route = 'daily', trackId, flip] = location.hash
   .slice(1)
   .split('/')
   .map((v) => v || undefined)
 const sprint = route === 'sprint',
   arcade = route === 'comet'
-const course = arcade ? cometPass() : sunridge(sprint)
-const key = 'skiddle.v3.surf.' + course.name
+const today = dailyTrack()
+const course =
+  route === 'track'
+    ? trackById(trackId, flip === 'mirror') ?? today
+    : arcade
+      ? cometPass()
+      : route === 'full' || sprint
+        ? sunridge(sprint)
+        : today
+const track = !!course.lanes
+const key = 'skiddle.v3.surf.' + (course.recordKey ?? course.name)
 const target = arcade ? ' arches' : ' gates'
+$('dailyName').textContent = 'Today  ·  #' + today.daily + '  ' + today.name
+$('dailyInfo').textContent = today.tagline
 let best,
   storage = null
 try {
@@ -4295,9 +5124,12 @@ function menu() {
   $('full').setAttribute('aria-pressed', route === 'full')
   $('short').setAttribute('aria-pressed', sprint)
   $('comet').setAttribute('aria-pressed', arcade)
-  $('best').textContent = best
-    ? 'Best  ' + best.total.toFixed(2) + ' s   ·   Ghost on'
-    : course.gates.length + target + '   ·   +2 s per miss'
+  $('daily').setAttribute('aria-pressed', course === today)
+  $('best').textContent =
+    (track && course !== today ? course.name + '   ·   ' : '') +
+    (best
+      ? 'Best  ' + best.total.toFixed(2) + ' s   ·   Ghost on'
+      : course.gates.length + target + '   ·   +2 s per miss')
   view.snow.reset()
   view.follow.reset(run.player)
   view.draw(run, 0, true)
@@ -4318,9 +5150,11 @@ function pause() {
   $('status').textContent = course.name.toUpperCase()
   $('result').textContent = 'Paused'
   $('details').textContent =
-    (arcade
-      ? 'Ski through the flag arches. Groomed lanes add speed.'
-      : 'Left of red, right of blue.') +
+    (track
+      ? 'Pass between each pair of flags. ' + course.tip
+      : arcade
+        ? 'Ski through the flag arches. Groomed lanes add speed.'
+        : 'Left of red, right of blue.') +
     ' Hold a turn, release briefly, then turn the other way to link. Brake and turn for a quick pivot.'
   $('resume').hidden = false
 }
@@ -4350,7 +5184,13 @@ function finish() {
     '  ·  ' +
     Math.round(run.peak) +
     ' MPH' +
-    (arcade
+    (track
+      ? '  ·  ' +
+        run.lanes.size +
+        '/' +
+        (course.lanes.length - 1) +
+        ' shortcuts'
+      : arcade
       ? '  ·  ' + run.boosts + ' boosts'
       : sprint
         ? ''
@@ -4394,7 +5234,8 @@ function hud() {
   else if (!sprint && d > 938)
     hint = 'Finish  ·  ' + Math.ceil(course.length - d) + ' m'
   else if (p.surface !== 'GROOMED') hint = p.surface
-  if (arcade) {
+  if (track) hint = course.hint(run)
+  else if (arcade) {
     const dx = g ? g.x - p.x : 0
     hint = !g
       ? 'Finish · ' + Math.max(0, Math.ceil(course.length - d)) + ' m'
@@ -4470,6 +5311,7 @@ function frame(now) {
   if (run.done) finish()
 }
 for (const [id, name] of [
+  ['daily', 'daily'],
   ['short', 'sprint'],
   ['full', 'full'],
   ['comet', 'comet'],

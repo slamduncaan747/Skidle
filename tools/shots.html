@@ -7,28 +7,33 @@
   <script src="../vendor/three.min.js"></script>
   <script type="module">
     // Renders one frame of a course at a given distance for visual review.
-    // Usage: shots.html?course=comet|sunridge|sprint&d=metres&x=offset&intro=1
+    // Usage: shots.html?course=comet|sunridge|sprint|<track id>&d=metres&x=offset&intro=1&lane=<id>
     import { cometPass } from '../src/levels/Comet.mjs'
     import { sunridge } from '../src/levels/Sunridge.mjs'
+    import { trackById } from '../src/tracks/Daily.mjs'
     import { Run } from '../src/race/Run.mjs'
     import { world } from '../src/view/World.mjs'
     const q = new URLSearchParams(location.search)
     const name = q.get('course') || 'comet'
-    const course = name === 'comet' ? cometPass() : sunridge(name === 'sprint')
+    const course =
+      trackById(name, q.get('mirror') === '1') ??
+      (name === 'comet' ? cometPass() : sunridge(name === 'sprint'))
     const d = +(q.get('d') || 0)
     const mid = (s) => course.center?.(s) ?? 0
     const run = new Run(course, null)
     const p = run.player
     p.z = -d
-    p.x = mid(d) + +(q.get('x') || 0)
+    const lane = course.lanes?.find((l) => l.id === q.get('lane'))
+    const line = (s) => (lane ? course.laneX(lane, s) : mid(s))
+    p.x = line(d) + +(q.get('x') || 0)
     p.y = course.getTerrainHeight(p.x, p.z)
-    p.heading = p.velAngle = Math.atan2(mid(d + 12) - mid(d), 12)
+    p.heading = p.velAngle = Math.atan2(line(d + 12) - line(d), 12)
     p.speed = 20
     const t0 = performance.now()
     const view = world(course)
     window.buildMs = performance.now() - t0
     view.follow.reset(p)
-    view.draw(run, 1, q.get('intro') === '1')
+    view.draw(run, 0, q.get('intro') === '1')
     document.title = 'ready'
   </script>
 </html>

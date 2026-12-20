@@ -13,6 +13,18 @@ export function paintSky(canvas, sky) {
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, w, h)
 
+  const stars = sky.stars
+  if (stars) {
+    const rand = randomStream(stars.seed ?? 17)
+    for (let i = 0; i < stars.count; i++) {
+      const sx = rand() * w,
+        sy = h * stars.band * rand() ** 1.4,
+        r = (0.6 + rand() * 1.4) * scale
+      ctx.fillStyle = withAlpha(stars.color, 0.35 + rand() * 0.6)
+      ctx.fillRect(sx, sy, r, r)
+    }
+  }
+
   const sun = sky.sun
   if (sun) {
     const x = w * sun.x,

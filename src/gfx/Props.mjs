@@ -11,6 +11,8 @@
 // The look is quiet backcountry: timber, rope, cloth, granite, spruce and snow.
 // Race markers stay readable through shape and a few muted cloth colours.
 
+import { pathX } from './Path.mjs'
+
 export const props = {}
 
 // Register a builder. A level designer can list props.* to offer a palette.
@@ -363,10 +365,12 @@ defineProp(
   (ctx, p) => {
     const { d: lip, half } = p
     const packed = ctx.color('lane')
+    // Give path ([d, x] knots) to put a kicker on a branch lane.
+    const line = (s) => (p.path ? pathX(p.path, s) : ctx.mid(s))
     for (let d = Math.ceil(ctx.from); d < ctx.to; d++)
       if ((lip - d) % 4 === 1) {
-        const m0 = ctx.mid(d),
-          m1 = ctx.mid(d + 1),
+        const m0 = line(d),
+          m1 = line(d + 1),
           w = half * 0.6
         ctx.lit.quad(
           ctx.ground(m0 - w, d, 0.05),
@@ -377,7 +381,7 @@ defineProp(
         )
       }
     if (lip >= ctx.chunkStart && lip < ctx.chunkEnd) {
-      const m = ctx.mid(lip),
+      const m = line(lip),
         w = half * 0.6
       const tones = ctx.color('pine')
       for (let i = -w; i <= w; i += 0.9) {
@@ -401,13 +405,15 @@ defineProp(
 )
 
 // A rustic post-and-rope fence that follows the course centre line.
+// Give path ([d, x] knots) to follow another line, such as a branch lane.
+// offset may also be knots, for lanes that change width.
 defineProp(
   'trackBarrier',
   (ctx, p) => {
     const spacing = p.spacing
     for (const side of p.sides) {
       const post = (d) => {
-        const x = ctx.mid(d) + side * (p.offset + 0.6)
+        const x = (p.path ? pathX(p.path, d) : ctx.mid(d)) + side * (pathX(p.offset, d) + 0.6)
         return [x, ctx.h(x, d), -d]
       }
       for (let d = Math.ceil(ctx.from / spacing) * spacing; d < ctx.to; d += spacing) {

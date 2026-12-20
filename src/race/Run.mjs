@@ -18,6 +18,8 @@ export class Run {
     this.splits = []
     this.ghost = []
     this.hit = new Set()
+    this.lanes = new Set()
+    this.jumps = this.short = 0
     this.sample()
   }
   get time() {
@@ -91,14 +93,21 @@ export class Run {
         }
       }
       for (const lip of c.jumps) {
-        if (-oldZ < lip && d >= lip && p.grounded) {
+        const at = lip.d ?? lip
+        if (
+          -oldZ < at &&
+          d >= at &&
+          p.grounded &&
+          (lip.half == null || Math.abs(p.x - lip.x) <= lip.half)
+        ) {
           p.grounded = false
-          p.vy = 2.5 + p.speed * 0.05
-          events.message = 'Liftoff!'
+          p.vy = (lip.pop ?? 2.5) + p.speed * 0.05
+          this.jumps++
+          events.message = lip.gap ? 'Send it!' : 'Liftoff!'
         }
       }
       // The centre spire splits the lane. Brush past it on the nearer side.
-      if (d > 890 && d < 957) {
+      if (!c.lanes && d > 890 && d < 957) {
         const width = Math.min(4, (d - 890) * 0.32, (957 - d) * 0.32)
         if (Math.abs(p.x) < width) {
           const side = Math.sign(p.x || p.heading || 1)
@@ -113,6 +122,22 @@ export class Run {
         }
       }
     }
+    if (c.laneAt && p.grounded) {
+      const here = c.laneAt(p.x, d).lane
+      const offMain = Math.abs(p.x - c.center(d)) > c.halfAt(c.lanes[0], d)
+      if (offMain && here.id !== 'main' && !this.lanes.has(here.id)) {
+        this.lanes.add(here.id)
+        events.message = here.name + '!'
+      }
+      // A gap jump that comes up short drops the rider into deep snow.
+      if (!this.landed && this.jumps && p.surface === 'POWDER' && c.jumps.some((j) => j.gap && d > j.d && d < j.d + j.gap)) {
+        this.landed = true
+        this.short++
+        events.message = 'Came up short'
+        events.graze = true
+      }
+      if (this.landed && !c.jumps.some((j) => j.gap && d > j.d && d < j.d + j.gap + 4)) this.landed = false
+    }
     this.frames++
     this.peak = Math.max(this.peak, p.speed * 2.236936)
     if (this.frames % 3 === 0) this.sample()
@@ -121,7 +146,9 @@ export class Run {
       const x = oldX + ((p.x - oldX) * (oldZ - gate.z)) / (oldZ - p.z)
       this.next++
       if (
-        c.pads
+        gate.rings
+          ? gate.rings.some((g) => Math.abs(x - g.x) <= g.r)
+          : c.pads
           ? Math.abs(x - gate.x) <= 4.5 || Math.abs(x - gate.alternate) <= 4.5
           : gate.side === 'LEFT'
             ? x <= gate.x + 0.8
