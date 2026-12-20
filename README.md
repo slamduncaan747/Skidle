@@ -26,4 +26,7 @@ On touchscreens hold a turn and tuck together. Release the turn to hold your hea
 - [View](src/view) contains the chase camera, rider, snow effects and mountain rendering. [Main](src/main.mjs) manages screens, input, storage and the frame loop.
 - [Design notes](GAME_PLAN.md) outline what to playtest next.
 
-Run `node --test tests/*.test.mjs` with modern Node.js. Edit source files, then regenerate the offline version. The small Python packer handles this project's named imports with unique top-level names. Use a standard bundler if adding package imports or aliases.
+- [Daily](src/daily/Daily.mjs) picks each date's course. Runs record their inputs for [replay](src/race/Replay.mjs), and [Telemetry](src/net/Telemetry.mjs) submits them to the [API](api).
+- [Infrastructure](docs/INFRASTRUCTURE.md) covers the run API, player data and the daily video pipeline in [pipeline](pipeline).
+
+Run `npm run dev` to play with the API and leaderboard on [localhost](http://localhost:8000/). Run `node --test tests/*.test.mjs` with modern Node.js. Edit source files, then regenerate the offline version. The small Python packer handles this project's named imports with unique top-level names. Use a standard bundler if adding package imports or aliases.

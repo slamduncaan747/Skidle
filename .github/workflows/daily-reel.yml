@@ -1,0 +1,56 @@
+# Renders yesterday's reel, line poster and caption every day at 12:20 UTC,
+# after the puzzle day has ended in every timezone.
+#
+# Repository secrets: SUPABASE_URL, SUPABASE_SECRET_KEY
+# Optional, to post automatically: IG_USER_ID, IG_ACCESS_TOKEN secrets and
+# the repository variable AUTO_POST=true. Without them the package is uploaded
+# for the studio page and attached to the run as an artifact.
+name: Daily reel
+on:
+  schedule:
+    - cron: '20 12 * * *'
+  workflow_dispatch:
+    inputs:
+      day:
+        description: Puzzle number (blank for yesterday)
+        required: false
+      post:
+        description: Post the reel to Instagram
+        type: boolean
+        default: false
+concurrency:
+  group: daily-reel
+  cancel-in-progress: false
+jobs:
+  reel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install renderer
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+          npm install --no-save playwright@1
+          npx playwright install --with-deps chromium
+      - name: Build the day's package
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          DAY: ${{ inputs.day }}
+          POST: ${{ inputs.post || (github.event_name == 'schedule' && vars.AUTO_POST == 'true') }}
+        run: |
+          args="--upload"
+          if [ -n "$DAY" ]; then args="$args --day $DAY"; fi
+          if [ "$POST" = "true" ]; then args="$args --instagram"; fi
+          node pipeline/daily.mjs $args
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: skiddle-reel-${{ github.run_number }}
+          path: out/
+          retention-days: 14

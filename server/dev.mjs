@@ -8,9 +8,15 @@ import { fileURLToPath } from 'node:url'
 import runs from '../api/runs.mjs'
 import leaderboard from '../api/leaderboard.mjs'
 import events from '../api/events.mjs'
+import reels from '../api/reels.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const api = { '/api/runs': runs, '/api/leaderboard': leaderboard, '/api/events': events }
+const api = {
+  '/api/runs': runs,
+  '/api/leaderboard': leaderboard,
+  '/api/events': events,
+  '/api/reels': reels,
+}
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.mjs': 'text/javascript',

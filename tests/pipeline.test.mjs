@@ -1,0 +1,85 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileStore } from '../server/stores/file.mjs'
+import { analyzeDay } from '../pipeline/lib/analyze.mjs'
+import { caption } from '../pipeline/lib/caption.mjs'
+import { folderBucket, publishPackage } from '../pipeline/lib/storage.mjs'
+import { simulateDay } from '../pipeline/simulate.mjs'
+import { runDaily } from '../pipeline/daily.mjs'
+import { reelIndex } from '../server/reels.mjs'
+
+const DATE = '2026-12-21'
+
+async function day(players) {
+  const store = fileStore()
+  await simulateDay(store, { date: DATE, players })
+  const runs = await store.runsForDay(1)
+  return { store, runs, players: await store.playersByIds([...new Set(runs.map((r) => r.player_id))]) }
+}
+
+test('a day is analysed from replays into stats and a cast', async () => {
+  const { runs, players } = await day(30)
+  const { stats, cast } = analyzeDay({ day: 1, runs, players })
+  assert.equal(stats.players, 30)
+  assert.equal(cast.length, 30)
+  assert.equal(stats.runs, runs.length)
+  assert.deepEqual(cast.map((c) => c.rank), [...Array(30)].map((_, i) => i + 1))
+  assert.ok(cast.every((c, i) => i === 0 || c.totalMs >= cast[i - 1].totalMs))
+  assert.equal(stats.bestMs, cast[0].totalMs)
+  assert.equal(stats.gates.length, 8)
+  assert.equal(stats.histogram.counts.reduce((a, b) => a + b, 0), 30)
+  assert.equal(stats.newPlayers, 30)
+  assert.deepEqual(stats.warnings, [])
+})
+
+test('runs that no longer replay are dropped with a warning', async () => {
+  const { runs, players } = await day(5)
+  const tampered = runs.map((r, i) => (i === 0 ? { ...r, frames: r.frames + 1, fingerprint: 'deadbeef' } : r))
+  const { stats } = analyzeDay({ day: 1, runs: tampered, players })
+  assert.equal(stats.countedRuns, runs.length - 1)
+  assert.equal(stats.warnings.length, 2)
+})
+
+test('captions only state real numbers', async () => {
+  const { runs, players } = await day(12)
+  const { stats } = analyzeDay({ day: 1, runs, players })
+  const text = caption(stats)
+  assert.match(text, /Skiddle #1 · 12 skiers/)
+  assert.match(text, new RegExp(stats.leaderboard[0].alias))
+  assert.match(text, /Median time/)
+  const empty = caption(analyzeDay({ day: 1, runs: [], players: [] }).stats)
+  assert.match(empty, /Be the first down/)
+  assert.doesNotMatch(empty, /NaN|undefined|null/)
+})
+
+test('packages are published with an index, newest first', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skiddle-'))
+  const bucket = folderBucket(dir)
+  for (const n of [1, 3, 2]) {
+    const day = path.join(dir, 'src' + n)
+    fs.mkdirSync(day)
+    fs.writeFileSync(path.join(day, 'caption.txt'), 'day ' + n)
+    await publishPackage(bucket, day, { day: n, files: { caption: 'caption.txt' } })
+  }
+  const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'))
+  assert.deepEqual(index.map((d) => d.day), [3, 2, 1])
+  assert.equal(fs.readFileSync(path.join(dir, 'day-2', 'caption.txt'), 'utf8'), 'day 2')
+  const listed = await reelIndex({ SKIDDLE_OUT_DIR: dir })
+  assert.equal(listed.days.length, 3)
+})
+
+test('the daily pipeline refuses to post synthetic players', async () => {
+  const { store } = await day(3)
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'skiddle-'))
+  const result = await runDaily({ day: 1, store, out, noVideo: true, log: () => {} })
+  assert.ok(result.manifest.synthetic)
+  assert.ok(fs.existsSync(path.join(result.dir, 'caption.txt')))
+  assert.ok(fs.existsSync(path.join(result.dir, 'reel.json')))
+  await assert.rejects(
+    runDaily({ day: 1, store, out, noVideo: true, instagram: true, log: () => {} }),
+    /synthetic/,
+  )
+})

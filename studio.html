@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Skiddle studio</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #ccedff; color: #102d48;
+      font: 500 15px/1.5 Arial, sans-serif;
+    }
+    header { padding: 28px 18px 8px; max-width: 760px; margin: auto; }
+    h1 {
+      margin: 0; font: italic 900 40px Arial, sans-serif; letter-spacing: -0.03em;
+    }
+    h1 span { color: #ff5425; }
+    header p { margin: 4px 0 0; color: #46698d; }
+    main { max-width: 760px; margin: auto; padding: 8px 12px 60px; }
+    article {
+      background: #f4fbff; border-radius: 22px; padding: 18px; margin: 14px 0;
+      box-shadow: 0 6px 20px #08254418;
+    }
+    h2 { margin: 0 0 2px; font: italic 900 26px Arial, sans-serif; }
+    .meta { color: #46698d; font-weight: 700; font-size: 13px; }
+    .badge {
+      display: inline-block; background: #e11d48; color: #fff; border-radius: 6px;
+      padding: 1px 7px; font-size: 11px; letter-spacing: 0.08em; margin-left: 6px;
+    }
+    .badge.posted { background: #14b8a6; }
+    .media { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+    video, .media img { width: 100%; border-radius: 14px; background: #102d48; display: block; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .actions a, .actions button {
+      border: 0; border-radius: 12px; padding: 10px 14px; background: #fff; color: #102d48;
+      font: 700 14px Arial, sans-serif; text-decoration: none; cursor: pointer;
+      box-shadow: 0 3px 10px #0825441c;
+    }
+    .actions .go { background: #ff5425; color: #fff; box-shadow: 0 3px #c93a12; }
+    pre {
+      white-space: pre-wrap; background: #fff; border-radius: 12px; padding: 12px;
+      font: 14px/1.45 Arial, sans-serif; margin: 12px 0 0;
+    }
+    .empty { text-align: center; color: #46698d; padding: 40px 0; }
+    @media (max-width: 560px) { .media { grid-template-columns: 1fr; } }
+  </style>
+  <header>
+    <h1>SKIDDLE<span>.</span> studio</h1>
+    <p>Each day's reel, line poster and caption, ready to post.</p>
+  </header>
+  <main id="days"><p class="empty">Loading…</p></main>
+  <script type="module">
+    const main = document.getElementById('days')
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+    const date = (key) =>
+      new Date(key + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
+    try {
+      const { days } = await (await fetch('api/reels')).json()
+      if (!days.length) main.innerHTML = '<p class="empty">No packages yet. The first one appears after the daily pipeline runs.</p>'
+      else main.innerHTML = days.map(card).join('')
+    } catch (err) {
+      main.innerHTML = `<p class="empty">Could not load packages: ${esc(err.message)}</p>`
+    }
+    function card(d) {
+      const u = d.urls || {}
+      const podium = (d.podium || []).map((p) => `${p.rank}. ${esc(p.alias)} ${(p.totalMs / 1000).toFixed(2)} s`).join(' · ')
+      return `<article>
+        <h2>Skiddle #${d.day}${d.synthetic ? '<span class="badge">SYNTHETIC · DO NOT POST</span>' : ''}${d.instagram ? '<span class="badge posted">POSTED</span>' : ''}</h2>
+        <div class="meta">${date(d.dateKey)} · ${d.players.toLocaleString('en-US')} skiers · ${d.runs.toLocaleString('en-US')} runs</div>
+        ${podium ? `<div class="meta">${podium}</div>` : ''}
+        <div class="media">
+          ${u.reel ? `<video src="${esc(u.reel)}" poster="${esc(u.cover || '')}" controls playsinline preload="none"></video>` : ''}
+          ${u.lines ? `<img src="${esc(u.lines)}" alt="Every line down Skiddle #${d.day}" loading="lazy" />` : ''}
+        </div>
+        <div class="actions">
+          ${u.reel ? `<a class="go" href="${esc(u.reel)}" download="skiddle-${d.day}.mp4">Download reel</a>` : ''}
+          ${u.lines ? `<a href="${esc(u.lines)}" download="skiddle-${d.day}-lines.png">Line poster</a>` : ''}
+          ${u.cover ? `<a href="${esc(u.cover)}" download="skiddle-${d.day}-cover.jpg">Cover</a>` : ''}
+          <button data-copy="${d.day}">Copy caption</button>
+          ${d.instagram?.permalink ? `<a href="${esc(d.instagram.permalink)}">Open post</a>` : ''}
+        </div>
+        <pre id="caption-${d.day}">${esc(d.caption)}</pre>
+      </article>`
+    }
+    main.addEventListener('click', async (e) => {
+      const day = e.target.dataset?.copy
+      if (!day) return
+      await navigator.clipboard.writeText(document.getElementById('caption-' + day).textContent)
+      e.target.textContent = 'Copied'
+      setTimeout(() => (e.target.textContent = 'Copy caption'), 1500)
+    })
+  </script>
+</html>
