@@ -34,7 +34,7 @@ export async function simulateDay(store, { date, players, seed = 1 }) {
           playerId,
           dateKey: date,
           mode: 'daily',
-          course: course.id,
+          course: course.courseId,
           fingerprint: simFingerprint(),
           attempt: a,
           claim: { frames: run.frames, penalty: run.penalty },

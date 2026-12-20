@@ -39,7 +39,9 @@ create table public.runs (
   gate_log text not null,
   pumps smallint not null,
   grazes smallint not null,
-  peak_kmh smallint not null,
+  peak_mph smallint not null,
+  -- Branch lanes (shortcuts) the run took, e.g. {fox}.
+  lanes text[] not null default '{}',
   splits_ms int[] not null default '{}',
   claim jsonb,
   inputs text not null,
@@ -68,8 +70,8 @@ alter table public.events enable row level security;
 -- Each player's fastest counted run per day and mode.
 create view public.daily_best with (security_invoker = true) as
 select distinct on (day, mode, player_id)
-  id, player_id, day, date_key, mode, total_ms, frames, penalty, passed,
-  gate_log, pumps, grazes, peak_kmh, attempt, device, country, created_at
+  id, player_id, day, date_key, mode, course, total_ms, frames, penalty, passed,
+  gate_log, pumps, grazes, peak_mph, lanes, attempt, device, country, created_at
 from public.runs
 where status in ('verified', 'drift')
 order by day, mode, player_id, total_ms, id;
@@ -128,6 +130,7 @@ create view public.daily_summary with (security_invoker = true) as
 select
   b.day,
   min(b.date_key) as date_key,
+  min(b.course) as course,
   count(*) as players,
   (select count(*) from public.runs r where r.day = b.day and r.mode = 'daily') as runs,
   count(*) filter (where p.first_day = b.day) as new_players,
@@ -141,6 +144,21 @@ from public.daily_best b
 join public.players p on p.id = b.player_id
 where b.mode = 'daily'
 group by b.day;
+
+-- How often each shortcut lane shows up in players' best runs, and how fast
+-- those runs were. Lanes nobody took have no row.
+create view public.daily_lines with (security_invoker = true) as
+with totals as (
+  select day, count(*) as players from public.daily_best where mode = 'daily' group by day
+)
+select b.day, l.lane, count(*) as players,
+  round(100.0 * count(*) / min(t.players), 1) as pct,
+  percentile_disc(0.5) within group (order by b.total_ms) as median_ms
+from public.daily_best b
+cross join lateral unnest(b.lanes) as l (lane)
+join totals t on t.day = b.day
+where b.mode = 'daily'
+group by b.day, l.lane;
 
 -- Funnel from page view to finished run to share.
 create view public.daily_funnel with (security_invoker = true) as

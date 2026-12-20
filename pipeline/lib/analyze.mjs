@@ -1,7 +1,7 @@
 // Turns a day's stored runs into the video's cast list and the day's stats.
 // Every run is replayed again here, so the video only shows runs that the
 // current simulation reproduces exactly.
-import { dailyCourse, dateKeyForDay } from '../../src/daily/Daily.mjs'
+import { dailyCourse, dateKeyForPuzzle } from '../../src/daily/Daily.mjs'
 import { playerAlias } from '../../src/daily/Alias.mjs'
 import { replayRun, simFingerprint } from '../../src/race/Replay.mjs'
 import { bestPerPlayer } from '../../server/stores/file.mjs'
@@ -24,8 +24,8 @@ function tally(values) {
 const pct = (n, d) => (d ? Math.round((1000 * n) / d) / 10 : 0)
 
 export function analyzeDay({ day, runs, players = [], mode = 'daily' }) {
-  const dateKey = dateKeyForDay(day)
-  const course = dailyCourse(dateKey, mode === 'sprint')
+  const dateKey = dateKeyForPuzzle(day)
+  const course = dailyCourse(dateKey)
   const fingerprint = simFingerprint()
   const warnings = []
   const otherRules = runs.filter((r) => r.fingerprint && r.fingerprint !== fingerprint)
@@ -62,7 +62,9 @@ export function analyzeDay({ day, runs, players = [], mode = 'daily' }) {
     const missFirst = firsts.filter((r) => r.gate_log[i] === '0').length
     return {
       gate: i + 1,
-      side: g.side,
+      d: -g.z,
+      rings: g.rings.length,
+      tight: g.rings.every((r) => r.r < 4),
       missPct: pct(missAll, counted.length),
       firstTryMissPct: pct(missFirst, firsts.length),
     }
@@ -79,11 +81,27 @@ export function analyzeDay({ day, runs, players = [], mode = 'daily' }) {
     for (let i = 0; i < histogram.length; i++) histogram[i] ||= 0
   }
   const dayPlayers = best.map((r) => byId.get(r.player_id) || {})
+  // Branch lanes: how many players' best runs used each, and whether it paid.
+  const median = (rows) => quantile(rows.map((r) => r.total_ms).sort((a, b) => a - b), 0.5)
+  const lines = course.lanes.slice(1).map((l) => {
+    const took = best.filter((r) => (r.lanes || []).includes(l.id))
+    const skipped = best.filter((r) => !(r.lanes || []).includes(l.id))
+    return {
+      lane: l.id,
+      name: l.name,
+      players: took.length,
+      pct: pct(took.length, best.length),
+      medianMs: median(took),
+      skippedMedianMs: median(skipped),
+      winner: !!best[0] && (best[0].lanes || []).includes(l.id),
+    }
+  })
   const stats = {
     day,
     dateKey,
     mode,
-    course: course.id,
+    course: course.courseId,
+    track: { id: course.def.id, name: course.name, mirrored: course.mirrored, tagline: course.tagline },
     fingerprint,
     players: best.length,
     runs: runs.length,
@@ -96,9 +114,12 @@ export function analyzeDay({ day, runs, players = [], mode = 'daily' }) {
     p90Ms: quantile(times, 0.9),
     histogram: { fromMs: times.length ? Math.floor(times[0] / 2000) * 2000 : 0, binMs: 2000, counts: histogram },
     cleanPct: pct(best.filter((r) => r.penalty === 0).length, best.length),
-    allPumpsPct: pct(best.filter((r) => r.pumps === course.rollers.length).length, best.length),
-    treeGrazePct: pct(counted.filter((r) => r.grazes > 0).length, counted.length),
-    topSpeedKmh: counted.reduce((m, r) => Math.max(m, r.peak_kmh), 0),
+    allPumpsPct: course.rollers.length
+      ? pct(best.filter((r) => r.pumps === course.rollers.length).length, best.length)
+      : null,
+    grazePct: pct(counted.filter((r) => r.grazes > 0).length, counted.length),
+    topSpeedMph: counted.reduce((m, r) => Math.max(m, r.peak_mph), 0),
+    lines,
     gates,
     hardestGate: hardest && hardest.missPct > 0 ? hardest : null,
     devices: tally(best.map((r) => r.device)),
@@ -121,6 +142,7 @@ export function analyzeDay({ day, runs, players = [], mode = 'daily' }) {
     frames: r.frames,
     totalMs: r.total_ms,
     penalty: r.penalty,
+    lanes: r.lanes || [],
   }))
   return { course, stats, cast }
 }

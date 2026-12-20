@@ -17,22 +17,28 @@
       <h1>SKIDDLE<span>.</span></h1>
     </header>
     <section>
+      <button id="daily" aria-pressed="false"><b id="dailyName">Today</b><small id="dailyInfo"></small></button>
       <div id="routes">
+        <button id="comet">Comet Pass<small>1,340 m</small></button>
         <button id="full">Sunridge <small>1,120 m</small></button
-        ><button id="short">Slalom sprint <small>400 m</small></button>
+        ><button id="short">Sprint <small>400 m</small></button>
       </div>
-      <button class="go" id="start">Start run <b>→</b></button>
+      <div id="locker" hidden></div>
+      <div id="launch"><button id="rider" aria-pressed="false">Skier</button><button class="go" id="start">Race <b>→</b></button></div>
       <div id="best"></div>
     </section>
   </main>
   <div id="hud" hidden>
-    <div id="progress"></div>
     <div id="clock">
+      <div id="zone"></div>
       <strong id="time"></strong>
       <div id="stats"></div>
     </div>
     <button id="pause" aria-label="Pause">Ⅱ</button>
-    <div id="speed"></div>
+    <div id="dial">
+      <div id="speed"></div>
+      <div id="mph">MPH</div>
+    </div>
     <div id="hint"></div>
     <div id="flash"></div>
     <div id="touch">
@@ -57,6 +63,20 @@
       ><button id="home">Courses</button><button id="share" hidden>Share</button>
     </article>
   </aside>
+  <button id="sound" aria-label="Sound" aria-pressed="true">
+    <svg
+      viewBox="0 0 24 24"
+      width="22"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+    >
+      <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor" />
+      <path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14" />
+      <path id="muted" d="M16 9l6 6m0-6-6 6" />
+    </svg>
+  </button>
   <script src="vendor/three.min.js"></script>
   <script type="module" src="src/main.mjs"></script>
 </html>

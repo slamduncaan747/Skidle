@@ -124,7 +124,7 @@ export function createTelemetry() {
         dateKey: course.dateKey,
         day: course.day,
         mode: course.mode,
-        course: course.id,
+        course: course.courseId,
         fingerprint: simFingerprint(),
         attempt,
         claim: {

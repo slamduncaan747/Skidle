@@ -11,7 +11,7 @@ import { simulateDay } from '../pipeline/simulate.mjs'
 import { runDaily } from '../pipeline/daily.mjs'
 import { reelIndex } from '../server/reels.mjs'
 
-const DATE = '2026-12-21'
+const DATE = '2026-12-20'
 
 async function day(players) {
   const store = fileStore()
@@ -29,7 +29,14 @@ test('a day is analysed from replays into stats and a cast', async () => {
   assert.deepEqual(cast.map((c) => c.rank), [...Array(30)].map((_, i) => i + 1))
   assert.ok(cast.every((c, i) => i === 0 || c.totalMs >= cast[i - 1].totalMs))
   assert.equal(stats.bestMs, cast[0].totalMs)
-  assert.equal(stats.gates.length, 8)
+  assert.equal(stats.track.name, 'Fox Run')
+  // Fox Run: 14 gates, three of them with a second ring in the Fox Hole.
+  assert.equal(stats.gates.length, 14)
+  assert.equal(stats.gates.filter((g) => g.rings === 2).length, 3)
+  assert.equal(stats.lines.length, 1)
+  assert.equal(stats.lines[0].name, 'Fox Hole')
+  assert.ok(stats.lines[0].players > 0, 'some bots take the shortcut')
+  assert.ok(stats.topSpeedMph > 30 && stats.topSpeedMph < 120)
   assert.equal(stats.histogram.counts.reduce((a, b) => a + b, 0), 30)
   assert.equal(stats.newPlayers, 30)
   assert.deepEqual(stats.warnings, [])
@@ -47,7 +54,8 @@ test('captions only state real numbers', async () => {
   const { runs, players } = await day(12)
   const { stats } = analyzeDay({ day: 1, runs, players })
   const text = caption(stats)
-  assert.match(text, /Skiddle #1 · 12 skiers/)
+  assert.match(text, /Skiddle #1 · Fox Run · 12 skiers/)
+  assert.match(text, /took Fox Hole|Nobody took Fox Hole/)
   assert.match(text, new RegExp(stats.leaderboard[0].alias))
   assert.match(text, /Median time/)
   const empty = caption(analyzeDay({ day: 1, runs: [], players: [] }).stats)

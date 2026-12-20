@@ -2,7 +2,8 @@
 // day's course. Driven frame by frame by pipeline/render.mjs, which calls
 // window.reel.init(config) once, then window.reel.frame(i) before each
 // screenshot. Everything is deterministic: same data, same video.
-import { buildSlope, skyline } from '../../src/view/Alpine.mjs'
+import { buildLevel } from '../../src/gfx/Level.mjs'
+import { paintSky } from '../../src/gfx/Sky.mjs'
 import { dailyCourse, GAME_NAME, hashText, seededRandom } from '../../src/daily/Daily.mjs'
 import { Run } from '../../src/race/Run.mjs'
 import { inputCursor } from '../../src/race/Inputs.mjs'
@@ -32,12 +33,15 @@ function init(cfg) {
   })
   renderer.setPixelRatio(devicePixelRatio)
   renderer.setSize(innerWidth, innerHeight, false)
-  scene.fog = new THREE.Fog(0xe1f5ff, 90, 360)
-  const sun = new THREE.DirectionalLight(0xfff2d4, 0.75)
-  sun.position.set(7, 10, -4)
-  scene.add(sun, new THREE.HemisphereLight(0xe2f5ff, 0x96b2e6, 0.92))
-  skyline($('sky'))
-  const cull = buildSlope(scene, course)
+  // The track's own look: sky, light and fog. The reel camera sits higher
+  // and further back than the game's, so the fog starts a little later.
+  const { theme, cull } = buildLevel(scene, course, course.art)
+  const { fog, light } = theme
+  scene.fog = new THREE.Fog(fog.color, fog.near * 1.4, fog.far * 1.35)
+  const sun = new THREE.DirectionalLight(light.sun.color, light.sun.intensity)
+  sun.position.set(...light.sun.position)
+  scene.add(sun, new THREE.HemisphereLight(light.sky.color, light.sky.ground, light.sky.intensity))
+  paintSky($('sky'), theme.sky)
   const crowd = createCrowd(scene, course, cast.length)
 
   // Ski lines accumulate on the snow as the pack passes.
@@ -121,18 +125,26 @@ function init(cfg) {
     weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC',
   })
   $('brandTitle').innerHTML = `${(cfg.brand || GAME_NAME).toUpperCase()}<span>.</span> #${course.day}`
-  $('brandSub').textContent = `${date} · ${fmt(cast.length)} ${cast.length === 1 ? 'skier' : 'skiers'}`
+  $('brandSub').textContent = `${date} · ${course.name} · ${fmt(cast.length)} ${cast.length === 1 ? 'skier' : 'skiers'}`
   $('introA').textContent = cast.length === 1 ? 'One skier.' : `${fmt(cast.length)} skiers.`
-  $('introB').textContent = 'One mountain.'
+  $('introB').textContent = course.name + '.'
   $('synthetic').hidden = !cfg.synthetic
   buildOutro(cfg, course, cast)
 
   const labels = $('labels')
+  // Gate labels sit over the ring nearest the main line. Tight gates fly red.
   const gateStats = course.gates.map((g) => {
     const el = document.createElement('div')
-    el.className = 'gate abs ' + g.side
+    el.className = 'gate abs ' + (g.r < 4 ? 'red' : 'blue')
     labels.append(el)
     return { g, el, passed: 0, missed: 0 }
+  })
+  // Shortcut labels count, live, how much of the field took each branch.
+  const laneStats = course.lanes.slice(1).map((l) => {
+    const el = document.createElement('div')
+    el.className = 'lane abs'
+    labels.append(el)
+    return { l, el, d: Math.min(l.to - 10, l.from + 35) }
   })
   const tags = sims.slice(0, 3).map((s, i) => {
     const el = document.createElement('div')
@@ -146,15 +158,15 @@ function init(cfg) {
     cfg, course, fps, speed, scene, camera, renderer, cull, crowd, sims, rand,
     trailGeo, trailPos, trailEvery, trailCount: 0, trailUploaded: 0, budget,
     pPos, pCol, pVel, pLife, pGeo, pCursor: 0,
-    raceTicks, intro, outro, raceSeconds, totalFrames, gateStats, tags,
-    tick: 0, focusD: -corralDepth * 0.45, focusX: 0, podium: [], corralDepth,
+    raceTicks, intro, outro, raceSeconds, totalFrames, gateStats, laneStats, tags,
+    tick: 0, focusD: -corralDepth * 0.45, focusX: 0, slope: 0, podium: [], corralDepth,
   }
   return { totalFrames, raceSeconds, fps, trailEvery, players: cast.length }
 }
 
 function buildOutro(cfg, course, cast) {
   const stats = cfg.stats || {}
-  $('outroSub').textContent = 'Today on the mountain'
+  $('outroSub').textContent = 'Today on ' + course.name
   $('outroTitle').innerHTML = `${(cfg.brand || GAME_NAME).toUpperCase()}<span>.</span> #${course.day}`
   $('results').innerHTML = cast.length
     ? cast
@@ -168,9 +180,12 @@ function buildOutro(cfg, course, cast) {
   const facts = []
   if (stats.medianMs) facts.push(['Median', secs(stats.medianMs)])
   if (stats.cleanPct != null && cast.length) facts.push(['Clean runs', Math.round(stats.cleanPct) + '%'])
-  if (stats.hardestGate)
+  // Third card: the busiest shortcut, else the hardest gate, else top speed.
+  const line = stats.lines?.length ? stats.lines.reduce((a, b) => (b.pct > a.pct ? b : a)) : null
+  if (line?.players && cast.length > 1) facts.push([`Took ${line.name}`, Math.round(line.pct) + '%'])
+  else if (stats.hardestGate)
     facts.push([`Gate ${stats.hardestGate.gate} missed`, Math.round(stats.hardestGate.missPct) + '%'])
-  else if (stats.topSpeedKmh) facts.push(['Top speed', stats.topSpeedKmh + ' km/h'])
+  else if (stats.topSpeedMph) facts.push(['Top speed', stats.topSpeedMph + ' mph'])
   $('facts').innerHTML = facts.map(([k, v]) => `<div><div class="caps">${k}</div>${v}</div>`).join('')
   $('facts').hidden = !facts.length
   $('cta').textContent = cfg.cta || 'Your turn · link in bio'
@@ -213,7 +228,7 @@ function stepRace(target) {
       }
       const ev = run.advance(keys)
       const p = run.player
-      if (ev.message === 'Tree graze') burst(p.x, p.y, p.z, [0.13, 0.55, 0.3], 10)
+      if (ev.graze) burst(p.x, p.y, p.z, [0.13, 0.55, 0.3], 10)
       if (run.gateLog.length > sim.gatesSeen) {
         const gs = S.gateStats[sim.gatesSeen]
         if (run.gateLog[sim.gatesSeen]) gs.passed++
@@ -274,11 +289,13 @@ function quantile(values, q) {
 function placeCamera(dt, introT) {
   const { course, camera } = S
   const active = [],
-    xs = []
+    near = []
   for (const sim of S.sims)
     if (sim.finishedAt == null && !sim.broken) {
-      active.push(-sim.run.player.z)
-      xs.push(sim.run.player.x)
+      const p = sim.run.player
+      active.push(-p.z)
+      // Skiers around the focus decide which lane the camera rides.
+      if (Math.abs(-p.z - S.focusD) < 35) near.push(p.x)
     }
   // Frame the front half of the pack; once it is nearly home, the finish.
   let target = active.length ? quantile(active, 0.62) : course.length + 20
@@ -287,8 +304,15 @@ function placeCamera(dt, introT) {
   target = Math.min(target, course.length + 25)
   const k = 1 - Math.exp(-dt * 2.2)
   S.focusD += (target - S.focusD) * k
-  const tx = xs.length ? quantile(xs, 0.5) * 0.4 : 0
-  S.focusX += (tx - S.focusX) * (1 - Math.exp(-dt * 1.2))
+  // Lateral focus: where the skiers around the focus are. When the field
+  // splits between lanes this follows the busier one. The camera looks along
+  // that lane's local direction.
+  const fd0 = S.focusD
+  const tx = near.length ? quantile(near, 0.5) : course.center(fd0)
+  S.focusX += (tx - S.focusX) * (1 - Math.exp(-dt * 2))
+  const lane = course.laneAt(S.focusX, fd0).lane
+  const slope = (course.laneX(lane, fd0 + 12) - course.laneX(lane, fd0 - 12)) / 24
+  S.slope += (slope - S.slope) * (1 - Math.exp(-dt * 1.5))
   // Intro: a high establishing shot that settles into the chase position.
   const e = smooth(clamp01(introT))
   const back = 44 - 18 * e,
@@ -296,9 +320,16 @@ function placeCamera(dt, introT) {
     ahead = 14 + 10 * e
   const fd = S.focusD,
     fx = S.focusX
-  const camZ = -(fd - back)
-  camera.position.set(fx, course.getTerrainHeight(fx, camZ) + up, camZ)
-  camera.lookAt(fx * 0.6, course.getTerrainHeight(0, -(fd + ahead)) + 1, -(fd + ahead))
+  const camZ = -(fd - back),
+    camX = fx - S.slope * back
+  const lookX = fx + S.slope * ahead,
+    lookZ = -(fd + ahead)
+  // Stay above any ridge between the camera and the pack.
+  let ground = -Infinity
+  for (const t of [0, 0.25, 0.5, 0.75])
+    ground = Math.max(ground, course.getTerrainHeight(camX + (fx - camX) * t, camZ + (-fd - camZ) * t))
+  camera.position.set(camX, ground + up, camZ)
+  camera.lookAt(lookX, course.getTerrainHeight(lookX, lookZ) + 1, lookZ)
   S.cull(fd, 340)
 }
 
@@ -352,6 +383,22 @@ function updateHud(tau) {
     gs.el.textContent = `${Math.round((100 * gs.missed) / n)}% missed`
     const h = S.course.getTerrainHeight(gs.g.x, gs.g.z)
     project(gs.g.x, h + 4.4, gs.g.z, gs.el)
+  }
+  for (const ls of S.laneStats) {
+    let reached = 0,
+      took = 0
+    for (const sim of S.sims) {
+      if (-sim.run.player.z < ls.l.from + 25 && sim.finishedAt == null) continue
+      reached++
+      if (sim.run.lanes.has(ls.l.id)) took++
+    }
+    if (reached < Math.min(5, S.sims.length) || Math.abs(ls.d - S.focusD) > 160) {
+      ls.el.hidden = true
+      continue
+    }
+    ls.el.textContent = `${ls.l.name} · ${Math.round((100 * took) / reached)}%`
+    const x = S.course.laneX(ls.l, ls.d)
+    project(x, S.course.getTerrainHeight(x, -ls.d) + 6, -ls.d, ls.el)
   }
   for (const { sim, el } of S.tags) {
     const pose = displayPose(sim)

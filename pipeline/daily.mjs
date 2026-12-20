@@ -13,7 +13,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import { dateKeyForDay, dayNumber, isDateKey, GAME_NAME } from '../src/daily/Daily.mjs'
+import { dateKeyForPuzzle, puzzleNumber, isDateKey, GAME_NAME } from '../src/daily/Daily.mjs'
 import { storeFromEnv } from '../server/stores/index.mjs'
 import { fileStore } from '../server/stores/file.mjs'
 import { analyzeDay } from './lib/analyze.mjs'
@@ -28,8 +28,8 @@ const SYNTHETIC_ID = /^5e000000-/
 export async function runDaily(opts) {
   const log = opts.log || console.log
   const env = opts.env || process.env
-  const day = opts.day ?? dayNumber(new Date(Date.now() - 864e5).toISOString().slice(0, 10))
-  const dateKey = dateKeyForDay(day)
+  const day = opts.day ?? puzzleNumber(new Date(Date.now() - 864e5).toISOString().slice(0, 10))
+  const dateKey = dateKeyForPuzzle(day)
   const store = opts.store || (opts.data ? fileStore(opts.data) : storeFromEnv(env))
   const dir = path.join(opts.out || 'out', `day-${day}`)
   fs.mkdirSync(dir, { recursive: true })
@@ -126,7 +126,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (values.date && !isDateKey(values.date)) throw new Error('--date must be YYYY-MM-DD')
   const num = (v) => (v == null ? undefined : Number(v))
   await runDaily({
-    day: values.day ? Number(values.day) : values.date ? dayNumber(values.date) : undefined,
+    day: values.day ? Number(values.day) : values.date ? puzzleNumber(values.date) : undefined,
     data: values.data,
     out: values.out,
     frames: num(values.frames),

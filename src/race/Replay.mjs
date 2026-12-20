@@ -1,6 +1,7 @@
 import { Run } from './Run.mjs'
 import { decodeInputs, inputCursor, inputTicks } from './Inputs.mjs'
-import { dailyCourse, hashText } from '../daily/Daily.mjs'
+import { dailyCourse, hashText, LAUNCH_DATE } from '../daily/Daily.mjs'
+import { tracks } from '../tracks/Tracks.mjs'
 
 export const MAX_RUN_TICKS = 60 * 600
 
@@ -30,7 +31,8 @@ export function summarizeRun(run) {
     gateLog: run.gateLog.slice(),
     pumps: run.pumps,
     grazes: run.grazes,
-    peakKmh: Math.round(run.peak),
+    peakMph: Math.round(run.peak),
+    lanes: [...(run.lanes || [])],
     splitsMs: run.splits.map((s) => Math.round(s * 1000)),
   }
 }
@@ -68,14 +70,17 @@ export function verifyRun(course, inputs, claim = {}) {
 }
 
 let fingerprint
-// A short hash of the simulation and daily layout code. It changes whenever
-// physics, terrain or the layout generator change, so the server can tell a
+// A short hash of the simulation and track code. It changes whenever physics,
+// terrain or a track's layout change, so the server can tell a
 // stale cached client from a cheat, and the video pipeline can refuse to
 // replay runs recorded with different rules. Values are rounded to 10
 // significant digits so last-bit differences between engines do not count.
 export function simFingerprint() {
   if (fingerprint) return fingerprint
-  const run = new Run(dailyCourse('2026-01-01'))
+  // Physics on the launch-day course plus the data of every track in the
+  // rotation, so the hash only moves when code or tracks change, never
+  // because the date did.
+  const run = new Run(dailyCourse(LAUNCH_DATE))
   for (let i = 0; i < 6000 && !run.done; i++) {
     const phase = Math.floor(i / 37) % 6
     run.advance({
@@ -89,6 +94,7 @@ export function simFingerprint() {
   const p = run.player
   const state = [run.frames, run.penalty, run.passed, run.pumps, run.grazes]
     .concat([p.x, p.y, p.z, p.speed, p.heading].map((v) => v.toPrecision(10)))
+    .concat(JSON.stringify(tracks))
     .join('|')
   return (fingerprint = hashText(state).toString(16).padStart(8, '0'))
 }

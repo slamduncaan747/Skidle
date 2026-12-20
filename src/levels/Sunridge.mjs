@@ -1,3 +1,4 @@
+import { sunridgeArt } from './SunridgeArt.mjs'
 const COURSE_LENGTH = 1120
 const PISTE_HALF_WIDTH = 22
 const WORLD_HALF_WIDTH = 46
@@ -124,7 +125,7 @@ const trees = [-13, -8, -17, -11, -7, -16, -10].map((x, i) => ({
   r: 0.85,
 }))
 export function sunridge(sprint = false) {
-  return {
+  const level = {
     name: sprint ? 'Slalom sprint' : 'Sunridge',
     length: sprint ? 400 : COURSE_LENGTH,
     gates: GATES_DATA,
@@ -138,4 +139,6 @@ export function sunridge(sprint = false) {
     WORLD_HALF_WIDTH,
     canLaunch: (d) => d > 585 && d < 755,
   }
+  level.art = sunridgeArt(level)
+  return level
 }

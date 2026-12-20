@@ -15,8 +15,8 @@ import { simFingerprint } from '../src/race/Replay.mjs'
 import { PERFECT, randomSkill, skiBot } from '../pipeline/lib/bot.mjs'
 import { seededRandom } from '../src/daily/Daily.mjs'
 
-const DATE = '2026-12-21'
-const NOW = Date.parse('2026-12-21T15:00:00Z')
+const DATE = '2026-12-20'
+const NOW = Date.parse('2026-12-20T15:00:00Z')
 const id = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
 
 function submission(playerId, run, extra = {}) {
@@ -26,7 +26,7 @@ function submission(playerId, run, extra = {}) {
     dateKey: DATE,
     day: course.day,
     mode: 'daily',
-    course: course.id,
+    course: course.courseId,
     fingerprint: simFingerprint(),
     attempt: 1,
     claim: { frames: run.frames, penalty: run.penalty },
@@ -70,6 +70,7 @@ test('forged and malformed runs do not reach the leaderboard', async () => {
     { ...submission(id(1), run), dateKey: '2027-06-01' },
     { ...submission(id(1), run), inputs: 'B9999' },
     { ...submission(id(1), run), course: 'elsewhere' },
+    { ...submission(id(1), run), mode: 'sprint' },
     null,
   ]
   for (const body of bad)
@@ -77,11 +78,12 @@ test('forged and malformed runs do not reach the leaderboard', async () => {
 })
 
 test('run dates follow every timezone on earth', () => {
-  assert.ok(acceptsDate('2026-12-21', NOW))
+  const at = Date.parse('2026-12-21T15:00:00Z')
+  assert.ok(acceptsDate('2026-12-21', at))
   assert.ok(acceptsDate('2026-12-22', Date.parse('2026-12-21T11:00:00Z')))
-  assert.ok(acceptsDate('2026-12-19', NOW))
-  assert.ok(!acceptsDate('2026-12-17', NOW))
-  assert.ok(!acceptsDate('2026-12-23', NOW))
+  assert.ok(acceptsDate('2026-12-19', at))
+  assert.ok(!acceptsDate('2026-12-17', at))
+  assert.ok(!acceptsDate('2026-12-23', at))
 })
 
 test('events are filtered to known kinds', async () => {

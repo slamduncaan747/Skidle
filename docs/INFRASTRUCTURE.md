@@ -23,17 +23,21 @@ Everything around the game: recording runs, the leaderboard API, player data and
 
 - **Verification.** The server replays every submission and compares frames and penalties with the claim ([Replay](../src/race/Replay.mjs)). `verified` matches exactly. `drift` means penalties match and the finish is within 3 ticks, allowing for floating-point differences between JS engines; the replayed time is used. `mismatch` and `stale` are stored but never ranked. Malformed or unfinished runs are refused.
 - **The video.** The pipeline re-simulates every player's run, so it can draw them all on one mountain.
-- **Re-analysis.** Any new metric (where people brake, which line through the glade wins) can be computed later from stored inputs.
+- **Re-analysis.** Any new metric (where people brake, which shortcut pays off) can be computed later from stored inputs.
 
-`simFingerprint()` hashes a scripted run on a fixed course. It changes whenever physics, terrain or the layout generator change. Clients send it with each run, and the pipeline warns when a day mixes fingerprints.
+`simFingerprint()` hashes a scripted run on the launch-day track plus the data of every track in the rotation. It changes whenever physics, terrain or any track change. Clients send it with each run, and the pipeline warns when a day mixes fingerprints.
 
 > **Changing physics splits a day.** Runs recorded before a rules change replay differently afterwards. The pipeline drops them from the video with a warning. Ship physics or terrain changes rarely, ideally together with a new course, and expect that day's reel to show only post-change runs.
 
 ## Daily courses
 
-[Daily](../src/daily/Daily.mjs) numbers puzzles from `LAUNCH_DATE` (#1) and rolls over at each player's local midnight, like Wordle. The same date gives every player the same course. Until hand-built levels exist, `dailyLayout` seeds Sunridge's eight slalom gates and glade trees from the date, within bounds a test proves are always clearable. To ship a designed level for a date, add it to `SCHEDULE`. Hand-built levels win over the seeded layout.
+The game owns the rotation: [tracks/Daily.mjs](../src/tracks/Daily.mjs) cycles the seven tracks in [Tracks.mjs](../src/tracks/Tracks.mjs), mirrored on alternate weeks, from puzzle #1 on 20 December 2026. Days roll over at each player's local midnight, like Wordle.
 
-Set `LAUNCH_DATE` to the real launch day before going live. Puzzle numbers are derived from it.
+[daily/Daily.mjs](../src/daily/Daily.mjs) is the infrastructure's view of the same thing. `dailyCourse(dateKey)` builds the track for a calendar date and tags it with `day`, `courseId` (for example `fox-run/mirror@2026-12-27`), `dateKey` and `title`. The server, the pipeline and the client all go through it. A test checks it agrees with the game's own `dailyTrack()` for every date. `LAUNCH_DATE` there must match `FIRST_DAY` in the game.
+
+Only today's daily track is submitted and ranked. Practice routes (`#full`, `#sprint`, `#comet`, `#track/…`) stay on the device.
+
+The same layout comes back every 14 days, so inputs saved from a run two weeks earlier would verify again on the repeat. Doing that takes custom tooling and only replays a run that was once really skied; see hardening below.
 
 ## What is tracked
 
@@ -41,7 +45,7 @@ All anonymous: a random player id in local storage, no accounts, no personal dat
 
 | Data | Where | Used for |
 | --- | --- | --- |
-| Every finished run: inputs, time, penalties, gates missed, pumps, tree grazes, top speed, attempt number | `runs` | Leaderboards, the reel, gate difficulty |
+| Every finished run: inputs, time, penalties, gates missed, shortcut lanes taken, pumps, grazes (trees, short landings), top speed in mph, attempt number | `runs` | Leaderboards, the reel, gate difficulty, which lines pay off |
 | Player: friendly alias, first and last day, days played, streak, device, country (from Vercel's IP header), timezone | `players` | Retention, streaks, audience |
 | First-touch attribution: `utm_source`, `utm_medium`, `utm_campaign`, `?ref=` or referrer host | `players.source…` | Is Instagram bringing players? |
 | Events: session, start, abandon (with distance reached), share | `events` | Funnel: visit → start → finish → share |
@@ -55,14 +59,16 @@ Aliases such as "Swift Marmot" are derived from the player id, so leaderboards a
 Run these in the Supabase SQL editor:
 
 ```sql
-select * from daily_summary order by day desc;   -- players, new players, median, clean %
+select * from daily_summary order by day desc;   -- track, players, new players, median, clean %
+select * from daily_lines order by day desc;     -- % of players whose best run took each shortcut
 select * from daily_funnel order by day desc;    -- visitors, starters, abandons, sharers
 select * from retention order by cohort_day;     -- D1 / D7 / D30 return rates
 select * from acquisition order by day desc, new_players desc;
 -- Hardest gate yesterday, from first attempts:
 select i + 1 as gate, round(100.0 * avg((substr(gate_log, i + 1, 1) = '0')::int), 1) as miss_pct
-from runs, generate_series(0, 7) i
+from runs, generate_series(0, 30) i
 where day = (select max(day) - 1 from runs) and mode = 'daily' and attempt = 1
+  and i < length(gate_log)
 group by i order by i;
 ```
 
@@ -72,9 +78,9 @@ group by i order by i;
 
 | File | What |
 | --- | --- |
-| `reel.mp4` | 1080×1920, 30 fps, about 55–65 s. Every player's best run at once: a starting corral, a chase camera on the front of the pack, live "% missed" over each gate, podium as medalists finish, a results card. |
+| `reel.mp4` | 1080×1920, 30 fps, about 55–75 s. Every player's best run at once on the day's track, in its own light: a starting corral, a chase camera that follows the pack around the bends, live "% missed" over each gate and "% took it" over each shortcut, podium as medalists finish, a results card. |
 | `cover.jpg` | The opening frame, for the reel cover. |
-| `lines.png` | 1080×1350 poster: every line down the course, missed gates in red, the podium's lines. Good as a carousel slide or story. |
+| `lines.png` | 1080×1350 poster: the track from above in true geometry, cut into strips, with every line, the shortcuts, kickers and gaps, missed gates in red and the podium's lines. Good as a carousel slide or story. |
 | `caption.txt` | Caption with the podium and real stats. |
 | `stats.json` | Everything computed for the day. |
 
@@ -88,7 +94,7 @@ Instagram's licensed music can't be added through the API. Posting by hand from 
 
 ```bash
 npm run dev                                   # game + API on :8000, runs saved to .data/
-node pipeline/simulate.mjs --date 2026-12-21 --players 300   # rehearsal players
+node pipeline/simulate.mjs --date 2026-12-20 --players 300   # rehearsal players
 node pipeline/daily.mjs --day 1 --data .data --upload        # render into out/
 ```
 
@@ -108,3 +114,4 @@ The studio page is public but unlisted (`noindex`). Turn on Vercel deployment pr
 - Rate limiting per player and IP on `/api/runs`. Each run takes at least half a minute to play, so limits can be strict.
 - Detecting scripted inputs (impossibly regular key timing). Replays prove a run is physically possible, not that a human played it.
 - Keeping old simulation versions, so a rules change doesn't drop that day's earlier runs from the reel.
+- Flagging a submission whose inputs match an earlier run on the same layout 14 days before (store a hash of `inputs`).

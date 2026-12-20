@@ -16,12 +16,13 @@ import {
 } from '../src/race/Replay.mjs'
 import {
   dailyCourse,
-  dailyLayout,
-  dateKeyForDay,
-  dayNumber,
+  dateKeyForPuzzle,
+  puzzleNumber,
   isDateKey,
   LAUNCH_DATE,
 } from '../src/daily/Daily.mjs'
+import { dailyTrack } from '../src/tracks/Daily.mjs'
+import { tracks } from '../src/tracks/Tracks.mjs'
 import { PERFECT, randomSkill, skiBot } from '../pipeline/lib/bot.mjs'
 import { seededRandom } from '../src/daily/Daily.mjs'
 
@@ -45,6 +46,7 @@ test('input masks and run-length encoding round trip', () => {
 
 test('a recorded run replays to the identical result', () => {
   const course = dailyCourse('2026-12-21')
+  assert.ok(course.lanes.length > 1, 'a track with a shortcut')
   const live = skiBot(course, randomSkill(seededRandom(9), 0.4), 9)
   assert.ok(live.done)
   const replay = replayRun(course, encodeInputs(live.input))
@@ -53,7 +55,7 @@ test('a recorded run replays to the identical result', () => {
 })
 
 test('verification accepts honest claims and flags forged ones', () => {
-  const course = dailyCourse('2026-12-21')
+  const course = dailyCourse('2026-12-20')
   const run = skiBot(course, PERFECT, 1)
   const inputs = encodeInputs(run.input)
   const claim = { frames: run.frames, penalty: run.penalty }
@@ -66,11 +68,11 @@ test('verification accepts honest claims and flags forged ones', () => {
     verifyRun(course, inputs, { ...claim, frames: claim.frames - 600 }).status,
     'mismatch',
   )
-  // Same inputs on another day's course do not produce the claimed result.
-  assert.notEqual(
-    verifyRun(dailyCourse('2026-12-22'), inputs, claim).status,
-    'verified',
-  )
+  // Same inputs on the next day's track, or on this track mirrored a week
+  // later, do not produce the claimed result. (Two weeks later the same
+  // layout returns, so a date's courseId, not its layout, ties a run to a day.)
+  for (const other of ['2026-12-21', '2026-12-27'])
+    assert.notEqual(verifyRun(dailyCourse(other), inputs, claim).status, 'verified', other)
   assert.equal(verifyRun(course, 'C60', claim).status, 'rejected')
   assert.equal(verifyRun(course, inputs + 'A60', claim).status, 'rejected')
   assert.equal(verifyRun(course, 'nonsense', claim).status, 'rejected')
@@ -81,37 +83,51 @@ test('run milliseconds are exact', () => {
   assert.equal(runMs(60, 2), 3000)
 })
 
-test('day numbers and date keys', () => {
-  assert.equal(dayNumber(LAUNCH_DATE), 1)
-  assert.equal(dateKeyForDay(1), LAUNCH_DATE)
-  assert.equal(dayNumber(dateKeyForDay(400)), 400)
+test('puzzle numbers and date keys', () => {
+  assert.equal(puzzleNumber(LAUNCH_DATE), 1)
+  assert.equal(dateKeyForPuzzle(1), LAUNCH_DATE)
+  assert.equal(puzzleNumber(dateKeyForPuzzle(400)), 400)
   assert.ok(isDateKey('2027-02-28'))
   assert.ok(!isDateKey('2027-02-30'))
   assert.ok(!isDateKey('tomorrow'))
 })
 
-test('daily layouts are stable, vary by date and stay in their zones', () => {
-  assert.deepEqual(dailyLayout('2027-03-01'), dailyLayout('2027-03-01'))
-  assert.notDeepEqual(dailyLayout('2027-03-01'), dailyLayout('2027-03-02'))
-  for (let day = 1; day <= 120; day++) {
-    const { gates, trees } = dailyLayout(dateKeyForDay(day))
-    assert.equal(gates.length, 8)
-    for (const g of gates) {
-      assert.ok(-g.z > 140 && -g.z < 400)
-      assert.ok(g.side === 'LEFT' ? g.x < -2 : g.x > 2)
-    }
-    for (const t of trees) assert.ok(-t.z > 768 && -t.z < 932 && t.x < -3.5)
+test('date keys give the same course and number as the game', () => {
+  // Same local calendar days the game sees, wherever this test runs.
+  for (let day = -3; day <= 30; day++) {
+    const key = dateKeyForPuzzle(day)
+    const [y, m, d] = key.split('-').map(Number)
+    const game = dailyTrack(new Date(y, m - 1, d, 23, 59))
+    const course = dailyCourse(key)
+    assert.equal(course.day, game.daily, key)
+    assert.equal(course.day, day, key)
+    assert.equal(course.name, game.name, key)
+    assert.deepEqual(course.gates, game.gates, key)
   }
-  const sprint = dailyCourse('2027-03-01', true)
-  assert.equal(sprint.trees.length, 0)
-  assert.equal(sprint.mode, 'sprint')
+  assert.equal(dailyCourse(LAUNCH_DATE).courseId, tracks[0].id + '@' + LAUNCH_DATE)
+  const mirror = dailyCourse(dateKeyForPuzzle(tracks.length + 1))
+  assert.equal(mirror.courseId, tracks[0].id + '/mirror@' + mirror.dateKey)
 })
 
-test('every daily layout can be skied clean', () => {
-  for (let day = 1; day <= 60; day++) {
-    const run = skiBot(dailyCourse(dateKeyForDay(day)), PERFECT, day)
+test('every daily course can be skied clean by the bot', () => {
+  for (let day = 1; day <= tracks.length * 2; day++) {
+    const run = skiBot(dailyCourse(dateKeyForPuzzle(day)), PERFECT, day)
     assert.ok(run.done, 'day ' + day)
     assert.equal(run.penalty, 0, 'day ' + day)
+  }
+})
+
+test('random bots finish every track and take its shortcuts', () => {
+  const rand = seededRandom(5)
+  for (let day = 1; day <= tracks.length; day++) {
+    const course = dailyCourse(dateKeyForPuzzle(day))
+    const taken = new Set()
+    for (let i = 0; i < 12; i++) {
+      const run = skiBot(course, randomSkill(rand), i + 1)
+      assert.ok(run.done, course.courseId)
+      for (const l of run.lanes) taken.add(l)
+    }
+    assert.ok(taken.size > 0, course.courseId + ' shortcuts')
   }
 })
 

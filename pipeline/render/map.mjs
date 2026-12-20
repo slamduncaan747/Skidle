@@ -1,12 +1,18 @@
 // "Every line": a 1080x1350 top-down poster of the day's course with every
 // player's best run traced on it. Called by pipeline/render.mjs.
+//
+// The track is cut into side-by-side strips read top to bottom, left to
+// right, in true geometry: each strip is as wide as the lanes in it, and the
+// strip count is whatever gives the largest scale (usually 4 or 5).
 import { dailyCourse, GAME_NAME } from '../../src/daily/Daily.mjs'
 import { replayRun } from '../../src/race/Replay.mjs'
 
 const W = 1080,
   H = 1350,
-  STRIPS = 4,
-  HALF = 24
+  TOP = 200,
+  BOTTOM = 76,
+  GAP = 26,
+  MARGIN = 3
 const NAVY = '#102d48',
   ORANGE = '#ff5425'
 const MEDALS = ['#f5b301', '#9fb1c4', '#d27a3e']
@@ -24,32 +30,32 @@ function draw(cfg) {
   ctx.fillStyle = '#eaf6ff'
   ctx.fillRect(0, 0, W, H)
 
-  const top = 200,
-    bottom = 76
-  const span = Math.ceil(course.length / STRIPS)
-  const s = (H - top - bottom) / span
-  const gap = 34,
-    stripW = HALF * 2 * s
-  const left0 = (W - (STRIPS * stripW + (STRIPS - 1) * gap)) / 2
+  const { strips, span, s } = layout(course)
   const toScreen = (x, d) => {
-    const k = Math.min(STRIPS - 1, Math.max(0, Math.floor(d / span)))
-    return [left0 + k * (stripW + gap) + (x + HALF) * s, top + (d - k * span) * s, k]
+    const k = Math.min(strips.length - 1, Math.max(0, Math.floor(d / span)))
+    const st = strips[k]
+    return [st.left + (x - st.lo) * s, st.top + (d - k * span) * s, k]
   }
 
-  // Snow, ice and powder, sampled on a 1 m grid.
-  for (let k = 0; k < STRIPS; k++)
+  // Snow, ice and powder on a 1 m grid; the banks between lanes are shaded.
+  strips.forEach((st, k) => {
     for (let d = k * span; d < Math.min(course.length, (k + 1) * span); d += 1)
-      for (let x = -HALF; x < HALF; x += 1) {
+      for (let x = Math.floor(st.lo); x < st.hi; x += 1) {
+        const out = course.edgeDistance(x + 0.5, d + 0.5)
         const type = course.getSurfaceType(x + 0.5, -(d + 0.5))
-        const off = Math.abs(x + 0.5) > 22
-        ctx.fillStyle = off ? '#cfe1f3' : type === 'ICE' ? '#a9e6fb' : type === 'POWDER' ? '#dbe9f9' : '#ffffff'
+        ctx.fillStyle =
+          out > 0.5 ? '#cfe1f3' : type === 'ICE' ? '#a9e6fb' : type === 'POWDER' ? '#dbe9f9' : '#ffffff'
         const [sx, sy] = toScreen(x, d)
         ctx.fillRect(sx, sy, s + 0.6, s + 0.6)
       }
-  // Rollers, start and finish.
-  const rule = (d, color, width) => {
-    const [a, b] = toScreen(-22, d),
-      [c] = toScreen(22, d)
+  })
+  // Rollers, start, finish and kickers across their lane.
+  const main = course.lanes[0]
+  const rule = (d, color, width, lane = main) => {
+    const c0 = course.laneX(lane, d),
+      half = course.halfAt(lane, d)
+    const [a, b] = toScreen(c0 - half, d),
+      [c] = toScreen(c0 + half, d)
     ctx.strokeStyle = color
     ctx.lineWidth = width
     ctx.beginPath()
@@ -59,8 +65,16 @@ function draw(cfg) {
   }
   for (const d of course.rollers) rule(d, '#1cc6ab', 2)
   rule(0.5, NAVY, 3)
-  rule(Math.min(course.length - 0.5, span * STRIPS - 0.5), ORANGE, 3)
-  // Trees: the glade line and the forest edge.
+  rule(course.length - 0.5, ORANGE, 3)
+  for (const j of course.jumps) {
+    const lane = course.lanes.find((l) => l.id === j.lane)
+    if (j.gap) {
+      // The gap to clear: dark across the lane from lip to landing.
+      for (let d = j.d + 3; d < j.d + j.gap; d += 1) rule(d, '#8fa9c4', s + 0.6, lane)
+    }
+    rule(j.d, '#ff9f1c', 4, lane)
+  }
+  // Trees in the shortcut lanes.
   ctx.fillStyle = '#205369'
   for (const t of course.trees) {
     const [x, y] = toScreen(t.x, -t.z)
@@ -112,11 +126,28 @@ function draw(cfg) {
   }
   ctx.globalAlpha = 1
   paths.slice(0, 3).reverse().forEach((pts, i, all) => stroke(pts, MEDALS[all.length - 1 - i], 3))
-  // Gates on top so the lines read against them.
-  for (const g of course.gates) {
-    const [x, y] = toScreen(g.x, -g.z)
-    ctx.fillStyle = g.side === 'LEFT' ? '#ff303c' : '#1261fa'
-    ctx.fillRect(x - 4, y - 4, 8, 8)
+  // Gates on top so the lines read against them: a flag either side of each
+  // ring, where the game puts them. Tight gates fly red.
+  for (const g of course.gates)
+    for (const ring of g.rings) {
+      ctx.fillStyle = ring.r < 4 ? '#ff303c' : '#1261fa'
+      for (const side of [-1, 1]) {
+        const [x, y] = toScreen(ring.x + side * (ring.r + 2.3), -g.z)
+        ctx.fillRect(x - 3.5, y - 3.5, 7, 7)
+      }
+    }
+  // Branch names over their lanes, on top of everything.
+  ctx.font = '700 13px Arial, "Liberation Sans", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.lineJoin = 'round'
+  for (const l of course.lanes.slice(1)) {
+    const d = (l.from + l.to) / 2
+    const [x, y] = toScreen(course.laneX(l, d), d)
+    ctx.lineWidth = 4
+    ctx.strokeStyle = '#ffffff'
+    ctx.strokeText(l.name.toUpperCase(), x, y)
+    ctx.fillStyle = '#b07a00'
+    ctx.fillText(l.name.toUpperCase(), x, y)
   }
 
   // Header and footer.
@@ -124,7 +155,7 @@ function draw(cfg) {
   ctx.fillStyle = '#46698d'
   ctx.font = '700 17px Arial, "Liberation Sans", sans-serif'
   ctx.letterSpacing = '4px'
-  ctx.fillText('EVERY LINE DOWN THE MOUNTAIN', W / 2, 62)
+  ctx.fillText('EVERY LINE DOWN ' + course.name.toUpperCase(), W / 2, 62)
   ctx.letterSpacing = '0px'
   ctx.fillStyle = NAVY
   ctx.font = 'italic 900 74px Arial, "Liberation Sans", sans-serif'
@@ -151,10 +182,11 @@ function draw(cfg) {
   const legend = [
     ['#e11d48', 'missed gate'],
     [MEDALS[0], 'fastest line'],
+    ['#ff9f1c', 'kicker'],
     ['#1cc6ab', 'roller'],
     ['#a9e6fb', 'ice'],
   ]
-  let lx = W / 2 - 300
+  let lx = W / 2 - 375
   for (const [color, label] of legend) {
     ctx.fillStyle = color
     ctx.fillRect(lx, H - 44, 16, 16)
@@ -172,6 +204,41 @@ function draw(cfg) {
     ctx.fillText('REHEARSAL · SYNTHETIC PLAYERS · DO NOT POST', W / 2, 18)
   }
   return { lines: paths.length, misses: misses.length }
+}
+
+// Strip count and scale that fit the whole track largest. Each strip spans
+// `span` metres downhill and the x range of every lane in it.
+export function layout(course) {
+  let best
+  for (let n = 3; n <= 7; n++) {
+    const span = course.length / n
+    const strips = []
+    for (let k = 0; k < n; k++) {
+      let lo = Infinity,
+        hi = -Infinity
+      for (let d = k * span; d <= (k + 1) * span; d += 2)
+        for (const l of course.lanes)
+          if (d >= l.from && d <= l.to) {
+            const x = course.laneX(l, d),
+              h = course.halfAt(l, d) + MARGIN
+            lo = Math.min(lo, x - h)
+            hi = Math.max(hi, x + h)
+          }
+      strips.push({ lo, hi })
+    }
+    const width = strips.reduce((a, st) => a + st.hi - st.lo, 0)
+    const s = Math.min((H - TOP - BOTTOM) / span, (W - 60 - GAP * (n - 1)) / width)
+    if (!best || s > best.s) best = { strips, span, s }
+  }
+  const { strips, span, s } = best
+  let left = (W - strips.reduce((a, st) => a + (st.hi - st.lo) * s, 0) - GAP * (strips.length - 1)) / 2
+  const top = TOP + (H - TOP - BOTTOM - span * s) / 2
+  for (const st of strips) {
+    st.left = left
+    st.top = top
+    left += (st.hi - st.lo) * s + GAP
+  }
+  return best
 }
 
 window.lineMap = { draw }

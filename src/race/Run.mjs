@@ -5,6 +5,8 @@ export const tick = 1 / 60
 export class Run {
   constructor(course, best) {
     this.course = course
+    this.links = 0
+    this.boosts = 0
     this.best = best
     this.player = createSkier(course)
     this.frames =
@@ -13,15 +15,17 @@ export class Run {
       this.penalty =
       this.peak =
       this.pumps =
-      this.grazes =
         0
     this.splits = []
+    this.ghost = []
+    this.hit = new Set()
+    this.lanes = new Set()
+    this.jumps = this.short = 0
     // Run-length [mask, count] pairs of every tick's keys, for replays.
     this.input = []
     // One entry per gate reached: true when cleared, false when missed.
     this.gateLog = []
-    this.ghost = []
-    this.hit = new Set()
+    this.grazes = 0
     this.sample()
   }
   get time() {
@@ -34,13 +38,14 @@ export class Run {
     const { x, y, z, heading, crouch, edgeLean } = this.player
     this.ghost.push([x, y, z, heading, crouch, edgeLean])
   }
-  replay() {
-    const i = Math.floor(this.frames / 3),
+  replay(alpha = 1) {
+    const frame = Math.max(0, this.frames - 1 + alpha)
+    const i = Math.floor(frame / 3),
       a = this.best?.ghost[i],
       b = this.best?.ghost[i + 1]
     if (!a || !b) return
     const [x, y, z, heading, crouch, edgeLean] = a.map(
-      (v, j) => v + ((b[j] - v) * (this.frames % 3)) / 3,
+      (v, j) => v + ((b[j] - v) * (frame % 3)) / 3,
     )
     return { x, y, z, heading, crouch, edgeLean, grounded: true }
   }
@@ -53,7 +58,10 @@ export class Run {
       oldZ = p.z
     const events = stepSkier(p, keys, c, tick)
     const d = -p.z
-    if (events.rebound) events.message = 'Carve rebound'
+    if (events.rebound) {
+      this.links++
+      this.linkFrame = this.frames + 1
+    }
     for (const crest of c.rollers) {
       if (
         !this.hit.has(crest) &&
@@ -64,32 +72,101 @@ export class Run {
         this.hit.add(crest)
         this.pumps++
         p.speed = Math.min(43, p.speed + 2.8)
-        events.message = 'Pump +2.8 m/s'
+        events.message = 'Pump +6 MPH'
       }
     }
     for (const t of c.trees) {
       if (!this.hit.has(t) && Math.hypot(p.x - t.x, p.z - t.z) < t.r + 0.55) {
         this.hit.add(t)
-        this.grazes++
         p.x = t.x + Math.sign(p.x - t.x || 1) * (t.r + 0.55)
         p.speed = Math.max(3.5, p.speed * 0.65)
         events.message = 'Tree graze'
+        events.graze = true
       }
     }
+    if (c.pads) {
+      for (const pad of c.pads) {
+        if (
+          !this.hit.has(pad) &&
+          Math.abs(d - pad.d) < 3.5 &&
+          Math.abs(p.x - pad.x) <= 3.4 &&
+          p.grounded
+        ) {
+          this.hit.add(pad)
+          this.boosts++
+          p.speed = Math.min(43, p.speed + 7)
+          events.boost = true
+          events.message = 'Groomed lane'
+        }
+      }
+      for (const lip of c.jumps) {
+        const at = lip.d ?? lip
+        if (
+          -oldZ < at &&
+          d >= at &&
+          p.grounded &&
+          (lip.half == null || Math.abs(p.x - lip.x) <= lip.half)
+        ) {
+          p.grounded = false
+          p.vy = (lip.pop ?? 2.5) + p.speed * 0.05
+          this.jumps++
+          events.message = lip.gap ? 'Send it!' : 'Liftoff!'
+        }
+      }
+      // The centre spire splits the lane. Brush past it on the nearer side.
+      if (!c.lanes && d > 890 && d < 957) {
+        const width = Math.min(4, (d - 890) * 0.32, (957 - d) * 0.32)
+        if (Math.abs(p.x) < width) {
+          const side = Math.sign(p.x || p.heading || 1)
+          p.x = side * width
+          p.heading = side * 0.24
+          if (!this.hit.has('spire')) {
+            this.hit.add('spire')
+            p.speed *= 0.65
+            events.message = 'Spire graze'
+            events.graze = true
+          }
+        }
+      }
+    }
+    if (c.laneAt && p.grounded) {
+      const here = c.laneAt(p.x, d).lane
+      const offMain = Math.abs(p.x - c.center(d)) > c.halfAt(c.lanes[0], d)
+      if (offMain && here.id !== 'main' && !this.lanes.has(here.id)) {
+        this.lanes.add(here.id)
+        events.message = here.name + '!'
+      }
+      // A gap jump that comes up short drops the rider into deep snow.
+      if (!this.landed && this.jumps && p.surface === 'POWDER' && c.jumps.some((j) => j.gap && d > j.d && d < j.d + j.gap)) {
+        this.landed = true
+        this.short++
+        events.message = 'Came up short'
+        events.graze = true
+      }
+      if (this.landed && !c.jumps.some((j) => j.gap && d > j.d && d < j.d + j.gap + 4)) this.landed = false
+    }
+    if (events.graze) this.grazes++
     this.frames++
-    this.peak = Math.max(this.peak, p.speed * 3.6)
+    this.peak = Math.max(this.peak, p.speed * 2.236936)
     if (this.frames % 3 === 0) this.sample()
     const gate = c.gates[this.next]
     if (gate && p.z <= gate.z) {
       const x = oldX + ((p.x - oldX) * (oldZ - gate.z)) / (oldZ - p.z)
       this.next++
-      const clean =
-        gate.side === 'LEFT' ? x <= gate.x + 0.8 : x >= gate.x - 0.8
-      this.gateLog.push(clean)
-      if (clean) {
+      if (
+        gate.rings
+          ? gate.rings.some((g) => Math.abs(x - g.x) <= g.r)
+          : c.pads
+          ? Math.abs(x - gate.x) <= 4.5 || Math.abs(x - gate.alternate) <= 4.5
+          : gate.side === 'LEFT'
+            ? x <= gate.x + 0.8
+            : x >= gate.x - 0.8
+      ) {
         this.passed++
-        events.message = 'Clean gate'
+        this.gateLog.push(true)
+        events.message = c.pads ? 'Arch cleared' : 'Clean gate'
       } else {
+        this.gateLog.push(false)
         this.penalty += 2
         events.message = 'Miss +2 s'
       }
