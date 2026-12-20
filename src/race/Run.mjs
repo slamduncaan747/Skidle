@@ -89,7 +89,7 @@ export class Run {
           this.boosts++
           p.speed = Math.min(43, p.speed + 7)
           events.boost = true
-          events.message = 'Turbo strip'
+          events.message = 'Groomed lane'
         }
       }
       for (const lip of c.jumps) {
@@ -155,7 +155,7 @@ export class Run {
             : x >= gate.x - 0.8
       ) {
         this.passed++
-        events.message = c.pads ? 'Ring cleared' : 'Clean gate'
+        events.message = c.pads ? 'Arch cleared' : 'Clean gate'
       } else {
         this.penalty += 2
         events.message = 'Miss +2 s'

@@ -28,7 +28,7 @@ const course =
         : today
 const track = !!course.lanes
 const key = 'skiddle.v3.surf.' + (course.recordKey ?? course.name)
-const target = arcade ? ' rings' : ' gates'
+const target = arcade ? ' arches' : ' gates'
 $('dailyName').textContent = 'Today  ·  #' + today.daily + '  ' + today.name
 $('dailyInfo').textContent = today.tagline
 let best,
@@ -109,7 +109,7 @@ function pause() {
     (track
       ? 'Pass between each pair of flags. ' + course.tip
       : arcade
-        ? 'Thread the gold rings. Violet strips boost speed.'
+        ? 'Ski through the flag arches. Groomed lanes add speed.'
         : 'Left of red, right of blue.') +
     ' Hold a turn, release briefly, then turn the other way to link. Brake and turn for a quick pivot.'
   $('resume').hidden = false
@@ -196,12 +196,12 @@ function hud() {
     hint = !g
       ? 'Finish · ' + Math.max(0, Math.ceil(course.length - d)) + ' m'
       : g.alternate != null
-        ? 'Take either ring'
+        ? 'Take either arch'
         : (dx > 3 ? 'Right  ›' : dx < -3 ? '‹  Left' : 'Ahead') +
           '  ·  ' +
           Math.ceil(-g.z - d) +
           ' m'
-    if (d < 40) hint = 'Gold rings  ·  Violet boosts'
+    if (d < 40) hint = 'Flag arches  ·  Groomed lanes'
     if (course.jumps.some((j) => j - d > 0 && j - d < 44))
       hint = 'Jump ahead  ·  Line up'
     if (!p.grounded) hint = 'Airborne'

@@ -50,7 +50,11 @@ const tmpV = new THREE.Vector3(),
   tmpN = new THREE.Vector3(),
   tmpNormalMatrix = new THREE.Matrix3(),
   tmpColor = new THREE.Color(),
-  tmpObject = new THREE.Object3D()
+  tmpObject = new THREE.Object3D(),
+  tmpQuat = new THREE.Quaternion(),
+  tmpMatrix = new THREE.Matrix4(),
+  tmpScale = new THREE.Vector3(),
+  UP = new THREE.Vector3(0, 1, 0)
 
 export class MeshBuilder {
   constructor() {
@@ -86,6 +90,14 @@ export class MeshBuilder {
       this.nrm.push(tmpN.x, tmpN.y, tmpN.z)
       this.col.push(tmpColor.r, tmpColor.g, tmpColor.b)
     }
+  }
+  // A round post or rope from point a to point b.
+  segment(a, b, radius, color) {
+    const dir = tmpN.set(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+    const len = dir.length()
+    tmpQuat.setFromUnitVectors(UP, dir.normalize())
+    tmpMatrix.compose(tmpV.set(a[0], a[1], a[2]), tmpQuat, tmpScale.set(radius, len, radius))
+    this.geometry(prototype('cyl:7'), tmpMatrix, color)
   }
   tri(a, b, c, color) {
     const col = color instanceof THREE.Color ? color : new THREE.Color(color)

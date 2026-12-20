@@ -144,10 +144,13 @@ function paintRidge(ctx, w, h, tall, r) {
       const snowy = high >= 1 - r.snowline * 1.4
       let c1 = lit ? (snowy ? r.lit : r.mid) : snowy ? r.mid : r.shade
       let c2 = snowy && j < 2 && lit ? r.mid : r.shade
+      // Exposed rock below the snowline on steep shaded faces.
+      if (r.rock && !snowy && !lit && rand() < 0.45) c1 = r.rock
       if (r.forest && j >= rows - 1) c1 = c2 = r.forest
       facet(ctx, a, b, d, c1)
       facet(ctx, d, c, b, c2)
     }
+    if (r.trees && j === rows - 2) paintTreeline(ctx, lower, h, r.trees, rand)
     upper = lower
   }
   // Fill everything below the last band so nearer layers never show gaps.
@@ -157,6 +160,27 @@ function paintRidge(ctx, w, h, tall, r) {
   for (const [x, y] of upper) ctx.lineTo(x, y - 1)
   ctx.lineTo(w, h)
   ctx.fill()
+}
+
+// A soft band of tiny spruce silhouettes along a ridge band.
+function paintTreeline(ctx, line, h, color, rand) {
+  ctx.fillStyle = color
+  for (let i = 1; i < line.length; i++) {
+    const [x0, y0] = line[i - 1],
+      [x1, y1] = line[i]
+    for (let k = 0; k < 5; k++) {
+      const t = rand(),
+        x = x0 + (x1 - x0) * t,
+        y = y0 + (y1 - y0) * t + h * 0.012
+      const tall = h * (0.012 + rand() * 0.014),
+        half = tall * 0.32
+      ctx.beginPath()
+      ctx.moveTo(x - half, y)
+      ctx.lineTo(x, y - tall)
+      ctx.lineTo(x + half, y)
+      ctx.fill()
+    }
+  }
 }
 
 function facet(ctx, a, b, c, color) {
