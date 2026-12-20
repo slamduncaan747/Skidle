@@ -4,7 +4,7 @@ An alpine time trial built around carrying speed through turns. Sunridge runs 1,
 
 ## Play
 
-Run `python3 -m http.server 8000` from the repository root and visit [localhost](http://localhost:8000/). Alternatively, run `python3 build.py` and open the resulting standalone Skiddle.html in a WebGL browser. Three.js r128 is bundled under its [MIT license](vendor/LICENSE). No package install or network requests are needed to play.
+Run `python3 -m http.server 8000` from the repository root and visit [localhost](http://localhost:8000/). For offline play, download [Skiddle.html](Skiddle.html) and open it in a WebGL browser. Regenerate it with `python3 build.py` after editing the source. Three.js r128 is bundled under its [MIT license](vendor/LICENSE). No package install or network requests are needed to play.
 
 | Action | Keyboard |
 | --- | --- |
@@ -29,12 +29,18 @@ On touchscreens hold a turn and tuck together. Release the turn to hold your hea
 
 Run `node --test tests/*.test.mjs` with modern Node.js. Edit source files, then regenerate the offline version. The small Python packer handles this project's named imports with unique top-level names. Use a standard bundler if adding package imports or aliases.
 
-## Comet Pass and Momentum test
+## Powder Surf technique
 
-The new default pairs Comet Pass with Momentum. Use the two selectors to try any course with either handling model. Each combination has its own best time and ghost. Powder Surf keeps the original steering and speed caps.
+All three courses use Powder Surf. Each course has its own new best-time and ghost slot so earlier experiments remain separate. Try the opening of Sprint to practise an edge change.
+
+- **Carve.** Hold a turn. Pressure builds progressively. A short tap makes a correction. Releasing holds your current heading.
+- **Link.** As the skis bite, listen for the short rising tone and watch the spray. Release for 3–10 simulation ticks (about 50–167 ms), then turn the other way. Hold the new turn for at least five ticks. A split snow plume, bright tracks and a rising tone confirm the link. Longer pauses start a fresh turn.
+- **Speed.** A link only recovers speed lost since entering the previous turn, up to 0.36 m/s (0.81 mph). A downhill turn that already gained speed still gets the visual and sound feedback.
+- **Sound.** Toggle the speaker on the course picker or pause screen. The browser generates the edge hiss, rough skid and rising link tone locally. With sound off, watch the snow and tracks.
+- **Skid.** Reverse a loaded turn immediately for a faster correction at a speed cost. Brake while steering for a stronger pivot. Tuck widens turns.
+
+[Edges](src/player/Edges.mjs) contains the timing and pressure rules. [FollowCamera](src/view/FollowCamera.mjs) filters position on physics ticks. The camera and skier are interpolated together at render time. The racing view has fixed orientation and field of view within each viewport. Boosts change the dial colour.
 
 On Comet Pass, pass through gold arches, aim for violet turbo strips and line up before the two red jumps. Take either side of the crystal island. Each missed arch costs two seconds. The ice tunnel rewards starting the turn early.
-
-The dial shows MPH and your current maximum heading to either side of downhill. In Momentum, heading ranges from 68° below 16 mph to 22° above 89 mph. Steering also slows from 3.25 to 0.90 radians per second. Release tuck for more steering authority, then tap brake if a bend is still too tight. Coasting preserves excess speed and clean turns lose less speed to slip.
 
 Graphics use a 3.6 megapixel target with a floor of one render pixel per CSS pixel and a maximum scale of 2.5. Sustained slow frames shorten the view distance. Normal distance returns when frame times recover.

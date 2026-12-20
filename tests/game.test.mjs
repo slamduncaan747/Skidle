@@ -15,7 +15,7 @@ test('Powder Surf values are locked', () => {
     edgeGrip: 0.8,
     iceGrip: 0.5,
     tuckBoost: 1.18,
-    carveRebound: 2.1,
+    carveRebound: 0.36,
   })
   assert.ok(Object.isFrozen(powderSurf))
 })
@@ -68,7 +68,7 @@ test('a continuous steering line can clear all eight sprint gates', () => {
     })
   }
   assert.ok(run.done)
-  assert.equal(run.frames, 1058)
+  assert.equal(run.frames, 1051)
   assert.equal(run.passed, 8)
   assert.equal(run.penalty, 0)
 })

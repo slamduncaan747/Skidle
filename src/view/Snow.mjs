@@ -1,15 +1,17 @@
 export function createSnow(scene, { getTerrainHeight }) {
   const MAX_TRAIL_SEGS = 420
   const trailPositions = new Float32Array(MAX_TRAIL_SEGS * 4 * 3) // 2 lines * 2 verts * 3 coords
+  const trailColors = new Float32Array(trailPositions.length)
   const trailGeo = new THREE.BufferGeometry()
   trailGeo.setAttribute(
     'position',
     new THREE.BufferAttribute(trailPositions, 3),
   )
+  trailGeo.setAttribute('color', new THREE.BufferAttribute(trailColors, 3))
   const trailMat = new THREE.LineBasicMaterial({
-    color: 0x94a3b8,
+    vertexColors: true,
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.75,
   })
   const trailLines = new THREE.LineSegments(trailGeo, trailMat)
   trailLines.frustumCulled = false
@@ -27,7 +29,7 @@ export function createSnow(scene, { getTerrainHeight }) {
     prevR = null
   }
 
-  function addTrail(x, z, heading, grounded) {
+  function addTrail(x, z, heading, grounded, linked, technique) {
     if (!grounded) {
       prevL = null
       prevR = null
@@ -64,6 +66,17 @@ export function createSnow(scene, { getTerrainHeight }) {
       trailPositions[base + 9] = curR.x
       trailPositions[base + 10] = curR.y
       trailPositions[base + 11] = curR.z
+      const shade = linked
+        ? 0x00c8bf
+        : technique === 'Loaded'
+          ? 0x4385b1
+          : 0x9cb0c5
+      for (let v = 0; v < 12; v += 3) {
+        trailColors[base + v] = (shade >> 16) / 255
+        trailColors[base + v + 1] = ((shade >> 8) & 255) / 255
+        trailColors[base + v + 2] = (shade & 255) / 255
+      }
+      trailGeo.attributes.color.needsUpdate = true
       trailIdx = (trailIdx + 1) % MAX_TRAIL_SEGS
       trailGeo.attributes.position.needsUpdate = true
       prevL.copy(curL)
@@ -82,9 +95,22 @@ export function createSnow(scene, { getTerrainHeight }) {
   for (let i = 0; i < MAX_PARTICLES; i++) pVel.push(new THREE.Vector3())
   const pGeo = new THREE.BufferGeometry()
   pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3))
+  const disc = document.createElement('canvas')
+  disc.width = disc.height = 32
+  const brush = disc.getContext('2d')
+  const gradient = brush.createRadialGradient(16, 16, 2, 16, 16, 16)
+  gradient.addColorStop(0, 'white')
+  gradient.addColorStop(0.65, '#ffffffdc')
+  gradient.addColorStop(1, '#ffffff00')
+  brush.fillStyle = gradient
+  brush.fillRect(0, 0, 32, 32)
+  const colors = new Float32Array(MAX_PARTICLES * 3)
+  pGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   const pMat = new THREE.PointsMaterial({
-    color: 0xffffff,
-    size: 0.16,
+    map: new THREE.CanvasTexture(disc),
+    vertexColors: true,
+    depthWrite: false,
+    size: 0.21,
     transparent: true,
     opacity: 0.85,
   })
@@ -93,21 +119,35 @@ export function createSnow(scene, { getTerrainHeight }) {
   scene.add(pPoints)
   let pCursor = 0
 
-  function emitSpray(x, y, z, vx, vz, sideSign, heavy) {
-    const count = heavy ? 4 : 2
+  function emitSpray(x, y, z, vx, vz, sideSign, heavy, burst = false) {
+    const count = burst ? 36 : heavy ? 7 : 2
     for (let i = 0; i < count; i++) {
       const idx = pCursor
       pCursor = (pCursor + 1) % MAX_PARTICLES
+      const side = burst ? (i % 2 ? 1 : -1) : sideSign
+      const tinted = burst && i % 3 !== 0
+      colors[idx * 3] = tinted ? 0.08 : heavy && i % 3 === 0 ? 0.55 : 1
+      colors[idx * 3 + 1] = tinted ? 0.95 : heavy && i % 3 === 0 ? 0.76 : 1
+      colors[idx * 3 + 2] = tinted ? 0.86 : 1
       pPos[idx * 3] = x + (Math.random() - 0.5) * 0.5
       pPos[idx * 3 + 1] = y + 0.12 + Math.random() * 0.2
       pPos[idx * 3 + 2] = z + (Math.random() - 0.5) * 0.5
       pVel[idx].set(
-        vx * 0.2 + sideSign * (2.2 + Math.random() * 2.5),
-        1.6 + Math.random() * 2.4,
-        vz * 0.2 + (Math.random() - 0.5) * 1.5,
+        vx * (burst ? 0.64 : 0.29) +
+          side *
+            (burst
+              ? 4 + Math.random() * 8
+              : heavy
+                ? 3 + Math.random() * 5
+                : 2 + Math.random() * 2),
+        (burst ? 2 : 1) + Math.random() * (heavy ? 4 : 1.6),
+        vz * (burst ? 0.64 : 0.29) + (Math.random() - 0.5) * 1.5,
       )
-      pLife[idx] = 0.45 + Math.random() * 0.35
+      pLife[idx] = burst
+        ? 0.19 + Math.random() * 0.16
+        : 0.25 + Math.random() * 0.24
     }
+    pGeo.attributes.color.needsUpdate = true
   }
 
   function updateParticles(dt) {
