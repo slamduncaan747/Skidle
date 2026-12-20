@@ -1,14 +1,16 @@
 // Arena: a multi-racer spectator mode for recording videos and for watching
-// bots and RL policies race. Uses the game's own physics, slope renderer,
-// rider model and snow, without changing any game file.
-import { skyline, buildSlope } from '../../view/Alpine.mjs'
-import { createSkierMesh } from '../../view/Rider.mjs'
+// bots and RL policies race. Uses the game's own physics, level renderer,
+// rider rig and snow, without changing any game file.
+import { buildLevel } from '../../gfx/Level.mjs'
+import { paintSky } from '../../gfx/Sky.mjs'
+import { createRider } from '../../view/Rider.mjs'
 import { createSnow } from '../../view/Snow.mjs'
 import { input } from '../../player/Input.mjs'
 import { tick } from '../../race/Run.mjs'
+import { readLoadout, normalizeLoadout } from '../../character/Loadout.mjs'
 import { courseByName } from '../Courses.mjs'
-import { makeField } from '../Personas.mjs'
-import { Racer, botRacer } from '../Field.mjs'
+import { outfitFor } from '../Personas.mjs'
+import { Racer, botRacer, dailyField, entryPersona } from '../Field.mjs'
 import { PolicyDriver } from '../PolicyDriver.mjs'
 import { hashSeed, seededRandom } from '../Random.mjs'
 import { createBroadcast, SHOT_KINDS } from './Broadcast.mjs'
@@ -16,7 +18,7 @@ import { createBroadcast, SHOT_KINDS } from './Broadcast.mjs'
 const params = new URLSearchParams(location.search)
 const today = new Date().toLocaleDateString('en-CA')
 const arenaOptions = {
-  course: params.get('course') ?? 'sprint',
+  course: params.get('course') ?? 'daily',
   bots: Math.max(0, Math.min(24, Number(params.get('bots') ?? 7))),
   seed: params.get('seed') ?? today,
   policies: (params.get('policy') ?? '').split(',').filter(Boolean),
@@ -30,6 +32,7 @@ const arenaOptions = {
 const RL_COLORS = [0x22d3ee, 0xf0abfc, 0xbef264, 0xfdba74]
 const byId = (id) => document.getElementById(id)
 const hex = (c) => '#' + c.toString(16).padStart(6, '0')
+const middle = (d) => arenaCourse.center?.(d) ?? 0
 
 const arenaCourse = courseByName(arenaOptions.course)
 let fieldSeed = arenaOptions.seed
@@ -38,14 +41,15 @@ let fieldSeed = arenaOptions.seed
 const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(58, 1, 0.12, 360)
 const renderer = new THREE.WebGLRenderer({ canvas: byId('game'), alpha: true, antialias: true })
-scene.fog = new THREE.Fog(0xe1f5ff, 42, 240)
-const sun = new THREE.DirectionalLight(0xfff2d4, 0.75)
-sun.position.set(7, 10, -4)
-scene.add(sun, new THREE.HemisphereLight(0xe2f5ff, 0x96b2e6, 0.92))
-const cullSlope = buildSlope(scene, arenaCourse)
+const level = buildLevel(scene, arenaCourse, arenaCourse.art)
+const { fog, light } = level.theme
+scene.fog = new THREE.Fog(fog.color, fog.near, Math.max(fog.far, 200))
+const sun = new THREE.DirectionalLight(light.sun.color, light.sun.intensity)
+sun.position.set(...light.sun.position)
+scene.add(sun, new THREE.HemisphereLight(light.sky.color, light.sky.ground, light.sky.intensity))
 const broadcast = createBroadcast(camera, arenaCourse)
 function resizeArena() {
-  skyline(byId('sky'))
+  paintSky(byId('sky'), level.theme.sky)
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
@@ -54,29 +58,28 @@ function resizeArena() {
 resizeArena()
 addEventListener('resize', resizeArena)
 
-function paintJacket(model, color) {
-  // createSkierMesh makes fresh materials per rider, so recolouring is safe.
-  model.root.traverse((o) => {
-    if (o.material?.color?.getHex() === 0xff5315) {
-      o.material.color.setHex(color)
-      o.material.emissive.setHex(new THREE.Color(color).multiplyScalar(0.18).getHex())
-    }
-  })
-}
-
+// Pose a rider on the snow, as World.mjs does for the player.
 const normal = new THREE.Vector3()
-function poseRider(model, p) {
+function poseRider(model, p, cues, phase, dt) {
   arenaCourse.getTerrainNormal(p.x, p.z, normal)
   const pitch = Math.atan2(normal.z * Math.cos(p.heading) - normal.x * Math.sin(p.heading), normal.y)
   model.root.position.set(p.x, p.y + 0.035, p.z)
   model.root.rotation.set(pitch * (p.grounded ? 1 : 0.2), -p.heading, 0, 'YXZ')
-  model.leanGroup.rotation.z = p.edgeLean
-  model.flex(p.crouch)
-  model.bodyGroup.position.y = -p.crouch * 0.135
-  model.bodyGroup.rotation.x = -0.1 - p.crouch * 0.245
+  model.update(p, cues, phase, dt)
 }
 
 // ---- racers ------------------------------------------------------------------
+let playerLoadout = normalizeLoadout(null)
+try {
+  playerLoadout = readLoadout(localStorage)
+} catch {}
+
+// Which board entries race: the top of the board, or ?field=spread for a
+// sample from first to last (a closer-looking race for the cameras).
+function pickField(board, n) {
+  if (params.get('field') !== 'spread' || board.length <= n) return board.slice(0, n)
+  return Array.from({ length: n }, (_, k) => board[Math.round((k * (board.length - 1)) / Math.max(1, n - 1))])
+}
 let racers = []
 let visuals = []
 let humanIndex = -1
@@ -115,20 +118,25 @@ function buildField(policies) {
   let slot = 0
   if (arenaOptions.play) {
     humanIndex = racers.length
-    const you = { keys: () => controls.read(), reset() {} }
-    racers.push(new Racer(arenaCourse, you, { name: 'You', color: 0xff5315, kind: 'player', startX: startX(slot++) }))
+    const you = { keys: () => controls.read(performance.now()), reset() {} }
+    racers.push(new Racer(arenaCourse, you, { name: 'You', color: 0xff5315, kind: 'player', startX: startX(slot++), loadout: playerLoadout }))
   }
   for (const p of policies) {
     const driver = new PolicyDriver(arenaCourse, p.policy)
-    racers.push(new Racer(arenaCourse, driver, { name: p.name, color: p.color, kind: 'rl', startX: startX(slot++) }))
+    const loadout = outfitFor(seededRandom(hashSeed(p.name)), p.color)
+    racers.push(new Racer(arenaCourse, driver, { name: p.name, color: p.color, kind: 'rl', startX: startX(slot++), loadout }))
   }
-  // Same seed recipe as dailyField(): the riders on screen are the ones on the board.
-  for (const persona of makeField(hashSeed(fieldSeed + '/' + arenaCourse.name), arenaOptions.bots))
-    racers.push(botRacer(arenaCourse, persona, startX(slot++)))
+  // The day's board for this course, as the game shows it: these riders and
+  // their best runs (from a single file start they ski exactly those times).
+  const board = arenaOptions.bots ? dailyField(arenaCourse, fieldSeed, { count: Math.max(30, arenaOptions.bots), ghosts: 0 }) : []
+  for (const entry of pickField(board, arenaOptions.bots)) {
+    const racer = botRacer(arenaCourse, entryPersona(entry), startX(slot++))
+    racer.info.loadout = entry.loadout
+    racers.push(racer)
+  }
   racers.forEach((r, i) => {
     r.startFrame = arenaOptions.start === 'stagger' ? i * 120 : 0
-    const model = createSkierMesh(scene)
-    paintJacket(model, r.info.color)
+    const model = createRider(scene, r.info.loadout ?? playerLoadout)
     const shadow = new THREE.Mesh(
       new THREE.CircleGeometry(1, 16),
       new THREE.MeshBasicMaterial({ color: 0x426497, transparent: true, opacity: 0.3, depthWrite: false }),
@@ -139,7 +147,7 @@ function buildField(policies) {
     tag.className = 'tag' + (r.info.kind === 'rl' ? ' rl' : '')
     tag.innerHTML = `<i style="background:${hex(r.info.color)}"></i><span></span><em></em>`
     byId('tags').append(tag)
-    visuals.push({ model, shadow, tag, snow: createSnow(scene, arenaCourse), message: '', until: 0 })
+    visuals.push({ model, shadow, tag, snow: createSnow(scene, arenaCourse), message: '', until: 0, cues: {}, pose: {} })
   })
   byId('course-name').textContent = arenaCourse.name
   byId('course-meta').textContent = `${arenaCourse.length} m · ${arenaCourse.gates.length} gates · ${racers.length} racers · ${fieldSeed}`
@@ -180,11 +188,12 @@ function stepRace() {
     const v = visuals[i],
       p = r.player
     if (events.spray) v.snow.emitSpray(...events.spray)
+    for (const cue of ['rebound', 'boost', 'graze']) v.cues[cue] ||= events[cue]
     if (events.message && events.message !== 'Clean gate') {
       v.message = events.message
       v.until = frames + 75
     }
-    v.snow.addTrail(p.x, p.z, p.heading, p.grounded)
+    v.snow.addTrail(p.x, p.z, p.heading, p.grounded, false, p.technique)
     v.snow.updateParticles(tick)
   })
 }
@@ -249,7 +258,7 @@ function standingsRow(entry, rank, leader, focus) {
   let gap
   if (r.run.done) gap = rank === 1 ? r.run.total.toFixed(2) : '+' + (r.run.total - leader.r.run.total).toFixed(2)
   else if (!r.started) gap = 'start'
-  else if (rank === 1 || leader.r.run.done) gap = Math.round(r.player.speed * 3.6) + ' km/h'
+  else if (rank === 1 || leader.r.run.done) gap = Math.round(r.player.speed * 2.236936) + ' mph'
   else gap = '+' + (Math.max(0, leader.d - entry.d) / Math.max(5, r.player.speed)).toFixed(2)
   const misses = r.run.penalty ? ` <small>·${r.run.penalty / 2}✕</small>` : ''
   return `<li class="${entry.i === focus ? 'focus' : ''} ${r.run.done ? 'done' : ''}"><small>${rank}</small><i style="background:${hex(r.info.color)}"></i><span>${r.info.name}${misses}</span><b>${gap}</b></li>`
@@ -265,7 +274,7 @@ function drawUi(dt) {
   byId('standings').innerHTML = order.slice(0, 12).map((e, k) => standingsRow(e, k + 1, leader, broadcast.shot.focus)).join('')
   const f = racers[broadcast.shot.focus]
   byId('shot').textContent = (broadcast.auto ? 'Director · ' : '') + broadcast.shot.kind + ' · ' + f.info.name
-  byId('clock').innerHTML = (frames * tick).toFixed(2) + `<small>${Math.round(f.player.speed * 3.6)} km/h · ${f.run.passed}/${arenaCourse.gates.length} gates</small>`
+  byId('clock').innerHTML = (frames * tick).toFixed(2) + `<small>${Math.round(f.player.speed * 2.236936)} mph · ${f.run.passed}/${arenaCourse.gates.length} gates</small>`
   byId('countdown').textContent = countdown > 0.2 ? String(Math.ceil(countdown - 0.2)) : countdown > -0.6 ? 'GO' : ''
   if (racers.every((r) => r.run.done) && byId('results').hidden) {
     byId('results').hidden = false
@@ -300,13 +309,15 @@ function frame(now) {
   racers.forEach((r, i) => {
     const v = visuals[i],
       p = r.player
-    poseRider(v.model, p)
+    const phase = r.run.done ? 'finish' : !r.started || countdown > 0 ? 'ready' : r.run.frames < 45 ? 'push' : 'race'
+    poseRider(v.model, p, v.cues, phase, dt)
+    v.cues = {}
     v.shadow.position.set(p.x - 0.38, arenaCourse.getTerrainHeight(p.x - 0.38, p.z + 0.35) + 0.08, p.z + 0.35)
     arenaCourse.getTerrainNormal(p.x, p.z, normal)
     v.shadow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal)
     v.shadow.rotateZ(-0.68)
   })
-  cullSlope(near, 260)
+  level.cull(near, 260)
   renderer.render(scene, camera)
   drawTags()
   drawUi(dt)

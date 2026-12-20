@@ -2,6 +2,7 @@
 // Every number a bot uses to drive comes from its skill (0 = first day on
 // skis, 1 = podium) plus a little personal variation, so no two ride alike.
 import { seededRandom, gaussianFrom } from './Random.mjs'
+import { loadoutSlots, loadoutSwatches, normalizeLoadout } from '../character/Loadout.mjs'
 
 const HANDLE_FIRST = [
   'powder', 'carve', 'alpine', 'mogul', 'snow', 'frost', 'glacier', 'ridge',
@@ -26,7 +27,7 @@ const REGIONS = [
 ]
 const JACKETS = [
   0x2563eb, 0x16a34a, 0xdb2777, 0x7c3aed, 0xfacc15, 0x0d9488, 0xdc2626,
-  0x0ea5e9, 0x84cc16, 0xf97316, 0x9333ea, 0x78350f, 0xe11d48, 0x65a30d,
+  0x0ea5e9, 0x84cc16, 0x14b8a6, 0x9333ea, 0x78350f, 0xe11d48, 0x65a30d,
   0x111827, 0xf5f5f4, 0xa16207, 0x4f46e5,
 ]
 
@@ -81,17 +82,52 @@ export function makePersona(seed, skill, overrides = {}) {
     comfort: lerp(17, 45) * vary(0.1), // speed that starts nervous braking before turns
     pumps: rand() < lerp(0.1, 0.97), // knows to tuck over roller crests
     hops: rand() < 0.14, // likes air on the rollers
+    // Technique: release between turns to link them instead of skidding
+    links: rand() < lerp(0.05, 1.1),
+    release: Math.round(4 + rand() * 3), // ticks of flat skis between linked turns
     // Mistakes per gate approach
     mistakeRate: lerp(0.42, 0.025) * vary(0.3),
     line: {
       margin: lerp(2.6, 1.05) * vary(0.12),
+      cut: Math.round(lerp(2, 30) * vary(0.25)), // how tight the line is pulled
+      edge: lerp(3, 1.4) * vary(0.15), // distance kept from the lane edge
+      clearance: lerp(2.2, 1.25) * vary(0.1), // distance kept from trees
       smooth: lerp(9, 5),
       exit: lerp(70, 40) * vary(0.2),
       powder: rand() < lerp(0.3, 0.02), // wanders into the powder glade
+      pads: rand() < lerp(0.1, 1), // aims for boost pads
+      bias: gaussianFrom(rand) * 0.9, // rides a little left or right of the line
     },
   }
+  persona.loadout = outfitFor(rand, persona.color)
   return Object.assign(persona, overrides, {
     line: { ...persona.line, ...(overrides.line ?? {}) },
+  })
+}
+
+const personaHex = (n) => '#' + n.toString(16).padStart(6, '0')
+
+// A full outfit for the character rig: jacket in the persona's colour, the
+// rest from the locker's swatches, so rivals look like other players.
+export function outfitFor(rand, jacket) {
+  const parts = {}
+  for (const [slot, options] of Object.entries(loadoutSlots)) parts[slot] = pickFrom(rand, options)
+  const pick = (group) => pickFrom(rand, loadoutSwatches[group])
+  const pants = pick('pants')
+  return normalizeLoadout({
+    colors: {
+      jacket: personaHex(jacket),
+      accent: pickFrom(rand, ['#f8fafc', '#ffedc4', '#111827', '#facc15']),
+      pants,
+      helmet: pick('helmet'),
+      lens: pickFrom(rand, ['#0284c7', '#f59e0b', '#7c3aed', '#111827', '#e11d48']),
+      gloves: rand() < 0.5 ? pants : '#111827',
+      boots: rand() < 0.5 ? pants : '#f8fafc',
+      skis: pick('skis'),
+      poles: rand() < 0.5 ? '#cbd5e1' : '#111827',
+    },
+    parts,
+    bib: Math.floor(rand() * 100),
   })
 }
 

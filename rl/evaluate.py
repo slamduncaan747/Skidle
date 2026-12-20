@@ -1,13 +1,15 @@
 """Measure a trained skier: greedy runs on named courses and on unseen maps.
 
-    python rl/evaluate.py rl/runs/sprint/checkpoint.pt
-    python rl/evaluate.py rl/runs/allround/policy.json --courses sprint,sunridge --unseen 50
+    python rl/evaluate.py rl/runs/sprint/checkpoint.pt --courses sprint
+    python rl/evaluate.py rl/runs/allround/policy.json --unseen 50
 
 Accepts a checkpoint (.pt) or an exported policy (.json). Training reports the
 *stochastic* policy, which still explores; this reports the greedy one the
-game races with. `--unseen N` runs N procedural maps the policy cannot have
-seen (seeds from 4,000,000,000 up; training draws seeds below 1,000,000,001)
-to measure generalisation.
+game races with. By default it runs every daily track both ways plus Comet,
+Sunridge and the Sprint. `--unseen N` runs N procedural tracks the policy
+cannot have seen (seeds from 4,000,000,000 up; training draws seeds below
+1,000,000,001) to measure generalisation; `--unseen-kind training` uses the
+older slalom-style procedural maps instead.
 """
 from __future__ import annotations
 
@@ -18,6 +20,9 @@ from pathlib import Path
 import numpy as np
 
 from skidle_gym import SkidleVecEnv
+
+TRACKS = ["fox-run", "widowmaker", "whiteout", "moonlight", "glacier", "larch", "summit"]
+DAILY = [t + m for t in TRACKS for m in ("", "/mirror")]
 
 
 def load_greedy(path):
@@ -52,13 +57,14 @@ def run_courses(act, frame_skip, names, workers=None):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("policy", help="checkpoint.pt or policy.json")
-    p.add_argument("--courses", default="sprint,sunridge")
+    p.add_argument("--courses", default=",".join(DAILY + ["comet", "sunridge", "sprint"]))
     p.add_argument("--unseen", type=int, default=0, help="also test on N procedural maps")
+    p.add_argument("--unseen-kind", default="trail", choices=["trail", "training"], help="trail: daily-style tracks")
     p.add_argument("--json", action="store_true")
     args = p.parse_args(argv)
     act, frame_skip = load_greedy(args.policy)
     named_count = len(names := [c for c in args.courses.split(",") if c])
-    names += [f"training:{4_000_000_000 + i}" for i in range(args.unseen)]
+    names += [f"{args.unseen_kind}:{4_000_000_000 + i}" for i in range(args.unseen)]
     results = run_courses(act, frame_skip, names)
     if args.json:
         print(json.dumps(results))
@@ -66,14 +72,14 @@ def main(argv=None):
     named = results[:named_count]
     for r in named:
         flag = "" if r["finished"] else "  DNF"
-        print(f"{r['course']:<16} total {r['total']:7.2f}s  time {r['time']:7.2f}s  misses {r['penalty'] // 2:>2}/{r['gates']}  pumps {r['pumps']}{flag}")
+        print(f"{r['course']:<26} total {r['total']:7.2f}s  time {r['time']:7.2f}s  misses {r['penalty'] // 2:>2}/{r['gates']}  pumps {r['pumps']}{flag}")
     unseen = results[named_count:]
     if unseen:
         miss_rate = np.mean([u["penalty"] / 2 / max(1, u["gates"]) for u in unseen])
-        pace = np.mean([u["length"] / u["time"] * 3.6 for u in unseen if u["finished"]])
+        pace = np.mean([u["length"] / u["time"] * 2.236936 for u in unseen if u["finished"]])
         print(
             f"{len(unseen)} unseen maps: finished {np.mean([u['finished'] for u in unseen]):.0%}, "
-            f"gates missed {miss_rate:.1%}, average pace {pace:.1f} km/h"
+            f"gates missed {miss_rate:.1%}, average pace {pace:.1f} mph"
         )
     return results
 

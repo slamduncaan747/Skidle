@@ -1,17 +1,21 @@
 // A scripted, human-like skier. It presses the same five keys a player does
-// and runs on the unmodified Powder Surf physics, so on screen it moves like
-// a person: it taps keys at a human rate, reacts late, wanders off its line,
-// tucks on straights, sometimes panics and brakes, and sometimes blows a gate.
-import { buildRacingLine } from './RacingLine.mjs'
+// and runs on the unmodified game physics, so on screen it moves like a
+// person: it taps keys at a human rate, reacts late, wanders off its line,
+// tucks on straights, links its turns if it has the technique, sometimes
+// panics and brakes, and sometimes blows a gate.
+import { buildRacingLine, pickRoute } from './RacingLine.mjs'
 import { seededRandom, gaussianFrom } from './Random.mjs'
 
 const IDLE_KEYS = Object.freeze({ left: false, right: false, tuck: false, brake: false, hop: false })
+// Carve energy at which reversing straight into the next turn skids (Edges.mjs).
+const LINK_READY = 0.5
 
 export class BotDriver {
   constructor(course, persona) {
     this.course = course
     this.persona = persona
-    this.line = buildRacingLine(course, persona.line)
+    this.take = persona.take ?? pickRoute(course, seededRandom(persona.seed ^ 0x2545f491), persona.skill)
+    this.line = buildRacingLine(course, { ...persona.line, take: this.take })
     this.reset()
   }
 
@@ -26,15 +30,22 @@ export class BotDriver {
     this.frozen = 0
     this.hopped = -1
     this.mistakes = 0
+    this.lastDir = 0 // last direction steered, as queued
+    this.flat = 99 // ticks of no steering queued since then
+    this.pause = 0
   }
 
   // Called once per 60 Hz tick with the live Run. Returns the keys to press.
   keys(run) {
     if (--this.wait <= 0) {
+      this.pause = 0
       this.held = this.decide(run)
       const jitter = this.rand() < 0.35 ? (this.rand() < 0.5 ? -1 : 1) : 0
-      this.wait = Math.max(1, this.persona.interval + jitter)
+      this.wait = this.pause || Math.max(1, this.persona.interval + jitter)
     }
+    const dir = this.held.right ? 1 : this.held.left ? -1 : 0
+    if (dir) (this.lastDir = dir), (this.flat = 0)
+    else this.flat++
     this.queue.push(this.held)
     const out = this.queue.length > this.persona.delay ? this.queue.shift() : IDLE_KEYS
     // A hop is a tap, not a hold.
@@ -46,20 +57,33 @@ export class BotDriver {
   }
 
   // Roll the dice as each gate comes into view: most approaches are clean.
+  // A mistake pushes the aim point towards the side where the gate is lost.
   planFor(gateIndex) {
     const P = this.persona
     if (this.rand() >= P.mistakeRate) return null
     this.mistakes++
-    const margin = P.line.margin
+    const pass = this.line.passes[gateIndex]
+    // Which way is "missed", and how much room there is before it.
+    let danger, room
+    if (pass.kind === 'flag') {
+      danger = -pass.side
+      room = Math.abs(pass.x - pass.pole) + 0.8
+    } else {
+      const prev = this.line.passes[gateIndex - 1]
+      const from = prev ? prev.x : this.line.at(Math.max(0, pass.d - 40))
+      danger = Math.sign(pass.x - from) || (this.rand() < 0.5 ? -1 : 1)
+      room = danger > 0 ? pass.hi - this.line.at(pass.d) : this.line.at(pass.d) - pass.lo
+    }
+    room = Math.max(0.5, room)
     // blown: misreads the gate entirely; mostly a beginner's mistake
-    if (this.rand() < 0.25 * (1 - P.skill)) return { kind: 'blown', shift: margin + 2 + this.rand() * 2.5 }
+    if (this.rand() < 0.25 * (1 - P.skill)) return { kind: 'blown', danger, shift: room + 1 + this.rand() * 2.5 }
     const r = this.rand()
-    // late: turns in too late and drifts across the flag line
-    if (r < 0.35) return { kind: 'late', look: 2 + this.rand() * 4, shift: margin * (0.5 + this.rand() * 0.6) }
-    // tight: shaves the flag, sometimes straddles it
-    if (r < 0.65) return { kind: 'tight', shift: margin + this.rand() * 1.8 }
+    // late: turns in too late and drifts across the gate line
+    if (r < 0.35) return { kind: 'late', danger, look: 2 + this.rand() * 4, shift: room * (0.5 + this.rand() * 0.6) }
+    // tight: shaves the gate, sometimes loses it
+    if (r < 0.65) return { kind: 'tight', danger, shift: room * (0.6 + this.rand() * 0.7) }
     // wide: plays it safe and loses time
-    if (r < 0.85) return { kind: 'wide', shift: -(1.5 + this.rand() * 3) }
+    if (r < 0.85) return { kind: 'wide', danger, shift: -Math.min(room, 1 + this.rand() * 2.5) }
     // freeze: hesitates with no steering for a moment
     return { kind: 'freeze', ticks: Math.round(14 + this.rand() * 22), gate: gateIndex }
   }
@@ -80,30 +104,46 @@ export class BotDriver {
       this.plan = this.planFor(run.next)
     }
     if (this.plan && gate && gateAhead < 45) {
-      const side = gate.side === 'LEFT' ? -1 : 1
       if (this.plan.kind === 'late') look -= this.plan.look
-      if (this.plan.shift) offset = -side * this.plan.shift
+      if (this.plan.shift) offset = this.plan.danger * this.plan.shift
       if (this.plan.kind === 'freeze' && gateAhead < 26) {
         this.frozen = this.plan.ticks
         this.plan = null
       }
     }
     look = Math.max(3.5, look)
-    const targetX = this.line.at(d + look) + this.drift + offset
-    const desired = Math.max(-1.15, Math.min(1.15, Math.atan2(targetX - p.x, look)))
+    // Aim from where the skis will be once the keys take effect, along the
+    // line's own direction there, plus a pull back onto the line. Chasing a
+    // point far ahead alone would cut every corner, and corners hold the gates.
+    const lead = (p.speed * (P.delay + P.interval * 0.5)) / 60
+    const ahead = d + lead
+    const turnIn = ahead + look * 0.25 // start the turn a little early
+    const slope = (this.line.at(turnIn + 2) - this.line.at(turnIn - 2)) / 4
+    const predicted = p.x + Math.sin(p.velAngle) * lead
+    const targetX = this.line.at(ahead) + this.drift + offset
+    const desired = Math.max(-1.15, Math.min(1.15, Math.atan(slope) + Math.atan2(targetX - predicted, look)))
     const err = desired - p.heading
 
     let steer = 0
     if (this.frozen > 0) this.frozen -= P.interval
     else if (err > P.deadband) steer = 1
     else if (err < -P.deadband) steer = -1
+    // Linking turns: a skier with technique lets the skis run flat for a beat
+    // before rolling onto the new edge, and gets the carve's energy back.
+    // Without it they throw the skis across and skid.
+    const wanted = P.release - this.flat
+    if (steer && steer === -this.lastDir && wanted > 0 && P.links && p.grounded && p.carveEnergy >= LINK_READY) {
+      this.pause = wanted
+      return { ...IDLE_KEYS, tuck: this.held.tuck && !this.held.brake }
+    }
 
     // Tuck when the line ahead is nearly straight; pumpers also tuck the rollers.
     const horizon = Math.max(8, p.speed * P.tuckHorizon)
     const demand = this.line.demand(d + 2, d + horizon)
-    const onRollers = c.rollers.some((r) => d > r - 30 && d < r + 8)
+    const onRollers = c.rollers.some((r) => d > r - 30 && d < r + 20)
     let tuck = demand < P.tuckTolerance && Math.abs(err) < 0.3
     if (onRollers && P.pumps) tuck = true
+    if (this.line.tuckZones.some(([a, b]) => d > a && d < b) && Math.abs(err) < 0.45) tuck = true
     let hop = false
     if (onRollers && P.hops && !P.pumps) {
       tuck = false

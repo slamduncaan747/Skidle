@@ -1,11 +1,21 @@
 // Every map a bot or RL skier can ski: the hand-built levels plus an endless
 // supply of procedural training courses that follow the same course shape.
 import { sunridge } from '../levels/Sunridge.mjs'
+import { cometPass } from '../levels/Comet.mjs'
+import { tracks } from '../tracks/Tracks.mjs'
+import { buildTrack } from '../tracks/Track.mjs'
+import { dailyTrack } from '../tracks/Daily.mjs'
 import { seededRandom } from './Random.mjs'
 
+// Named courses. Each daily track also comes mirrored, as the rotation runs it.
 export const courseCatalog = {
   sunridge: () => sunridge(false),
   sprint: () => sunridge(true),
+  comet: () => cometPass(),
+}
+for (const def of tracks) {
+  courseCatalog[def.id] = () => buildTrack(def)
+  courseCatalog[def.id + '/mirror'] = () => buildTrack(def, true)
 }
 
 /**
@@ -165,10 +175,140 @@ export function trainingCourse(seed = 1, options = {}) {
   }
 }
 
-// 'sunridge', 'sprint' or 'training:<seed>'.
+/**
+ * A random daily-style track: a curving main lane with ring gates, maybe a
+ * branch lane (a shortcut, a tree run or a gap jump), ice, powder, rollers and
+ * kickers. It is plain track data run through the game's own buildTrack, so it
+ * behaves exactly like the daily pack. Train on these to ski tracks that do
+ * not exist yet.
+ */
+export function trainingTrack(seed = 1) {
+  const rand = seededRandom(seed ^ 0x7a3c19)
+  const range = (a, b) => a + (b - a) * rand()
+  const pick = (list) => list[Math.floor(rand() * list.length)]
+  const round = (v) => Math.round(v)
+  const length = round(range(800, 1500) / 10) * 10
+  const half = round(range(9, 13))
+
+  const grade = [[0, +range(0.23, 0.3).toFixed(3)]]
+  for (let d = range(150, 260); d < length - 100; d += range(150, 300))
+    grade.push([round(d), +range(0.2, 0.31).toFixed(3)])
+
+  // Bends: never steeper sideways than the game's own switchbacks.
+  const path = [[0, 0], [70, 0]]
+  let d = 70,
+    x = 0
+  while (d < length - 150) {
+    const step = range(100, 170)
+    const next = rand() < 0.2 ? 0 : Math.max(-46, Math.min(46, x + (rand() < 0.5 ? -1 : 1) * range(16, step * 0.5)))
+    d += step
+    x = Math.round(next)
+    path.push([round(d), x])
+  }
+  path.push([length, 0])
+  const centreAt = (at) => {
+    for (let i = 1; i < path.length; i++)
+      if (at <= path[i][0]) {
+        const [a, xa] = path[i - 1],
+          [b, xb] = path[i]
+        const t = (at - a) / (b - a)
+        return xa + (xb - xa) * t * t * (3 - 2 * t)
+      }
+    return 0
+  }
+
+  // At most one branch. It leaves from and rejoins inside the main lane.
+  const lanes = [],
+    trees = [],
+    jumps = []
+  let branch = null
+  if (rand() < 0.7 && length > 900) {
+    const from = round(range(220, length - 500)),
+      to = round(from + range(180, 320))
+    const lh = pick([4, 4.5, 5, 6])
+    const inside = half - lh - 0.5
+    const a = centreAt(from) + range(-inside, inside),
+      b = centreAt(to) + range(-inside, inside)
+    const kind = pick(['short', 'trees', 'gap'])
+    const mid = (from + to) / 2
+    // Cut straight across the bends, pushed off the main line so it is a real choice.
+    const away = (centreAt(mid) > (a + b) / 2 ? -1 : 1) * range(12, 26)
+    const lanePath = [
+      [from, round(a)],
+      [round(from + (to - from) * 0.3), round(a + (b - a) * 0.3 + away)],
+      [round(from + (to - from) * 0.7), round(a + (b - a) * 0.7 + away)],
+      [to, round(b)],
+    ]
+    branch = { id: 'branch', name: kind === 'gap' ? 'Gap Line' : kind === 'trees' ? 'Tree Run' : 'Shortcut', half: lh, path: lanePath, kind, from, to }
+    lanes.push({ id: branch.id, name: branch.name, half: lh, path: lanePath })
+    if (kind === 'trees')
+      for (let t = from + 50, s = 1; t < to - 40; t += range(22, 40), s = -s) trees.push([round(t), +(s * range(1.4, lh - 2)).toFixed(1), 'branch'])
+    if (kind === 'gap') jumps.push({ d: round(from + (to - from) * 0.45), lane: 'branch', height: 1.8, gap: round(range(18, 26)), depth: 8, pop: 3.6 })
+  }
+
+  // Ring gates on the main lane; a branch gets its own ring at the same distance.
+  const gates = []
+  for (let g = range(90, 130); g < length - 40; g += range(55, 90)) {
+    const at = round(g)
+    const r = pick([4.5, 4.5, 3.5, 3.2])
+    const offset = r < 4 ? pick([-3, 3]) : pick([-3, 0, 0, 3])
+    gates.push(r === 4.5 ? [at, offset] : [at, offset, 'main', r])
+    if (branch && at >= branch.from && at <= branch.to) gates.push([at, 0, 'branch'])
+  }
+  const clearOfGates = (at, gap) => gates.every(([g]) => Math.abs(g - at) > gap)
+
+  // Kickers on the main lane, well clear of gates and the branch.
+  for (let k = 0, n = Math.floor(range(0, 2.6)); k < n; k++) {
+    const at = round(range(300, length - 80))
+    if (!clearOfGates(at, 40) || (branch && at > branch.from - 40 && at < branch.to + 30)) continue
+    if (jumps.some((j) => Math.abs(j.d - at) < 150)) continue
+    jumps.push({ d: at, height: +range(2.4, 3.2).toFixed(1) })
+  }
+  const span = () => {
+    const a = round(range(150, length - 260))
+    return [a, round(a + range(80, 180))]
+  }
+  const ice = rand() < 0.6 ? [span()] : []
+  const powder = rand() < 0.25 ? [span()] : []
+  const rollers = []
+  if (rand() < 0.6) {
+    const from = round(range(250, length - 240))
+    rollers.push({ from, to: from + round(range(110, 180)), wave: round(range(40, 50)), amp: +range(1, 1.4).toFixed(1) })
+  }
+  return buildTrack({
+    id: 'trail-' + seed,
+    name: 'Trail ' + seed,
+    tagline: 'A procedural training track',
+    tip: 'Generated for training.',
+    theme: pick(['alpineDay', 'dusk', 'storm', 'night']),
+    seed,
+    length,
+    half,
+    grade,
+    path,
+    lanes,
+    ice,
+    powder,
+    gates,
+    trees,
+    jumps,
+    rollers,
+    zones: [[length, 'Trail ' + seed]],
+  })
+}
+
+// 'sunridge', 'fox-run/mirror', 'daily' (today), 'daily:2026-12-24',
+// 'training:<seed>' (procedural slalom) or 'trail:<seed>' (procedural track).
 export function courseByName(name) {
   if (courseCatalog[name]) return courseCatalog[name]()
-  const m = /^training:(\d+)$/.exec(name)
+  if (name === 'daily') return dailyTrack()
+  let m = /^daily:(\d{4})-(\d\d)-(\d\d)$/.exec(name)
+  if (m) return dailyTrack(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
+  m = /^training:(\d+)$/.exec(name)
   if (m) return trainingCourse(Number(m[1]))
-  throw new Error('Unknown course ' + name + '. Try ' + Object.keys(courseCatalog).join(', ') + ' or training:<seed>')
+  m = /^trail:(\d+)$/.exec(name)
+  if (m) return trainingTrack(Number(m[1]))
+  throw new Error(
+    'Unknown course ' + name + '. Try ' + Object.keys(courseCatalog).join(', ') + ', daily, training:<seed> or trail:<seed>',
+  )
 }

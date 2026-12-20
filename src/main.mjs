@@ -7,6 +7,7 @@ import { input } from './player/Input.mjs'
 import { world } from './view/World.mjs'
 import { readLoadout, writeLoadout } from './character/Loadout.mjs'
 import { createLocker } from './view/Locker.mjs'
+import { createRivals } from './opponents/Rivals.mjs'
 
 const $ = (id) => document.getElementById(id)
 const edgeAudio = createEdgeAudio($('sound'))
@@ -54,6 +55,7 @@ try {
     'Unable to load the slope. Open in a browser with WebGL enabled.'
   throw err
 }
+const rivals = createRivals(course, view)
 const controls = input((code) => {
   if (code === 'KeyR') start()
   if (code === 'Enter' && state !== 'running')
@@ -77,6 +79,7 @@ function menu() {
   show('menu')
   locker(false)
   run = new Run(course, best)
+  rivals.menu(best)
   $('full').setAttribute('aria-pressed', route === 'full')
   $('short').setAttribute('aria-pressed', sprint)
   $('comet').setAttribute('aria-pressed', arcade)
@@ -92,6 +95,7 @@ function menu() {
 }
 function start() {
   run = new Run(course, best)
+  rivals.start(best)
   until = 0
   acc = 0
   show('running')
@@ -156,6 +160,8 @@ function finish() {
     ' linked carves  ·  Best  ' +
     best.total.toFixed(2) +
     ' s'
+  const today = rivals.finish(run, best)
+  if (today) $('details').innerText += '\n' + today
 }
 function hud() {
   const p = run.player,
@@ -231,6 +237,7 @@ function frame(now) {
     acc -= tick
     const ev = run.advance(controls.read(now - acc * 1000)),
       p = run.player
+    rivals.tick()
     view.follow.advance(p, tick)
     cues.rebound ||= ev.rebound
     cues.boost ||= ev.boost

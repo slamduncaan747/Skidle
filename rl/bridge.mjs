@@ -4,7 +4,7 @@
 // One JSON request per line in, one JSON reply per line out. Arrays of numbers
 // travel as base64 float32 so a step of 64 skiers costs microseconds, not ms.
 //
-//   {"cmd":"init","num_envs":16,"courses":["sprint","training"],"frame_skip":3,"seed":0}
+//   {"cmd":"init","num_envs":16,"courses":["fox-run","trail"],"frame_skip":3,"seed":0}
 //   {"cmd":"reset"}                      -> {"obs": b64}
 //   {"cmd":"step","actions":[0,4,8,...]} -> {"obs","reward","terminated","truncated","infos","final_obs"}
 //   {"cmd":"set_courses","courses":[...]}   change the course pool (curriculum)
@@ -19,11 +19,12 @@ import { createInterface } from 'node:readline'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { Run, tick } from '../src/race/Run.mjs'
-import { courseCatalog, courseByName, trainingCourse } from '../src/opponents/Courses.mjs'
+import { courseCatalog, courseByName, trainingCourse, trainingTrack } from '../src/opponents/Courses.mjs'
 import { OBS_NAMES, OBS_SIZE, OBS_VERSION, SKI_ACTIONS, actionKeys, encodeObservation } from '../src/opponents/Observation.mjs'
 import { seededRandom } from '../src/opponents/Random.mjs'
 import { BotDriver } from '../src/opponents/BotDriver.mjs'
 import { makePersona } from '../src/opponents/Personas.mjs'
+import { gateWindow } from '../src/opponents/RacingLine.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -31,6 +32,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 // joins the catalog automatically, so new maps are trainable the day they land.
 async function discoverLevels() {
   const found = { ...courseCatalog }
+  const known = new Set(Object.values(courseCatalog).map((make) => make().name))
   const dir = join(here, '../src/levels')
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.mjs'))) {
     try {
@@ -39,6 +41,7 @@ async function discoverLevels() {
         const key = name.toLowerCase()
         if (typeof fn !== 'function' || found[key]) continue
         const course = fn()
+        if (known.has(course?.name)) continue
         if (course?.getTerrainHeight && Array.isArray(course.gates) && course.length > 0) found[key] = () => fn()
       }
     } catch {
@@ -62,16 +65,18 @@ export const DEFAULT_REWARD = {
   miss_ends_run: false,
 }
 
-// Potential for shaping: how far (m) the skier is on the wrong side of the next
-// gate, counted only when the gate is near. Potential-based shaping (Ng et al.
-// 1999) speeds up learning without changing which policy is best.
+// Potential for shaping: how far (m) the skier is outside the clean window of
+// the next gate (or less than 1 m inside it), counted only when the gate is
+// near. Potential-based shaping (Ng et al. 1999) speeds up learning without
+// changing which policy is best.
 function gatePotential(run) {
   const g = run.course.gates[run.next]
   if (!g) return 0
   const ahead = -g.z + run.player.z
   if (ahead > 60) return 0
-  const side = g.side === 'LEFT' ? -1 : 1
-  const clearance = side * (run.player.x - g.x)
+  const x = run.player.x
+  const w = gateWindow(run.course, g, x)
+  const clearance = Math.min(x - w.lo, w.hi - x)
   return -Math.min(8, Math.max(0, 1 - clearance)) / 8
 }
 
@@ -87,6 +92,7 @@ class SkiEnv {
     let r = this.rand() * pool.total
     const entry = pool.entries.find((e) => (r -= e.weight) <= 0) ?? pool.entries[0]
     if (entry.name === 'training') return trainingCourse(1 + Math.floor(this.rand() * 1e9))
+    if (entry.name === 'trail') return trainingTrack(1 + Math.floor(this.rand() * 1e9))
     return entry.make()
   }
   reset() {
@@ -136,7 +142,7 @@ class SkiEnv {
       passed: r.passed,
       gates: this.course.gates.length,
       pumps: r.pumps,
-      peak_kmh: r.peak,
+      peak_mph: r.peak,
     }
   }
 }
@@ -144,7 +150,7 @@ class SkiEnv {
 function makePool(names, catalog) {
   const entries = names.map((spec) => {
     const [name, weight] = typeof spec === 'string' ? [spec, 1] : [spec.name, spec.weight ?? 1]
-    if (name === 'training') return { name, weight }
+    if (name === 'training' || name === 'trail') return { name, weight }
     if (catalog[name]) return { name, weight, make: catalog[name] }
     courseByName(name) // throws a helpful error for unknown names
     return { name, weight, make: () => courseByName(name) }
@@ -161,7 +167,9 @@ export async function createServer() {
     batchObs,
     rewards
   const handlers = {
-    courses: () => ({ courses: [...Object.keys(catalog), 'training', 'training:<seed>'] }),
+    courses: () => ({
+      courses: [...Object.keys(catalog), 'daily', 'daily:<YYYY-MM-DD>', 'training', 'training:<seed>', 'trail', 'trail:<seed>'],
+    }),
     init(msg) {
       options = {
         frame_skip: msg.frame_skip ?? 3,
@@ -259,7 +267,7 @@ export async function createServer() {
 
 async function selftest() {
   const handle = await createServer()
-  const info = handle({ cmd: 'init', num_envs: 32, courses: ['sprint', 'sunridge', 'training'] })
+  const info = handle({ cmd: 'init', num_envs: 32, courses: ['sprint', 'fox-run', 'comet', 'trail', 'training'] })
   handle({ cmd: 'reset' })
   const rand = seededRandom(3)
   let episodes = 0

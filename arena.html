@@ -8,9 +8,9 @@
     Spectator mode for recording races: bots, trained RL policies and
     optionally you, on the real game physics. Serve the repo root
     (python3 -m http.server 8000) and open /arena.html. Options as URL params:
-      course=sprint|sunridge|training:<seed>   bots=7   seed=2026-12-20
+      course=daily|fox-run|fox-run/mirror|comet|sunridge|sprint|trail:<seed>   bots=7   seed=2026-12-20
       policy=rl/policies/sprint.json,other.json   play=1   cam=auto|chase|tv|heli|finish
-      start=mass|stagger   hud=0   slow=0.5
+      start=mass|stagger   field=top|spread   hud=0   slow=0.5   tags=0
   -->
   <canvas id="sky"></canvas><canvas id="game"></canvas>
   <div id="tags"></div>

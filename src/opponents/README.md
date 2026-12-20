@@ -1,78 +1,65 @@
 # Opponents
 
-Computer-controlled skiers for Skidle. Use them to fill the daily leaderboard, give players ghosts to chase, and shoot race videos. They press the same five keys as a player and run on the unchanged Powder Surf physics, so they move like people. Nothing in this folder changes game files.
+Computer-controlled skiers for Skiddle. They fill the daily leaderboard, ski next to the player as live rivals, and race each other for videos. They press the same five keys as a player and run on the unchanged game physics, so they move like people. They ride every level the game has: the daily tracks (curving lanes, ring gates, branch lanes, tree runs, kickers and gap jumps), Comet Pass and Sunridge.
 
 | Module | Use it for |
 | --- | --- |
-| `Personas.mjs` | Names, jacket colours and riding styles derived from a skill value in [0, 1] |
-| `BotDriver.mjs` | A scripted human-like driver: reaction lag, key-tap rhythm, a wandering line, tucks on straights, nervous braking, and the occasional late, tight, frozen or blown gate |
-| `RacingLine.mjs` | The line a bot aims for, built from any course's gates, trees and powder |
-| `Field.mjs` | `simulateRun` (headless), `Racer` (live, one tick at a time), `dailyField` and `boardAt` for leaderboards |
-| `Courses.mjs` | Course catalogue plus `trainingCourse(seed)`, procedural maps with the Sunridge interface |
+| `Rivals.mjs` | The in-game feature: today's board on the menu, three live rivals in each race, rank at the finish |
+| `Personas.mjs` | Names, regions, outfits and riding styles derived from a skill value in [0, 1] |
+| `BotDriver.mjs` | A scripted human-like driver: reaction lag, key-tap rhythm, a wandering line, linked or skidded turns, tucks on straights, nervous braking, and the occasional late, tight, frozen or blown gate |
+| `RacingLine.mjs` | The line a bot aims for: route choice, corridor, gate windows, trees, pads, then projected smoothing |
+| `Field.mjs` | `simulateRun` (headless), `Racer` (live), `dailyField` / `dailyFieldSteps`, `entryPersona`, board helpers |
+| `Courses.mjs` | Course catalogue (every daily track both ways, Comet, Sunridge, Sprint), `trainingTrack(seed)` and `trainingCourse(seed)` procedural maps |
 | `Observation.mjs` | What an RL skier sees. Shared by training (`rl/`) and the browser. |
 | `PolicyDriver.mjs` | Races a trained RL policy exported by `rl/train.py` |
 | `arena/` | `arena.html`: multi-racer spectator mode with TV cameras and an auto-director |
 
-## How bots compare with the reference lines
+## In the game
 
-Twelve bots per skill level, on 60 Hz simulation:
+`main.mjs` calls `createRivals(course, view)` once and then `rivals.menu(best)`, `rivals.start(best)`, `rivals.tick()` after each physics tick, and `rivals.finish(run, best)` for a line on the result card. `World.mjs` runs a list of draw hooks just before it renders (`view.hooks`), which is where the rivals are posed and their name tags placed. That is the whole footprint in game files.
 
-| Skill | Sprint (400 m) median | Sunridge (1,120 m) median | Misses per run |
-| --- | --- | --- | --- |
-| 1.0 (ace) | 16.4 s | 38.1 s | 0.2 |
-| 0.8 | 17.2 s | 39.1 s | 0.4 |
-| 0.6 | 18.0 s | 39.9 s | 0.5 |
-| 0.4 | 20.3 s | 42.5 s | 0.8 |
-| 0.2 | 23.6 s | 49.0 s | 1.0 |
-| 0 (first day) | 31.2 s | 63.7 s | 0.8 + lots of braking |
+- **The board.** Thirty skiers per course per day, each with up to three real attempts (best counts). The first time a course opens each day the board is simulated in 12 ms slices (about half a second in total for a daily track), then cached in `localStorage`. A cached board is checked by re-skiing its leader; if the physics or the bots have changed, it is rebuilt. Runs "happen" through the day (morning, lunch and evening peaks), so the board fills up; it always shows at least five.
+- **The rivals.** Three entries near your level: one just ahead of your best, one just behind and one from the top three (a spread around the middle if you have no best yet). Each skis next to you live, in its own outfit, with its own carve trail and spray. Because a board entry stores the seed of its best attempt, the live rival skis that exact run again, frame for frame: the times you race are the times on the board. Rivals hide when you overlap them, like the ghost.
+- **Options.** `?rivals=0` in the URL turns it all off, `?rivals=5` brings more company (up to 6).
+- **Labelling.** Every board entry keeps `bot: true`. The UI does not show it today. Whether and how to tell players is a product decision, and the data always records it.
 
-For reference, GAME_PLAN.md's scripted clean line is 17.63 s and a straight tuck is 30.50 s. `sampleSkill` puts about 7% of a field at ace level, 38% in the middle and the rest casual. Change it once real player times exist.
+## How bots compare
 
-## Wiring it into the game
+Twelve bots per skill level, median times, 60 Hz simulation:
 
-The modules use only named imports and unique top-level names, so `build.py` can inline them. `tests/opponents.test.mjs` checks this.
+| Skill | Sprint (400 m) | Sunridge (1,120 m) | Fox Run (1,300 m) | Summit Sunday (1,720 m) | Gates missed |
+| --- | --- | --- | --- | --- | --- |
+| 1.0 (ace) | 17.2 s | 39.1 s | 42.1 s | 54.0 s | 0.3% |
+| 0.8 | 18.2 s | 40.3 s | 43.5 s | 59.0 s | 2.0% |
+| 0.6 | 20.9 s | 43.5 s | 49.5 s | 64.9 s | 4.9% |
+| 0.4 | 23.1 s | 49.5 s | 56.9 s | 74.8 s | 7.2% |
+| 0.2 | 27.0 s | 55.8 s | 69.0 s | 91.9 s | 11.9% |
+| 0 (first day) | 34.1 s | 67.7 s | 84.6 s | 121.1 s | 14.2% + lots of braking |
 
-**A daily leaderboard that fills up through the day:**
+The scripted test racer in `tests/bot.mjs`, which stays on the main lane, does Fox Run in 42.4 s and Summit Sunday in 54.7 s. An ace with no mistakes rides every daily track clean in both directions on any route (`tests/opponents.test.mjs` checks this). Branch lanes save aces 1 to 3 s; better skiers take them more often, and few below 0.45 dare a gap jump. `sampleSkill` puts about 7% of a field at ace level, 38% in the middle and the rest casual. Change it once real player times exist.
 
-```js
-import { dailyField, boardAt } from './opponents/Field.mjs'
-const entries = dailyField(course, '2026-12-20', { count: 30, ghosts: 5 }) // ~0.1 s sprint, ~0.2 s Sunridge
-const board = boardAt(entries, Date.now()) // only runs "played" by now
-```
+### How a bot drives
 
-Each entry has `name, region, color, total, time, penalty, passed, playedAt, attempts, rank, bot: true`. The top `ghosts` entries also carry `ghost` and `splits`. The field depends only on date and course name, so every visitor sees the same board. To avoid blocking the frame loop, compute it at load time or in a worker and cache it in `localStorage` by date.
-
-**Race a bot's ghost** using the existing ghost code, unchanged:
-
-```js
-const rival = entries[2]
-run = new Run(course, rival) // rival has { total, ghost, splits }
-```
-
-**Live opponents on the slope next to the player:**
-
-```js
-import { botRacer } from './opponents/Field.mjs'
-import { makeField } from './opponents/Personas.mjs'
-const rivals = makeField(seed, 3).map((p, i) => botRacer(course, p, (i - 1) * 2))
-// each 60 Hz tick, alongside run.advance(keys):
-for (const r of rivals) r.tick()
-```
-
-To draw them, call `createSkierMesh(scene)` once per rival and pose it from `r.player` the same way `World.mjs` poses the ghost. `arena/Arena.mjs` shows how, including jacket recolouring (`paintJacket`). `world()` does not currently expose its scene; returning `scene` and `pose` from it would be the smallest change.
-
-**RL racers.** Load a policy with `fetch('rl/policies/sprint.json')`, then use `new Racer(course, new PolicyDriver(course, policy), { name, color, kind: 'rl' })`.
-
-**Labelling.** Every generated entry keeps `bot: true`, so the UI can mark computer players. Whether and how to show that is a product decision, but the data always records it.
+1. **Route.** `pickRoute` decides which branch lanes to ride from the persona's skill and seed.
+2. **Corridor.** The lane edges at every metre (or, on older courses, the groomed snow found by probing), less a margin that shrinks with skill.
+3. **Gates.** Each gate becomes a window: a ring (pass within r of its centre), an arch, or the clean side of a flag. Rings and arches narrow the corridor; flags pin the line just outside the pole.
+4. **Obstacles.** Trees (and Comet's twin spire) narrow the corridor on the side the line is already on.
+5. **Projected smoothing.** Smooth the line, clamp it back into the corridor, repeat. Aces run about 30 passes, which pulls the line tight through every bend; beginners run 2 and follow the lane centre.
+6. **Driving.** Each decision aims along the line's direction a little ahead, plus a pull back onto the line, from where the skis will be once the delayed keys take effect. Skilled bots let the skis run flat for 4–7 ticks between turns to link them (Edges.mjs); others reverse straight away and skid.
 
 ## Arena (for videos)
 
 Serve the repo root with `python3 -m http.server 8000` and open:
 
-- `arena.html?course=sprint&bots=7` has today's field (the same riders as `dailyField`).
-- `arena.html?course=sunridge&bots=5&policy=rl/policies/allround.json` adds an RL racer.
-- `arena.html?course=training:42&bots=6` races a procedural map.
+- `arena.html` races the top 7 of today's board on today's track.
+- `arena.html?course=summit/mirror&bots=8&field=spread` picks eight riders from the whole board.
+- `arena.html?course=fox-run&bots=5&policy=rl/policies/allround.json` adds an RL racer.
+- `arena.html?course=trail:42&bots=6` races a procedural track.
 - `arena.html?play=1&bots=5` puts you on the start line with the field.
 - `arena.html?cam=trackside&hud=0` gives a fixed shot with no UI, for clean capture.
 
-Keys: 1–9 follow a racer, Tab next, C cycle camera (chase, trackside, front, heli, finish), V toggle the auto-director, R restart, N new field, H hide UI, T hide name tags, `[` `]` slow motion and fast-forward, P pause. The director cuts between the leader, close battles and a finish-line shot, which makes unattended screen recordings watchable.
+Courses are any name `courseByName` accepts: `daily`, `daily:2026-12-24`, a track id such as `larch` or `larch/mirror`, `comet`, `sunridge`, `sprint`, `trail:<seed>`, `training:<seed>`. Keys: 1–9 follow a racer, Tab next, C cycle camera (chase, trackside, front, heli, finish), V toggle the auto-director, R restart, N new field, H hide UI, T hide name tags, `[` `]` slow motion and fast-forward, P pause.
+
+## Bundling
+
+The modules use only named imports and unique top-level names, so `build.py` can inline them into `Skiddle.html`. `tests/opponents.test.mjs` bundles the game with every opponent module, and the arena on its own, and checks the result parses.

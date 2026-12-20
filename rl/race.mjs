@@ -1,6 +1,7 @@
 // Race exported RL policies against a field of scripted bots, headless, using
 // the exact browser code path (src/opponents/PolicyDriver.mjs).
 //
+//   node rl/race.mjs --policy rl/policies/allround.json            (today's track)
 //   node rl/race.mjs --policy rl/runs/sprint/policy.json --course sprint
 //   node rl/race.mjs --policy a.json --policy b.json --course sunridge --bots 30
 //   node rl/race.mjs --policy p.json --course sprint --ghost ghost.json
@@ -16,7 +17,7 @@ import { makeField } from '../src/opponents/Personas.mjs'
 import { simulateRun } from '../src/opponents/Field.mjs'
 
 function parseArgs(argv) {
-  const args = { policy: [], course: 'sprint', bots: 20, seed: 7, ghost: null, json: false }
+  const args = { policy: [], course: 'daily', bots: 20, seed: 7, ghost: null, json: false }
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i].replace(/^--/, '')
     if (key === 'json') args.json = true
@@ -48,7 +49,7 @@ if (args.json) {
   console.log(JSON.stringify(rows.map(({ ghost, splits, ...r }) => r)))
 } else {
   console.log(`${course.name}  ${course.length} m  ${course.gates.length} gates\n`)
-  console.log('  #  racer                         total    time  miss  pumps  top km/h')
+  console.log('  #  racer                         total    time  miss  pumps   top mph')
   rows.forEach((r, i) => {
     const who = (r.kind === 'rl' ? '★ ' : '  ') + r.name + (r.kind === 'bot' ? ` (skill ${r.skill.toFixed(2)})` : '')
     console.log(

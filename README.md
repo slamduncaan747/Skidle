@@ -33,6 +33,10 @@ The menu opens on today's track. Seven backcountry tracks rotate one per day fro
 
 Tracks are plain data in [Tracks](src/tracks/Tracks.mjs). [Track](src/tracks/Track.mjs) turns a definition into a level: a main lane plus branch lanes that leave and rejoin it, with ridges between them, gates (pass between the flags, any lane's gate counts), kickers, gap jumps that drop a slow rider into deep snow, rollers, ice, powder and trees. It throws on authoring mistakes such as a gate a branch can't reach. [TrackArt](src/tracks/TrackArt.mjs) generates the scenery, and [Daily](src/tracks/Daily.mjs) picks the day's track. [tests/tracks.test.mjs](tests/tracks.test.mjs) drives a scripted racer down every line of every track in both directions.
 
+## Other skiers
+
+Each course has a daily board of thirty other skiers, from first-timers to aces, shown on the menu with your rank. Three of them race next to you, matched to your best time, with name tags and live standings. They are computer skiers that press the same keys you do on the same physics, and each skis its board time again, frame for frame. Add `?rivals=0` to the URL to ride alone. [Opponents](src/opponents/README.md) explains how they drive, and `arena.html` races them for videos. [rl/](rl/README.md) is a gym for training reinforcement-learning skiers on the same tracks.
+
 ## Develop
 
 - [Ski controller](src/player/SkiController.mjs) owns movement and the frozen Powder Surf values. It needs only a terrain sampler, player state, input and a time step. Positive X is right. Downhill is negative Z.

@@ -6,10 +6,11 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Run } from '../src/race/Run.mjs'
-import { courseByName, trainingCourse } from '../src/opponents/Courses.mjs'
+import { courseByName, courseCatalog, trainingCourse, trainingTrack } from '../src/opponents/Courses.mjs'
 import { makePersona, makeField } from '../src/opponents/Personas.mjs'
 import { BotDriver } from '../src/opponents/BotDriver.mjs'
-import { simulateRun, dailyField, boardAt, botRacer } from '../src/opponents/Field.mjs'
+import { simulateRun, dailyField, boardAt, botRacer, entryPersona, pickRivals, rankOn, visibleBoard } from '../src/opponents/Field.mjs'
+import { tracks } from '../src/tracks/Tracks.mjs'
 import { OBS_NAMES, OBS_SIZE, OBS_VERSION, SKI_ACTIONS, encodeObservation } from '../src/opponents/Observation.mjs'
 import { PolicyDriver, checkPolicy } from '../src/opponents/PolicyDriver.mjs'
 import { seededRandom } from '../src/opponents/Random.mjs'
@@ -17,10 +18,11 @@ import { seededRandom } from '../src/opponents/Random.mjs'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const sprint = courseByName('sprint')
 const sunridge = courseByName('sunridge')
+const foxRun = courseByName('fox-run')
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
 
-test('bots finish both courses and skill shows on the clock', () => {
-  for (const course of [sprint, sunridge]) {
+test('bots finish every kind of course and skill shows on the clock', () => {
+  for (const course of [sprint, sunridge, foxRun]) {
     const totals = (skill) =>
       [1, 2, 3, 4, 5].map((s) => {
         const r = simulateRun(course, new BotDriver(course, makePersona(s * 101, skill)))
@@ -40,6 +42,24 @@ test('an ace bot without mistakes clears every sprint gate', () => {
   assert.ok(r.total < 18, 'ace sprint ' + r.total)
 })
 
+test('an ace bot rides every daily track clean, both ways, on any route', () => {
+  for (const def of tracks)
+    for (const mirror of ['', '/mirror']) {
+      const course = courseByName(def.id + mirror)
+      for (const take of [[], course.lanes.slice(1).map((l) => l.id)]) {
+        const driver = new BotDriver(course, makePersona(5, 1, { mistakeRate: 0, take: take.slice(0, 1) }))
+        const r = simulateRun(course, driver)
+        assert.ok(r.finished, course.name + ' finished')
+        assert.equal(r.penalty, 0, `${course.name} via ${driver.take.join('+') || 'main'}: ${r.penalty / 2} misses`)
+      }
+    }
+  for (const name of ['comet', 'sunridge']) {
+    const course = courseByName(name)
+    const r = simulateRun(course, new BotDriver(course, makePersona(5, 1, { mistakeRate: 0 })))
+    assert.equal(r.penalty, 0, name)
+  }
+})
+
 test('bots are deterministic and the daily field repeats for a date', () => {
   const a = simulateRun(sprint, new BotDriver(sprint, makePersona(42, 0.6)))
   const b = simulateRun(sprint, new BotDriver(sprint, makePersona(42, 0.6)))
@@ -57,6 +77,22 @@ test('bots are deterministic and the daily field repeats for a date', () => {
   const midnight = new Date('2026-12-20T00:00:00').getTime()
   assert.equal(boardAt(day1, midnight).length, 0)
   assert.equal(boardAt(day1, midnight + 864e5).length, 8)
+  assert.equal(visibleBoard(day1, midnight).length, 5, 'the board never looks empty')
+})
+
+test('a board entry skis its run again, frame for frame, as a live rival', () => {
+  const board = dailyField(foxRun, '2026-12-20', { count: 6, ghosts: 0 })
+  for (const e of [board[0], board.at(-1)]) {
+    const racer = botRacer(foxRun, entryPersona(e))
+    while (!racer.run.done) racer.tick()
+    assert.equal(racer.run.total, e.total, e.name)
+  }
+  assert.equal(rankOn(board, board[2].total - 0.01).rank, 3)
+  assert.equal(rankOn(board, 0).of, board.length + 1)
+  const picks = pickRivals(board, { total: board[3].total + 0.01 }, 3)
+  assert.equal(picks.length, 3)
+  assert.ok(picks.includes(board[3]) && picks.includes(board[4]), 'one just ahead, one just behind')
+  assert.equal(new Set(pickRivals(board, null, 3)).size, 3)
 })
 
 test("a bot's daily result races as the game's ghost", () => {
@@ -84,14 +120,30 @@ test('procedural training courses are valid and rideable', () => {
   assert.deepEqual(trainingCourse(7).gates, courseByName('training:7').gates)
 })
 
+test('procedural training tracks are valid daily-style tracks an ace rides clean', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const c = trainingTrack(seed)
+    assert.ok(c.lanes && c.gates.every((g) => g.rings.length >= 1))
+    const r = simulateRun(c, new BotDriver(c, makePersona(seed, 1, { mistakeRate: 0 })))
+    assert.ok(r.finished, 'trail ' + seed + ' finished')
+    assert.ok(r.penalty <= 2, `ace missed ${r.penalty / 2} gates on trail ${seed}`)
+  }
+  assert.deepEqual(trainingTrack(7).def, courseByName('trail:7').def)
+  assert.ok(Object.keys(courseCatalog).includes('summit/mirror'))
+})
+
 test('observations are finite, bounded and the right size', () => {
   assert.equal(OBS_NAMES.length, OBS_SIZE)
-  const driver = new BotDriver(sunridge, makePersona(3, 0.7))
-  const run = new Run(sunridge)
-  while (!run.done) {
-    const obs = encodeObservation(run)
-    for (let i = 0; i < OBS_SIZE; i++) assert.ok(Number.isFinite(obs[i]) && Math.abs(obs[i]) <= 2.5, OBS_NAMES[i] + '=' + obs[i])
-    run.advance(driver.keys(run))
+  assert.equal(new Set(OBS_NAMES).size, OBS_SIZE)
+  for (const course of [sunridge, courseByName('comet'), courseByName('summit/mirror'), trainingTrack(3)]) {
+    const driver = new BotDriver(course, makePersona(3, 0.7))
+    const run = new Run(course)
+    while (!run.done) {
+      const obs = encodeObservation(run)
+      for (let i = 0; i < OBS_SIZE; i++)
+        assert.ok(Number.isFinite(obs[i]) && Math.abs(obs[i]) <= 2.5, course.name + ' ' + OBS_NAMES[i] + '=' + obs[i])
+      run.advance(driver.keys(run))
+    }
   }
 })
 
@@ -147,7 +199,7 @@ function assertParses(source, label) {
 }
 
 test('opponent modules bundle next to the game without name clashes', () => {
-  const library = ['Random', 'RacingLine', 'Personas', 'BotDriver', 'Courses', 'Field', 'Observation', 'PolicyDriver', 'arena/Broadcast']
+  const library = ['Random', 'RacingLine', 'Personas', 'BotDriver', 'Courses', 'Field', 'Observation', 'PolicyDriver', 'Rivals', 'arena/Broadcast']
   assertParses(bundleLike(['src/main.mjs', ...library.map((m) => `src/opponents/${m}.mjs`)]), 'game + opponents')
   assertParses(bundleLike(['src/opponents/arena/Arena.mjs']), 'arena')
 })

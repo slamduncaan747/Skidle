@@ -1,6 +1,6 @@
 # Skidle RL gym
 
-Train reinforcement-learning skiers on Skidle's real physics, then race them in the browser.
+Train reinforcement-learning skiers on Skidle's real physics, then race them in the browser. They ride everything the game has: the seven daily tracks in both directions (curving lanes, ring gates, branch lanes, tree runs, kickers and gap jumps), Comet Pass, Sunridge, the Sprint, and endless procedural tracks for practice.
 
 ```
  Python (you train here)                   Node (the game's own code)
@@ -44,22 +44,28 @@ Run these from the repository root. A sprint specialist takes about two minutes:
 python rl/train.py --name sprint --courses sprint --steps 2e6 --seed 2
 ```
 
-Watch the `run` column (total seconds including penalties) fall and `misses` go to zero. RL depends on luck, and PyTorch on a Mac won't replay a Linux run exactly even with the same seed. In our tests 2 of 4 seeds learned a clean sprint with this command. The other two settled on skipping one gate every run. If yours does that, see "What we learned" below: try another `--seed`, or add `--demos 200` (3 of 3 seeds clean).
+Watch the `run` column (total seconds including penalties) fall and `misses` go to zero. RL depends on luck, and PyTorch on a Mac won't replay a Linux run exactly even with the same seed. If yours settles on skipping a gate every run, see "What we learned" below: try another `--seed`, or add `--demos 200`.
 
-Then measure the greedy policy, which is what races in the game:
+Then one daily track, with practice on procedural tracks so it learns to read gates rather than memorise them:
 
 ```bash
-python rl/evaluate.py rl/runs/sprint/policy.json --courses sprint,sunridge --unseen 30
+python rl/train.py --name fox --courses "fox-run*2,trail" --steps 4e6 --demos 200 --seed 2
+```
+
+Measure the greedy policy, which is what races in the game:
+
+```bash
+python rl/evaluate.py rl/runs/fox/policy.json --courses fox-run,fox-run/mirror,summit --unseen 30
 ```
 
 Race it against twenty bots through the browser's own code:
 
 ```bash
-node rl/race.mjs --policy rl/runs/sprint/policy.json --course sprint --bots 20
+node rl/race.mjs --policy rl/runs/fox/policy.json --course fox-run --bots 20
 ```
 
 Watch it on screen. Serve the repo root with `python3 -m http.server 8000`, then open
-`http://localhost:8000/arena.html?course=sprint&policy=rl/runs/sprint/policy.json`.
+`http://localhost:8000/arena.html?course=fox-run&policy=rl/runs/fox/policy.json`.
 
 Live curves: `tensorboard --logdir rl/runs`. Every run also writes `rl/runs/<name>/progress.csv`.
 
@@ -68,7 +74,8 @@ Live curves: `tensorboard --logdir rl/runs`. Every run also writes `rl/runs/<nam
 | Goal | Command |
 | --- | --- |
 | Sprint specialist | `python rl/train.py --name sprint --courses sprint --steps 2e6 --seed 2` |
-| One policy for every map | `python rl/train.py --name allround --courses "sprint,sunridge,training*4" --steps 10e6 --envs 64 --demos 300 --strict 0.2` |
+| One policy for every map | see `meta.command` in `policies/allround.json`: all 14 daily layouts, `trail*10`, Comet, Sunridge, Sprint, `training*2`; 15M steps, 600 demos |
+| Tomorrow's tracks too | weight `trail` up: a fresh procedural daily-style track every run |
 | Fine-tune for a new level | `python rl/train.py --name newmap --courses "newmap*3,training" --init rl/policies/allround.pt --steps 3e6` |
 | Pure RL, no bot help | `--demos 0 --strict 0.25` (the default) |
 | Compare with a library | `python rl/train_sb3.py --algo ppo --courses sprint --steps 2e6` (also `a2c`, `dqn`) |
@@ -91,14 +98,20 @@ Each skier steps 3 game ticks per decision (20 decisions per second, `--frame-sk
 
 **Actions** (`Discrete(9)`): steer {left, straight, right} × stance {glide, tuck, brake}. Index = `stance * 3 + steer + 1`. Hop is left out.
 
-**Observation** (71 floats, roughly in [-1, 1], defined once in `src/opponents/Observation.mjs`):
+**Observation** (89 floats, roughly in [-1, 1], defined once in `src/opponents/Observation.mjs`, version 2):
 
 | Features | Count |
 | --- | --- |
-| Speed, heading, slip, grounded, vertical speed, tuck, brake, carve energy and direction | 9 |
-| Lateral position, distance to finish, slope near and far, next roller crest, on ice, in powder | 7 |
-| Next 3 gates: present, distance ahead, lateral offset, required side, clearance on that side | 15 |
-| Snow grid 4 ahead × 5 across: is it ice, is it rough (powder, trees, banks) | 40 |
+| Speed, heading, slip, grounded, vertical speed, tuck, brake | 7 |
+| Edge state: pressure, carve energy, edge direction, how long the skis have run flat, skidding | 5 |
+| Position in the lane, lane half width, distance to finish, slope near and far, next roller crest, on ice, in powder | 8 |
+| Where the lane goes: its centre 10, 25 and 45 m ahead, relative to you | 3 |
+| Next branch lane: distance to the fork, which way it goes, whether it holds a gap jump | 3 |
+| Next 3 gates: present, distance ahead, offset to the window, window width (rings, arches) or side (flags), clearance | 18 |
+| Next jump: distance, is it a gap, offset to the lip; next boost pad: distance, offset | 5 |
+| Snow grid 4 ahead × 5 across: is it ice, is it rough (powder, off the lane, trees) | 40 |
+
+The edge features let a policy time linked turns: hold a turn, let the skis run flat for 3–10 ticks, then turn the other way (see `src/player/Edges.mjs`).
 
 The skier never sees the course name, so the same policy can run any map. If you change a feature, bump `OBS_VERSION`. Old policy files are then refused, not silently misread.
 
@@ -109,14 +122,14 @@ r = Δdistance / 25 m/s  -  Δtime  -  2 × missed gates  +  shaping
 ```
 
 Summed over a run, the first three terms equal *(course length / 25) - (your total time)*. Return is how many seconds you beat a 25 m/s reference skier by, so the reward agrees exactly with the leaderboard. Shaping adds two small terms:
-- `gate_shaping` is a potential-based pull toward the correct side of the next gate ([Ng et al. 1999](https://people.eecs.berkeley.edu/~pabbeel/cs287-fa09/readings/NgHaradaRussell-shaping-ICML1999.pdf)). It speeds up learning without changing which policy is best.
+- `gate_shaping` is a potential-based pull into the clean window of the next gate (inside the ring, or on the correct side of a flag) ([Ng et al. 1999](https://people.eecs.berkeley.edu/~pabbeel/cs287-fa09/readings/NgHaradaRussell-shaping-ICML1999.pdf)). It speeds up learning without changing which policy is best.
 - `steer_change` is a tiny cost per left↔right flip, so trained skiers look smoother and more human on video.
 
 A run ends at the finish line, or is truncated at `length / 6 + 20` seconds. Truncated runs are bootstrapped with the critic's value, not treated as dead ends.
 
 ## What we learned training it (worth reproducing)
 
-These experiments each ran 1.5M steps on the sprint, about 90 seconds each.
+These experiments each ran 1.5M steps on the sprint, about 90 seconds each, on the first version of the physics (before edge pressure and linked turns). The lessons carried over to the daily tracks.
 
 1. **Plain PPO found a loophole.** One seed learned to tuck straight down the left edge at x ≈ −20 m. That passes every red gate (they only require being left of the flag), misses every blue one, and finishes in 22 s. Another seed skipped the same 3 gates every run. Both are local optima: switching to a real slalom line costs more in the short term than the policy can see. More entropy (`--ent-coef 0.03`) did not get it out.
 2. **Stronger gate shaping helped** (0.5 → 2.0, now the default): down to one habitual miss.
@@ -139,6 +152,6 @@ Ideas to try next: add a recurrent layer or frame stacking and compare; train a 
 | `race.mjs` | Headless race of policies against bots through the browser code path. `--ghost` saves a ghost the game can load. |
 | `policies/` | Trained policies kept in git |
 
-**Courses.** `sunridge`, `sprint`, any new level in `src/levels/` (found automatically when its exported function returns a course), `training` (a fresh procedural map each run) and `training:<seed>` (one fixed procedural map). Weight them with `*`, e.g. `"sprint*2,training"`.
+**Courses.** Every daily track by id, plain or mirrored (`fox-run`, `fox-run/mirror`, `widowmaker`, `whiteout`, `moonlight`, `glacier`, `larch`, `summit`), `daily` (today's) or `daily:2026-12-24`, `comet`, `sunridge`, `sprint`, any new level in `src/levels/` (found automatically when its exported function returns a course), `trail` (a fresh procedural daily-style track each run), `trail:<seed>` (one fixed one), and `training` / `training:<seed>` (the older slalom-style procedural maps). New tracks added to `src/tracks/Tracks.mjs` join the list on their own. Weight them with `*`, e.g. `"fox-run*2,trail"`. `node rl/bridge.mjs --selftest` lists nothing but benchmarks; Python's `skidle_gym.list_courses()` lists them all.
 
 **Troubleshooting.** "Node.js 18+ is required" means Node is missing or not on `PATH`: install it or set `SKIDLE_NODE=/path/to/node`. "Policy was trained on observation vN" means the policy needs retraining or re-exporting after an observation change. If training is slow, raise `--workers`. If a run stalls at a fixed number of misses, see the lessons above.

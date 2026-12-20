@@ -8,6 +8,9 @@ export const SHOT_KINDS = ['chase', 'trackside', 'front', 'heli', 'finish']
 
 export function createBroadcast(camera, course) {
   const h = course.getTerrainHeight
+  // Daily tracks bend: frame everything around the piste's own centre line.
+  const mid = (d) => course.center?.(d) ?? 0
+  const half = (d) => (course.halfAt ? course.halfAt(course.lanes[0], d) : 13)
   const pos = new THREE.Vector3(),
     look = new THREE.Vector3(),
     wantPos = new THREE.Vector3(),
@@ -78,10 +81,11 @@ export function createBroadcast(camera, course) {
       }
       case 'trackside': {
         if (!shot.fixed) {
-          const side = p.x > 0 ? -1 : 1
           const ahead = 30 + Math.min(30, p.speed)
-          const x = side * (13 + Math.random() * 5)
-          shot.fixed = [x, h(x, p.z - ahead) + 2.2 + Math.random() * 2, p.z - ahead]
+          const at = d + ahead
+          const side = p.x > mid(at) ? -1 : 1
+          const x = mid(at) + side * (half(at) + 1 + Math.random() * 4)
+          shot.fixed = [x, h(x, -at) + 2.2 + Math.random() * 2, -at]
         }
         wantPos.set(...shot.fixed)
         wantLook.set(p.x, p.y + 1, p.z - 2)
@@ -96,22 +100,25 @@ export function createBroadcast(camera, course) {
       }
       case 'front': {
         const ahead = 9 + p.speed * 0.12
-        wantPos.set(p.x * 0.85, h(p.x, p.z - ahead) + 2.2, p.z - ahead)
+        const x = mid(d + ahead) + (p.x - mid(d)) * 0.85
+        wantPos.set(x, h(x, p.z - ahead) + 2.2, p.z - ahead)
         wantLook.set(p.x, p.y + 1, p.z)
         fov = 50
         break
       }
       case 'heli': {
         wantPos.set(p.x + 9, h(p.x, p.z) + 15, p.z + 17)
-        wantLook.set(p.x * 0.5, h(0, p.z - 14), p.z - 14)
+        const c = mid(d + 14)
+        wantLook.set(c + (p.x - c) * 0.5, h(c, p.z - 14), p.z - 14)
         fov = 50
         break
       }
       case 'finish': {
         const L = course.length
         // Trackside just above the line, looking back up the last pitch.
-        wantPos.set(13, h(13, -(L - 4)) + 2.4, -(L - 4))
-        wantLook.set(-1, h(0, -(L - 42)) + 1.2, -(L - 42))
+        const x = mid(L - 4) + half(L - 4) + 1
+        wantPos.set(x, h(x, -(L - 4)) + 2.4, -(L - 4))
+        wantLook.set(mid(L - 42) - 1, h(mid(L - 42), -(L - 42)) + 1.2, -(L - 42))
         fov = 46
         break
       }

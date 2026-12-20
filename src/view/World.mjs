@@ -126,7 +126,10 @@ export function world(course, loadout) {
       camera.rotation.set(racePitch, 0, 0)
     }
     cull(-p.z, range)
+    for (const hook of hooks) hook({ camera, run, alpha, intro, dt, pose })
     renderer.render(scene, camera)
   }
-  return { draw, snow, resize, adapt, follow, dress: rider.dress }
+  // Extra drawing that needs the frame's camera, such as other skiers.
+  const hooks = []
+  return { draw, snow, resize, adapt, follow, dress: rider.dress, scene, hooks }
 }
