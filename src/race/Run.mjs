@@ -71,6 +71,7 @@ export class Run {
         p.x = t.x + Math.sign(p.x - t.x || 1) * (t.r + 0.55)
         p.speed = Math.max(3.5, p.speed * 0.65)
         events.message = 'Tree graze'
+        events.graze = true
       }
     }
     if (c.pads) {
@@ -109,6 +110,7 @@ export class Run {
             this.hit.add('spire')
             p.speed *= 0.65
             events.message = 'Spire graze'
+            events.graze = true
           }
         }
       }

@@ -4,6 +4,8 @@ import { sunridge } from './levels/Sunridge.mjs'
 import { Run, tick } from './race/Run.mjs'
 import { input } from './player/Input.mjs'
 import { world } from './view/World.mjs'
+import { readLoadout, writeLoadout } from './character/Loadout.mjs'
+import { createLocker } from './view/Locker.mjs'
 
 const $ = (id) => document.getElementById(id)
 const [route = 'comet', mode = 'test'] = location.hash
@@ -17,7 +19,12 @@ const course = arcade ? cometPass() : sunridge(sprint)
 const key =
   'skiddle.v1.' + course.name + (handling === momentum ? '.momentum' : '')
 const target = arcade ? ' rings' : ' gates'
-let best
+let best,
+  storage = null
+try {
+  storage = localStorage
+} catch {}
+const loadout = storage ? readLoadout(storage) : readLoadout({ getItem: () => null })
 try {
   best = JSON.parse(localStorage.getItem(key))
 } catch {}
@@ -25,10 +32,11 @@ let run = new Run(course, best, handling),
   state = 'menu',
   last,
   acc = 0,
-  until = 0
+  until = 0,
+  finishedAt = 0
 let view
 try {
-  view = world(course)
+  view = world(course, loadout)
 } catch (err) {
   $('menu').textContent =
     'Unable to load the slope. Open in a browser with WebGL enabled.'
@@ -54,6 +62,7 @@ function show(next) {
 }
 function menu() {
   show('menu')
+  locker(false)
   run = new Run(course, best, handling)
   $('full').setAttribute('aria-pressed', route === 'full')
   $('short').setAttribute('aria-pressed', sprint)
@@ -93,6 +102,7 @@ function resume() {
 }
 function finish() {
   best = run.best
+  finishedAt = performance.now()
   if (run.record)
     try {
       localStorage.setItem(key, JSON.stringify(best))
@@ -182,19 +192,27 @@ function hud() {
 }
 function frame(now) {
   requestAnimationFrame(frame)
-  if (state !== 'running') return
   const dt = Math.max(0, (now - last) / 1000)
   last = now
+  if (state === 'finished' && now - finishedAt < 1600) {
+    view.draw(run, Math.min(dt, 0.1), false)
+    return
+  }
+  if (state !== 'running') return
   if (dt > 1) {
     pause()
     return
   }
   view.adapt(dt)
   acc += dt
+  const cues = {}
   while (acc >= tick && !run.done) {
     acc -= tick
     const ev = run.advance(controls.read()),
       p = run.player
+    cues.rebound ||= ev.rebound
+    cues.boost ||= ev.boost
+    cues.graze ||= ev.graze
     if (ev.boost) run.boostUntil = run.frames + 48
     if (ev.message) {
       $('flash').textContent = ev.message
@@ -204,7 +222,7 @@ function frame(now) {
     view.snow.addTrail(p.x, p.z, p.heading, p.grounded)
     view.snow.updateParticles(tick)
   }
-  view.draw(run, dt, false)
+  view.draw(run, dt, false, cues)
   hud()
   if (run.done) finish()
 }
@@ -222,6 +240,18 @@ for (const id of ['test', 'classic'])
     if (mode !== id) location.hash = route + '/' + id
   }
 window.onhashchange = () => location.reload()
+function locker(open) {
+  $('locker').hidden = !open
+  $('routes').hidden = $('modes').hidden = $('best').hidden = open
+  $('rider').setAttribute('aria-pressed', open)
+  $('rider').textContent = open ? 'Done' : 'Skier'
+}
+createLocker($('locker'), loadout, (next) => {
+  if (storage) writeLoadout(storage, next)
+  view.dress(next)
+  view.draw(run, 0, true)
+})
+$('rider').onclick = () => locker($('locker').hidden)
 $('home').onclick = menu
 $('pause').onclick = pause
 $('retry').onclick = $('start').onclick = start

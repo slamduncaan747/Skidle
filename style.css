@@ -124,6 +124,54 @@ b {
   margin-left: 10px;
   font-size: 23px;
 }
+#launch {
+  display: flex;
+  gap: 8px;
+}
+#rider {
+  flex: 0 0 auto;
+  font-size: 15px;
+}
+#rider[aria-pressed="true"] {
+  background: #133451;
+  color: white;
+}
+#locker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 6px;
+  margin-bottom: 10px;
+  background: #ffffffd9;
+  border-radius: 15px;
+  box-shadow: 0 4px 20px #20486a20;
+}
+.pick {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+}
+.pick div {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pick button {
+  padding: 6px 10px;
+  box-shadow: none;
+  background: #e8f4fc;
+}
+.swatch::before {
+  content: "";
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: -1px;
+  background: var(--swatch);
+  box-shadow: 0 0 0 1px #10203844;
+}
 #best {
   margin-top: 14px;
   font-size: 13px;

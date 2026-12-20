@@ -1,8 +1,8 @@
 import { skyline, buildSlope } from './Alpine.mjs'
-import { createSkierMesh } from './Rider.mjs'
+import { createRider } from './Rider.mjs'
 import { createSnow } from './Snow.mjs'
 
-export function world(course) {
+export function world(course, loadout) {
   const scene = new THREE.Scene(),
     camera = new THREE.PerspectiveCamera(58, 1, 0.12, 320)
   const renderer = new THREE.WebGLRenderer({
@@ -16,8 +16,8 @@ export function world(course) {
   scene.add(sun, new THREE.HemisphereLight(0xe2f5ff, 0x96b2e6, 0.92))
   const cull = buildSlope(scene, course),
     snow = createSnow(scene, course)
-  const rider = createSkierMesh(scene),
-    ghost = createSkierMesh(scene, true)
+  const rider = createRider(scene, loadout),
+    ghost = createRider(scene, loadout, true)
   const normal = new THREE.Vector3()
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(1, 20),
@@ -61,7 +61,7 @@ export function world(course) {
       scene.fog.far = range
     }
   }
-  function pose(model, p) {
+  function pose(model, p, cues, phase, dt) {
     course.getTerrainNormal(p.x, p.z, normal)
     const pitch = Math.atan2(
       normal.z * Math.cos(p.heading) - normal.x * Math.sin(p.heading),
@@ -74,18 +74,30 @@ export function world(course) {
       0,
       'YXZ',
     )
-    model.leanGroup.rotation.z = p.edgeLean
-    model.flex(p.crouch)
-    model.bodyGroup.position.y = -p.crouch * 0.135
-    model.bodyGroup.rotation.x = -0.1 - p.crouch * 0.245
+    return model.update(p, cues, phase, dt)
   }
   let focusY, focusX
-  function draw(run, dt, intro) {
+  function draw(run, dt, intro, cues = {}) {
     const p = run.player
-    pose(rider, p)
+    if (!dt) {
+      rider.reset()
+      ghost.reset()
+    }
+    const phase = intro
+      ? 'ready'
+      : run.done
+        ? 'finish'
+        : run.frames < 45
+          ? 'push'
+          : 'race'
+    pose(rider, p, cues, phase, dt)
     const echo = run.replay()
     ghost.root.visible = !!echo && Math.hypot(p.x - echo.x, p.z - echo.z) > 0.7
-    if (ghost.root.visible) pose(ghost, echo)
+    if (echo) {
+      // Old ghosts store no air flag, so read it from the height above the snow.
+      echo.grounded = echo.y - course.getTerrainHeight(echo.x, echo.z) < 0.08
+      if (ghost.root.visible) pose(ghost, echo, {}, phase === 'push' ? 'push' : 'race', dt)
+    }
     const y = course.getTerrainHeight(p.x, p.z)
     shadow.position.set(
       p.x - 0.38,
@@ -124,5 +136,5 @@ export function world(course) {
     cull(-p.z, range)
     renderer.render(scene, camera)
   }
-  return { draw, snow, resize, adapt }
+  return { draw, snow, resize, adapt, dress: rider.dress }
 }
