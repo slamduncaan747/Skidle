@@ -42,7 +42,7 @@ All three courses use Powder Surf. Each course has its own new best-time and gho
 
 [Edges](src/player/Edges.mjs) contains the timing and pressure rules. [FollowCamera](src/view/FollowCamera.mjs) filters position on physics ticks. The camera and skier are interpolated together at render time. The racing view has fixed orientation and field of view within each viewport. Boosts change the dial colour.
 
-On Comet Pass, pass through gold arches, aim for violet turbo strips and line up before the two red jumps. Take either side of the crystal island. Each missed arch costs two seconds. The ice tunnel rewards starting the turn early.
+On Comet Pass, ski through the timber arches hung with bunting, aim for the groomed lanes between green wands and line up before the two kickers. Take either side of the tree island. Each missed arch costs two seconds. The ice gorge rewards starting the turn early.
 
 Graphics use a 3.6 megapixel target with a floor of one render pixel per CSS pixel and a maximum scale of 2.5. Sustained slow frames shorten the view distance. Normal distance returns when frame times recover.
 
@@ -61,7 +61,7 @@ Each level carries an `art` description that the [graphics library](src/gfx) tur
 
 - `d` is the distance downhill in metres. `x` is the lateral position, or use `offset` to place relative to the course centre line. Ranged props such as `trackBarrier` take `from` and `to` instead of `d`.
 - [Themes](src/gfx/Themes.mjs) set the sky, sun, fog, snow colours and a named palette. Prop colours can be palette names or hex numbers.
-- [Props](src/gfx/Props.mjs) is the catalog: pine, rock, crystal, pistePole, slalomGate, ringArch, tunnelArch, boostPad, jumpRamp, trackBarrier, chevronSign, startGate, finishArch and crestLine. Register new ones with `defineProp(name, build, defaults)`.
+- [Props](src/gfx/Props.mjs) is the catalog: pine, bush, rock, spire (tree island), cabin, crystal (ice serac), pistePole, slalomGate, ringArch (bunting arch), tunnelArch (snow bridge), boostPad (groomed lane), jumpRamp, trackBarrier (rope fence), chevronSign (trail sign), startGate, finishArch and crestLine. Everything is drawn in natural materials (timber, rope, cloth, granite, spruce) for a quiet backcountry look. Register new ones with `defineProp(name, build, defaults)`.
 - [Level](src/gfx/Level.mjs) streams scenery in 80 m chunks. Each chunk is one terrain mesh plus at most three merged meshes: sunlit props, unlit race markings and soft shadows.
 - [Terrain](src/gfx/Terrain.mjs) builds the lit snow surface from the level's height, normal and surface samplers. [Sky](src/gfx/Sky.mjs) paints the backdrop once per resize.
 

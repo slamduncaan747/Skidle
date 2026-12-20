@@ -10,7 +10,6 @@
     // Usage: shots.html?course=comet|sunridge|sprint&d=metres&x=offset&intro=1
     import { cometPass } from '../src/levels/Comet.mjs'
     import { sunridge } from '../src/levels/Sunridge.mjs'
-    import { momentum } from '../src/player/SkiController.mjs'
     import { Run } from '../src/race/Run.mjs'
     import { world } from '../src/view/World.mjs'
     const q = new URLSearchParams(location.search)
@@ -18,7 +17,7 @@
     const course = name === 'comet' ? cometPass() : sunridge(name === 'sprint')
     const d = +(q.get('d') || 0)
     const mid = (s) => course.center?.(s) ?? 0
-    const run = new Run(course, null, momentum)
+    const run = new Run(course, null)
     const p = run.player
     p.z = -d
     p.x = mid(d) + +(q.get('x') || 0)
@@ -28,7 +27,8 @@
     const t0 = performance.now()
     const view = world(course)
     window.buildMs = performance.now() - t0
-    view.draw(run, 0, q.get('intro') === '1')
+    view.follow.reset(p)
+    view.draw(run, 1, q.get('intro') === '1')
     document.title = 'ready'
   </script>
 </html>

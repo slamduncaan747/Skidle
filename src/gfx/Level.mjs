@@ -2,7 +2,7 @@ import { MeshBuilder } from './MeshBuilder.mjs'
 import { props } from './Props.mjs'
 import { randomStream } from './Random.mjs'
 import { buildTerrain, snowMaterial } from './Terrain.mjs'
-import { resolveTheme } from './Themes.mjs'
+import { resolveTheme, themes } from './Themes.mjs'
 
 // Build a level's scenery from its art description.
 //
@@ -55,7 +55,8 @@ export function buildLevel(scene, course, art) {
       glow: new MeshBuilder(),
       shade: new MeshBuilder(),
       rand: randomStream(9001 + start * 7),
-      color: (c) => (typeof c === 'string' ? theme.palette[c] ?? c : c),
+      color: (c) =>
+        typeof c === 'string' ? theme.palette[c] ?? themes.alpineDay.palette[c] ?? c : c,
       ground: (x, d, lift = 0.085) => [x, h(x, d) + lift, -d],
       blob(x, d, rShort, rLong, angle = sunAngle) {
         const n = 10,

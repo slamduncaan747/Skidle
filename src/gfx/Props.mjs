@@ -7,6 +7,9 @@
 // ctx: { h(x, d), mid(d), lit, glow, shade, color(name), rand(), blob(...),
 //        ground(x, d, lift), from, to }
 // lit and glow are MeshBuilders: lit is shaded by the sun, glow ignores light.
+//
+// The look is quiet backcountry: timber, rope, cloth, granite, spruce and snow.
+// Race markers stay readable through shape and a few muted cloth colours.
 
 export const props = {}
 
@@ -18,59 +21,97 @@ export function defineProp(name, build, defaults = {}, extent) {
 
 const TAU = Math.PI * 2
 
+// A wooden post or log between two points, as a thin cylinder.
+function log(builder, a, b, radius, color) {
+  builder.segment(a, b, radius, color)
+}
+
+// A rope from a to b that sags in the middle; calls each(from, to) per segment.
+function rope(builder, a, b, sag, color, each) {
+  const n = 8
+  let prev = a
+  for (let i = 1; i <= n; i++) {
+    const t = i / n
+    const p = [
+      a[0] + (b[0] - a[0]) * t,
+      a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t),
+      a[2] + (b[2] - a[2]) * t,
+    ]
+    log(builder, prev, p, 0.02, color)
+    if (each) each(prev, p)
+    prev = p
+  }
+}
+
+// A small triangular pennant hanging below a point.
+function pennant(builder, at, along, color) {
+  const [x, y, z] = at
+  builder.tri([x, y, z], [x + along, y, z], [x + along * 0.5, y - 0.65, z], color)
+}
+
 defineProp(
   'pine',
   (ctx, p) => {
     const { x, d, h: size } = p
-    const y = ctx.h(x, d) - 0.15,
+    const y = (p.y ?? ctx.h(x, d)) - 0.15,
       z = -d
     const tones = ctx.color('pine')
     const tone = new THREE.Color(tones[Math.floor(ctx.rand() * tones.length)])
-    const dark = tone.clone().multiplyScalar(0.62)
+    const dark = tone.clone().multiplyScalar(0.6)
     const spin = ctx.rand() * TAU,
-      lean = (ctx.rand() - 0.5) * 0.06
-    ctx.lit.shape(
-      'cyl:6',
-      { x, y, z, sx: 0.055 * size, sy: 0.3 * size, sz: 0.055 * size },
-      ctx.color('bark'),
-    )
-    const tiers = p.tiers
+      lean = (ctx.rand() - 0.5) * 0.05
+    ctx.lit.shape('cyl:6', { x, y, z, sx: 0.06 * size, sy: 0.22 * size, sz: 0.06 * size }, ctx.color('bark'))
+    const tiers = p.tiers,
+      snow = ctx.color('pineSnow')
+    // Plump, overlapping tiers read as a soft, slightly storybook spruce.
     for (let k = 0; k < tiers; k++) {
       const t = k / tiers
-      const radius = size * (0.31 - t * 0.21) * (0.92 + ctx.rand() * 0.16)
-      const tall = size * (0.44 - t * 0.12),
-        base = y + size * (0.13 + t * 0.66)
-      const pose = { x, y: base, z, sx: radius, sy: tall, sz: radius, ry: spin + k, rz: lean }
-      ctx.lit.shape('cone:8', pose, tone, (v, c) => c.lerp(dark, (1 - v.y) * 0.7))
+      const radius = size * (0.33 - t * 0.24) * (0.94 + ctx.rand() * 0.12)
+      const tall = size * (0.36 - t * 0.1),
+        base = y + size * (0.12 + t * 0.7)
+      const pose = { x, y: base, z, sx: radius, sy: tall, sz: radius, ry: spin + k * 0.7, rz: lean }
+      ctx.lit.shape('cone:9', pose, tone, (v, c) => c.lerp(dark, (1 - v.y) * 0.55))
       if (p.snow > 0) {
-        const f = 0.42 + p.snow * 0.18
+        const f = 0.4 + p.snow * 0.22
         ctx.lit.shape(
-          'cone:6',
-          {
-            ...pose,
-            y: base + tall * (1 - f) + 0.02 * size,
-            sx: radius * f * 1.1,
-            sy: tall * f,
-            sz: radius * f * 1.1,
-            ry: spin + k * 2.1,
-          },
-          ctx.color('pineSnow'),
+          'cone:9',
+          { ...pose, y: base + tall * (1 - f) + 0.015 * size, sx: radius * f * 1.08, sy: tall * f, sz: radius * f * 1.08 },
+          snow,
         )
       }
     }
-    ctx.blob(x - size * 0.26, d - size * 0.2, size * 0.16, size * 0.42)
+    if (p.y == null) ctx.blob(x - size * 0.26, d - size * 0.2, size * 0.17, size * 0.42)
   },
-  { h: 8, tiers: 4, snow: 1 },
+  { h: 8, tiers: 5, snow: 1 },
+)
+
+// A low shrub buried in snow, with a few dark sprigs poking through.
+defineProp(
+  'bush',
+  (ctx, p) => {
+    const { x, d, s } = p,
+      y = ctx.h(x, d),
+      z = -d
+    const tones = ctx.color('pine')
+    const green = tones[Math.floor(ctx.rand() * tones.length)]
+    for (let k = 0; k < 3; k++) {
+      const a = ctx.rand() * TAU,
+        r = s * 0.35
+      ctx.lit.shape('cone:6', { x: x + Math.cos(a) * r, y: y + s * 0.15, z: z + Math.sin(a) * r, sx: s * 0.28, sy: s * 0.75, sz: s * 0.28 }, green)
+    }
+    ctx.lit.shape('ball:9', { x, y: y - s * 0.12, z, sx: s * 0.9, sy: s * 0.45, sz: s * 0.8 }, ctx.color('pineSnow'))
+    ctx.blob(x - s * 0.4, d - s * 0.3, s * 0.6, s * 0.9)
+  },
+  { s: 1 },
 )
 
 defineProp(
   'rock',
   (ctx, p) => {
-    const { x, d, s } = p,
-      y = ctx.h(x, d)
+    const { x, d, s } = p
     const stone = ctx.color('rock'),
       snow = new THREE.Color(ctx.color('pineSnow'))
-    // A small cluster of boulders, dusted with snow on their upper faces.
+    // A small cluster of granite boulders, dusted with snow on their tops.
     const parts = 1 + Math.floor(ctx.rand() * 3)
     for (let k = 0; k < parts; k++) {
       const r = s * (k ? 0.45 + ctx.rand() * 0.3 : 1)
@@ -81,7 +122,7 @@ defineProp(
         { x: x + ox, y: ctx.h(x + ox, d + od) + r * 0.25, z: -d - od, sx: r * 1.15, sy: r * 0.85, sz: r, ry: ctx.rand() * TAU, rx: (ctx.rand() - 0.5) * 0.5 },
         stone,
         (v, c) => {
-          if (v.y > 0.35) c.lerp(snow, 0.85)
+          if (v.y > 0.35) c.lerp(snow, 0.9)
         },
       )
     }
@@ -90,215 +131,317 @@ defineProp(
   { s: 1.2 },
 )
 
+// A tree island: a mound of snow-capped granite with spruces growing on it.
+// size sets the height of the tallest tree, width the radius of the mound.
+defineProp(
+  'spire',
+  (ctx, p) => {
+    const { x, d, size, width } = p,
+      z = -d
+    const stone = new THREE.Color(ctx.color('rock')),
+      snow = new THREE.Color(ctx.color('pineSnow'))
+    const base = ctx.h(x, d)
+    for (let k = 0; k < 3; k++) {
+      const a = ctx.rand() * TAU,
+        off = k ? width * 0.45 : 0
+      const r = width * (k ? 0.55 + ctx.rand() * 0.25 : 0.95)
+      const bx = x + Math.cos(a) * off,
+        bd = d + Math.sin(a) * off
+      ctx.lit.shape(
+        'rock',
+        { x: bx, y: base + r * 0.15, z: -bd, sx: r * 1.1, sy: r * 0.75, sz: r, ry: ctx.rand() * TAU },
+        stone.clone().multiplyScalar(0.95 + ctx.rand() * 0.15),
+        (v, c) => {
+          if (v.y > 0.15) c.lerp(snow, 0.92)
+        },
+      )
+    }
+    if (p.tree) {
+      const top = base + width * 0.55
+      props.pine.build(ctx, { ...props.pine.defaults, x, d, h: size, y: top })
+      props.pine.build(ctx, { ...props.pine.defaults, x: x + width * 0.5, d: d + width * 0.3, h: size * 0.6, y: top - 0.4 })
+    }
+    ctx.blob(x - size * 0.25, d - size * 0.2, width * 1.3, size * 0.4)
+  },
+  { size: 8, width: 3.4, tree: true },
+)
+
+// A snug log cabin with a heavy snow roof and warm windows. ry turns it.
+defineProp(
+  'cabin',
+  (ctx, p) => {
+    const { x, d, s, ry } = p,
+      z = -d
+    const y = Math.min(ctx.h(x - 2 * s, d), ctx.h(x + 2 * s, d), ctx.h(x, d - 2 * s), ctx.h(x, d + 2 * s)) - 0.2
+    const wood = new THREE.Color(ctx.color('wood')),
+      dark = new THREE.Color(ctx.color('woodDark')),
+      snow = ctx.color('pineSnow')
+    const c = Math.cos(ry),
+      sn = Math.sin(ry)
+    const at = (u, v, w) => [x + (u * c + w * sn) * s, y + v * s, z + (-u * sn + w * c) * s]
+    const box = (u, v, w, sx, sy, sz, color, layer = ctx.lit) => {
+      const [px, py, pz] = at(u, v, w)
+      layer.shape('box', { x: px, y: py, z: pz, sx: sx * s, sy: sy * s, sz: sz * s, ry }, color)
+    }
+    box(0, 0, 0, 3.6, 2.5, 3.2, dark)
+    // Log courses on the front and back walls, with crossing log ends.
+    for (let k = 0; k < 6; k++) {
+      const v = 0.22 + k * 0.4
+      for (const w of [-1.62, 1.62]) log(ctx.lit, at(-2.05, v, w), at(2.05, v, w), 0.2 * s, k % 2 ? dark : wood)
+      for (const u of [-1.82, 1.82]) log(ctx.lit, at(u, v + 0.2, -1.95), at(u, v + 0.2, 1.95), 0.2 * s, k % 2 ? wood : dark)
+    }
+    for (const w of [-1.6, 1.6]) ctx.lit.tri(at(-1.95, 2.5, w), at(1.95, 2.5, w), at(0, 3.75, w), wood)
+    // A thick, rounded snow roof that overhangs every side.
+    for (const side of [-1, 1]) {
+      const e0 = at(side * 2.55, 2.2, -2.15),
+        e1 = at(side * 2.55, 2.2, 2.15),
+        r0 = at(0, 4.05, -2.15),
+        r1 = at(0, 4.05, 2.15)
+      ctx.lit.quad(e0, e1, r1, r0, snow)
+      ctx.lit.quad(at(side * 2.6, 1.92, -2.15), at(side * 2.6, 1.92, 2.15), e1, e0, snow)
+    }
+    for (const w of [-2.15, 2.15]) ctx.lit.tri(at(-2.55, 2.2, w), at(2.55, 2.2, w), at(0, 4.05, w), snow)
+    box(1.1, 3.1, 0.6, 0.5, 1.2, 0.5, ctx.color('rock'))
+    box(1.1, 4.25, 0.6, 0.62, 0.2, 0.62, snow)
+    for (const u of [-1.05, 1.05]) box(u, 1.05, 1.68, 0.7, 0.6, 0.05, ctx.color('window'), ctx.glow)
+    box(0, 0, 1.68, 0.75, 1.5, 0.06, dark)
+    ctx.blob(x - 2.5 * s, d - 2 * s, 3 * s, 3.5 * s)
+  },
+  { s: 1, ry: 0 },
+)
+
+// Bamboo boundary wand with a small orange pennant.
 defineProp(
   'pistePole',
   (ctx, p) => {
     const { x, d } = p,
       y = ctx.h(x, d),
       z = -d
-    ctx.lit.shape('cyl:6', { x, y, z, sx: 0.05, sy: 1.95, sz: 0.05 }, ctx.color('pole'))
-    ctx.lit.shape('cyl:6', { x, y: y + 1.4, z, sx: 0.075, sy: 0.5, sz: 0.075 }, ctx.color(p.color))
+    ctx.lit.shape('cyl:5', { x, y: y - 0.1, z, sx: 0.035, sy: 1.9, sz: 0.035 }, ctx.color('pole'))
+    const side = x < ctx.mid(d) ? 1 : -1
+    ctx.glow.tri([x, y + 1.78, z], [x, y + 1.38, z], [x + side * 0.42, y + 1.58, z], ctx.color(p.color))
   },
   { color: 'orange' },
 )
 
+// A race gate: two slim poles with a cloth panel on the side you must not pass.
 defineProp(
   'slalomGate',
   (ctx, p) => {
     const { x, d } = p,
       z = -d
     const dir = p.side === 'LEFT' ? 1 : -1
-    const col = ctx.color(p.color),
-      white = ctx.color('white')
-    const outer = x + dir * 2.3
+    const col = new THREE.Color(ctx.color(p.color))
+    const outer = x + dir * 2.1
     for (const px of [x, outer]) {
       const y = ctx.h(px, d)
-      ctx.lit.shape('cyl:8', { x: px, y: y - 0.2, z, sx: 0.06, sy: 3.45, sz: 0.06 }, col)
-      ctx.lit.shape('cyl:8', { x: px, y: y + 3.25, z, sx: 0.065, sy: 0.18, sz: 0.065 }, white)
-      ctx.lit.shape('cyl:8', { x: px, y: y - 0.05, z, sx: 0.32, sy: 0.12, sz: 0.32 }, ctx.color('pineSnow'))
+      ctx.lit.shape('cyl:7', { x: px, y: y - 0.2, z, sx: 0.045, sy: 3.1, sz: 0.045 }, col)
+      ctx.lit.shape('ball:7', { x: px, y: y + 2.92, z, s: 0.07 }, ctx.color('white'))
+      ctx.lit.shape('ball:8', { x: px, y: y - 0.12, z, sx: 0.4, sy: 0.18, sz: 0.4 }, ctx.color('pineSnow'))
     }
     const y = Math.max(ctx.h(x, d), ctx.h(outer, d))
-    const cx = (x + outer) / 2
-    ctx.glow.shape('box', { x: cx, y: y + 1.85, z, sx: 2.3, sy: 1.15, sz: 0.06 }, col)
-    ctx.glow.shape('box', { x: cx, y: y + 3, z, sx: 2.3, sy: 0.2, sz: 0.06 }, white)
-    ctx.blob(cx - 0.8, d - 0.4, 1.4, 0.35, 0)
+    // The cloth sags a little; alternate panels catch the light differently.
+    const top = y + 2.75,
+      low = y + 1.75,
+      sag = 0.12
+    const fold = col.clone().multiplyScalar(0.85)
+    const n = 4
+    for (let i = 0; i < n; i++) {
+      const u0 = i / n,
+        u1 = (i + 1) / n
+      const x0 = x + (outer - x) * u0,
+        x1 = x + (outer - x) * u1
+      const s0 = sag * 4 * u0 * (1 - u0),
+        s1 = sag * 4 * u1 * (1 - u1)
+      ctx.lit.quad([x0, top - s0, z], [x1, top - s1, z], [x1, low - s1, z], [x0, low - s0, z], i % 2 ? fold : col)
+    }
+    ctx.blob((x + outer) / 2 - 0.8, d - 0.4, 1.3, 0.3, 0)
   },
   { side: 'LEFT', color: 'red' },
 )
 
+// A pass-through gate: two timber posts with lanterns and a string of cloth
+// bunting between them. r is the half width of the opening.
 defineProp(
   'ringArch',
   (ctx, p) => {
     const { x, d, r } = p,
-      y = ctx.h(x, d) - 0.05,
       z = -d
-    const gold = new THREE.Color(ctx.color(p.color)),
-      band = new THREE.Color(ctx.color('cream')),
-      deep = new THREE.Color(ctx.color('goldDeep'))
-    // Unlit so the race line reads at any distance; shade by hand instead.
-    ctx.glow.shape(
-      'torus:0.11:36',
-      { x, y, z, s: r + 0.3, sy: (r + 0.3) * 1.22 },
-      gold,
-      (v, c) => {
-        const seg = Math.floor((Math.atan2(v.y, v.x) / Math.PI) * 15)
-        if (seg % 3 === 1) c.copy(band)
-        else c.lerp(deep, Math.max(0, -v.z * 6) + (v.y < 0.3 ? 0.25 : 0))
-      },
-    )
-    ctx.glow.shape(
-      'torus:0.06:36',
-      { x, y, z: z - 0.45, s: r + 0.3, sy: (r + 0.3) * 1.22 },
-      deep,
-    )
+    const flags = ctx.color('bunting')
+    const tops = []
     for (const side of [-1, 1]) {
-      const fx = x + side * (r + 0.3)
-      ctx.lit.shape('box', { x: fx, y: ctx.h(fx, d) - 0.2, z: z - 0.2, sx: 0.9, sy: 0.55, sz: 1 }, ctx.color('ink'))
+      const px = x + side * (r + 0.1),
+        y = ctx.h(px, d)
+      ctx.lit.shape('cyl:7', { x: px, y: y - 0.4, z, sx: 0.13, sy: 4.6, sz: 0.13 }, ctx.color('wood'))
+      ctx.lit.shape('ball:8', { x: px, y, z, sx: 0.55, sy: 0.3, sz: 0.55 }, ctx.color('pineSnow'))
+      ctx.lit.shape('box', { x: px, y: y + 4.18, z, sx: 0.34, sy: 0.08, sz: 0.34 }, ctx.color('woodDark'))
+      ctx.glow.shape('box', { x: px, y: y + 4.26, z, sx: 0.2, sy: 0.3, sz: 0.2 }, ctx.color('window'))
+      ctx.lit.shape('cone:4', { x: px, y: y + 4.56, z, sx: 0.26, sy: 0.24, sz: 0.26, ry: Math.PI / 4 }, ctx.color('woodDark'))
+      tops.push([px, y + 4.0, z])
     }
+    let k = 0
+    rope(ctx.lit, tops[0], tops[1], 0.9, ctx.color('rope'), (a, b) => {
+      for (const t of [0.1, 0.55]) {
+        const at = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2]]
+        pennant(ctx.lit, at, (b[0] - a[0]) * 0.42, flags[k++ % flags.length])
+      }
+    })
+    for (const [px] of tops) ctx.blob(px - 0.9, d - 0.6, 0.25, 1.6)
   },
-  { r: 4.5, color: 'gold' },
+  { r: 4.5 },
 )
 
+// A natural arch of glacier ice with a snow crust. Several in a row form a
+// tunnel. Faces are jittered so the band reads as carved, not manufactured.
 defineProp(
   'tunnelArch',
   (ctx, p) => {
     const { x, d, r, width, depth } = p,
       y = ctx.h(x, d),
       z = -d,
-      segs = 14
-    const face = ctx.color(p.color),
-      inner = ctx.color('ink')
+      segs = 16
+    const ice = new THREE.Color(ctx.color(p.color)),
+      deep = ice.clone().multiplyScalar(0.78),
+      snow = new THREE.Color(ctx.color('pineSnow'))
+    const wobble = []
+    for (let i = 0; i <= segs; i++) wobble.push((ctx.rand() - 0.5) * width * 1.1)
     const pt = (i, radius, back) => {
-      const a = (Math.PI * i) / segs
-      return [x + radius * Math.cos(a), y - 0.6 + radius * Math.sin(a) * 1.05, z - back]
+      const a = (Math.PI * i) / segs,
+        R = radius + (radius > r ? wobble[i] : wobble[i] * 0.3)
+      return [x + R * Math.cos(a), y - 0.8 + R * Math.sin(a), z - back]
     }
     for (let i = 0; i < segs; i++) {
       const R = r + width
-      ctx.lit.quad(pt(i, r, 0), pt(i + 1, r, 0), pt(i + 1, R, 0), pt(i, R, 0), face)
-      ctx.lit.quad(pt(i, r, 0), pt(i, r, depth), pt(i + 1, r, depth), pt(i + 1, r, 0), inner)
-      ctx.lit.quad(pt(i, R, 0), pt(i + 1, R, 0), pt(i + 1, R, depth), pt(i, R, depth), face)
-      ctx.lit.quad(pt(i, r, depth), pt(i, R, depth), pt(i + 1, R, depth), pt(i + 1, r, depth), inner)
+      // Snow piles up on the upper half of the arch.
+      const high = Math.sin((Math.PI * (i + 0.5)) / segs)
+      const tint = ice.clone().multiplyScalar(0.92 + ctx.rand() * 0.12).lerp(snow, Math.max(0, high - 0.55) * 1.6)
+      ctx.lit.quad(pt(i, r, 0), pt(i + 1, r, 0), pt(i + 1, R, 0), pt(i, R, 0), tint)
+      ctx.lit.quad(pt(i, r, 0), pt(i, r, depth), pt(i + 1, r, depth), pt(i + 1, r, 0), deep.clone().lerp(snow, Math.max(0, high - 0.7) * 1.5))
+      // The outer crown carries a snow crust.
+      ctx.lit.quad(pt(i, R, 0), pt(i + 1, R, 0), pt(i + 1, R, depth), pt(i, R, depth), snow)
+      ctx.lit.quad(pt(i, r, depth), pt(i, R, depth), pt(i + 1, R, depth), pt(i + 1, r, depth), tint)
     }
   },
-  { r: 16, width: 1.35, depth: 4, color: 'teal' },
+  { r: 16, width: 1.6, depth: 3, color: 'ice' },
 )
 
+// A freshly groomed lane: faint corduroy rows marked by two bamboo wands.
 defineProp(
   'boostPad',
   (ctx, p) => {
     const { x, d } = p
-    const g = (u, v, lift = 0.09) => ctx.ground(x + u, d + v, lift)
-    const edge = ctx.color('teal'),
-      fill = ctx.color('violet')
-    for (let j = -4; j < 4; j++)
-      for (let i = -3; i < 3; i++)
-        ctx.glow.quad(
-          g(i * 1.1, j),
-          g((i + 1) * 1.1, j),
-          g((i + 1) * 1.1, j + 1),
-          g(i * 1.1, j + 1),
-          j === -4 || j === 3 ? edge : fill,
+    const g = (u, v) => ctx.ground(x + u, d + v, 0.06)
+    const lane = ctx.color('lane'),
+      line = ctx.color('laneLine')
+    for (let j = -4; j < 4; j++) {
+      ctx.lit.quad(g(-3.1, j), g(3.1, j), g(3.1, j + 1), g(-3.1, j + 1), lane)
+      // Fine groomer ribs running downhill.
+      for (let u = -2.9; u < 3; u += 0.6)
+        ctx.lit.quad(
+          ctx.ground(x + u, d + j, 0.065),
+          ctx.ground(x + u + 0.07, d + j, 0.065),
+          ctx.ground(x + u + 0.07, d + j + 1, 0.065),
+          ctx.ground(x + u, d + j + 1, 0.065),
+          line,
         )
-    for (const v of [-2.4, -0.2, 2])
-      for (const side of [-1, 1])
-        ctx.glow.quad(
-          g(side * 2.8, v - 1, 0.14),
-          g(0, v + 0.35, 0.14),
-          g(0, v + 1.26, 0.14),
-          g(side * 2.8, v, 0.14),
-          edge,
-        )
+    }
+    for (const side of [-1, 1]) {
+      const px = x + side * 3.6,
+        y = ctx.h(px, d + 4),
+        pz = -(d + 4)
+      ctx.lit.shape('cyl:5', { x: px, y: y - 0.1, z: pz, sx: 0.035, sy: 1.7, sz: 0.035 }, ctx.color('pole'))
+      ctx.glow.tri([px, y + 1.58, pz], [px, y + 1.2, pz], [px - side * 0.4, y + 1.39, pz], ctx.color(p.color))
+    }
   },
-  {},
+  { color: 'sage' },
 )
 
-// Paint for a kicker. d is the lip; the paint covers the run-up.
+// A shaped snow kicker. d is the lip. Spruce boughs line the lip and two
+// wands with red pennants mark the take-off.
 defineProp(
   'jumpRamp',
   (ctx, p) => {
-    const { d: lip, length, half } = p
-    const a = ctx.color('coral'),
-      b = ctx.color('cream')
+    const { d: lip, half } = p
+    const packed = ctx.color('lane')
     for (let d = Math.ceil(ctx.from); d < ctx.to; d++)
-      for (let i = -half; i < half; i++) {
+      if ((lip - d) % 4 === 1) {
         const m0 = ctx.mid(d),
-          m1 = ctx.mid(d + 1)
+          m1 = ctx.mid(d + 1),
+          w = half * 0.6
         ctx.lit.quad(
-          ctx.ground(m0 + i, d, 0.1),
-          ctx.ground(m0 + i + 1, d, 0.1),
-          ctx.ground(m1 + i + 1, d + 1, 0.1),
-          ctx.ground(m1 + i, d + 1, 0.1),
-          (d + Math.abs(i)) % 5 === 0 ? b : a,
+          ctx.ground(m0 - w, d, 0.05),
+          ctx.ground(m0 + w, d, 0.05),
+          ctx.ground(m1 + w, d + 1, 0.05),
+          ctx.ground(m1 - w, d + 1, 0.05),
+          packed,
         )
       }
-    if (lip >= ctx.chunkStart && lip < ctx.chunkEnd)
-      for (const side of [-1, 1]) {
-        const fx = ctx.mid(lip) + side * (half + 0.6),
-          y = ctx.h(fx, lip)
-        ctx.lit.shape('cyl:6', { x: fx, y, z: -lip, sx: 0.07, sy: 3.2, sz: 0.07 }, ctx.color('ink'))
-        ctx.glow.tri([fx, y + 3.1, -lip], [fx, y + 2.1, -lip], [fx - side * 1.4, y + 2.6, -lip], a)
+    if (lip >= ctx.chunkStart && lip < ctx.chunkEnd) {
+      const m = ctx.mid(lip),
+        w = half * 0.6
+      const tones = ctx.color('pine')
+      for (let i = -w; i <= w; i += 0.9) {
+        const bx = m + i
+        ctx.lit.shape(
+          'cone:5',
+          { x: bx, y: ctx.h(bx, lip) + 0.05, z: -lip, sx: 0.2, sy: 0.9, sz: 0.2, rx: Math.PI / 2 - 0.2, ry: ctx.rand() * 0.6 - 0.3 },
+          tones[Math.floor(ctx.rand() * tones.length)],
+        )
       }
+      for (const side of [-1, 1]) {
+        const fx = m + side * (w + 0.8),
+          y = ctx.h(fx, lip)
+        ctx.lit.shape('cyl:5', { x: fx, y, z: -lip, sx: 0.04, sy: 2.6, sz: 0.04 }, ctx.color('pole'))
+        ctx.glow.tri([fx, y + 2.5, -lip], [fx, y + 1.9, -lip], [fx - side * 0.7, y + 2.2, -lip], ctx.color('red'))
+      }
+    }
   },
   { length: 16, half: 14 },
   (p) => [p.d - p.length, p.d],
 )
 
-// A low wall that follows the course centre line between from and to.
+// A rustic post-and-rope fence that follows the course centre line.
 defineProp(
   'trackBarrier',
   (ctx, p) => {
-    const colors = p.colors.map(ctx.color)
-    for (let d = Math.ceil(ctx.from); d < ctx.to; d++)
-      for (const side of p.sides) {
-        const x = ctx.mid(d) + side * p.offset,
-          b = ctx.mid(d + 1) + side * p.offset
-        const out = side * p.width
-        const col = colors[Math.floor(d / p.stripe) % colors.length]
-        ctx.glow.quad(
-          ctx.ground(x, d),
-          ctx.ground(b, d + 1),
-          ctx.ground(b + out, d + 1),
-          ctx.ground(x + out, d),
-          col,
-        )
-        const accent = p.accent && d > p.accent.from && d < p.accent.to
-        ctx.lit.quad(
-          ctx.ground(x + out, d),
-          ctx.ground(b + out, d + 1),
-          ctx.ground(b + out, d + 1, p.height),
-          ctx.ground(x + out, d, p.height),
-          ctx.color(accent ? p.accent.color : p.wall),
-        )
+    const spacing = p.spacing
+    for (const side of p.sides) {
+      const post = (d) => {
+        const x = ctx.mid(d) + side * (p.offset + 0.6)
+        return [x, ctx.h(x, d), -d]
       }
+      for (let d = Math.ceil(ctx.from / spacing) * spacing; d < ctx.to; d += spacing) {
+        const a = post(d),
+          b = post(d + spacing)
+        ctx.lit.shape('cyl:6', { x: a[0], y: a[1] - 0.2, z: a[2], sx: 0.07, sy: 1.25, sz: 0.07, rz: (ctx.rand() - 0.5) * 0.08 }, ctx.color('wood'))
+        ctx.lit.shape('ball:6', { x: a[0], y: a[1] + 1.06, z: a[2], sx: 0.11, sy: 0.07, sz: 0.11 }, ctx.color('pineSnow'))
+        rope(ctx.lit, [a[0], a[1] + 0.95, a[2]], [b[0], b[1] + 0.95, b[2]], 0.22, ctx.color('rope'))
+      }
+    }
   },
-  { offset: 14, width: 1.35, height: 1, stripe: 4, sides: [-1, 1], colors: ['coral', 'cream'], wall: 'ink' },
+  { offset: 14, spacing: 6, sides: [-1, 1] },
 )
 
-// A turn arrow. dir = 1 points right, -1 points left.
+// A small wooden trail sign. dir = 1 points right, -1 points left.
 defineProp(
   'chevronSign',
   (ctx, p) => {
     const { x, d, dir } = p,
-      sy = ctx.h(x, d) + 2.4,
+      sy = ctx.h(x, d) + 1.55,
       z = -d
-    const pt = (u, v, w = 0) => [x + u * dir, sy + v, z + u * 0.48 + w]
-    ctx.lit.quad(pt(-1.65, -1.35), pt(1.65, -1.35), pt(1.65, 1.35), pt(-1.65, 1.35), ctx.color('ink'))
-    for (const leg of [-1, 1])
-      ctx.lit.shape('cyl:6', { x: x + leg * dir * 1.2, y: sy - 2.6, z: z + leg * 0.58, sx: 0.08, sy: 1.4, sz: 0.08 }, ctx.color('ink'))
-    const gold = ctx.color(p.color)
-    for (const off of [-0.55, 0.45])
-      for (const k of [-1, 1])
-        ctx.glow.quad(
-          pt(off - 0.5, k * 1.05, 0.09),
-          pt(off + 0.25, 0, 0.09),
-          pt(off + 0.75, 0, 0.09),
-          pt(off, k * 1.05, 0.09),
-          gold,
-        )
+    const pt = (u, v, w = 0) => [x + u * 0.9, sy + v, z + w]
+    ctx.lit.shape('cyl:6', { x, y: sy - 1.7, z: z - 0.05, sx: 0.08, sy: 2.0, sz: 0.08 }, ctx.color('woodDark'))
+    ctx.lit.quad(pt(-1, -0.42), pt(1, -0.42), pt(1, 0.42), pt(-1, 0.42), ctx.color('wood'))
+    ctx.lit.quad(pt(-1.05, 0.42), pt(1.05, 0.42), pt(1.05, 0.56, -0.02), pt(-1.05, 0.56, -0.02), ctx.color('pineSnow'))
+    // One carved arrow pointing into the turn.
+    const cream = ctx.color(p.color)
+    ctx.lit.quad(pt(-0.6 * dir, -0.08, 0.04), pt(0.2 * dir, -0.08, 0.04), pt(0.2 * dir, 0.08, 0.04), pt(-0.6 * dir, 0.08, 0.04), cream)
+    ctx.lit.tri(pt(0.2 * dir, -0.27, 0.04), pt(0.2 * dir, 0.27, 0.04), pt(0.65 * dir, 0, 0.04), cream)
   },
-  { dir: 1, color: 'gold' },
+  { dir: 1, color: 'cream' },
 )
 
+// A glazed ice serac, for frozen landmarks.
 defineProp(
   'crystal',
   (ctx, p) => {
@@ -306,7 +449,7 @@ defineProp(
       y = ctx.h(x, d) - 1,
       z = -d
     const base = new THREE.Color(ctx.color(p.color)),
-      light = new THREE.Color(0xffffff)
+      light = new THREE.Color(ctx.color('pineSnow'))
     const twist = ctx.rand() * TAU
     const point = (n, f, r) => {
       const a = (n * Math.PI) / 3 + twist
@@ -314,95 +457,89 @@ defineProp(
     }
     const w = p.width
     for (let j = 0; j < 6; j++) {
-      const tint = base.clone().multiplyScalar(0.7 + 0.06 * j)
-      ctx.lit.quad(point(j, 0, w), point(j + 1, 0, w), point(j + 1, 0.66, w * 0.76), point(j, 0.66, w * 0.76), tint)
-      ctx.lit.quad(
-        point(j, 0.66, w * 0.76),
-        point(j + 1, 0.66, w * 0.76),
-        point(j + 1, 1, 0.1),
-        point(j, 1, 0.1),
-        tint.clone().lerp(light, 0.4),
-      )
-      // Bright rims on the vertical edges make the facets read as glassy.
-      const rim = base.clone().lerp(light, 0.55),
-        e = 0.05
-      ctx.glow.quad(point(j - e, 0, w * 1.01), point(j + e, 0, w * 1.01), point(j + e, 0.66, w * 0.77), point(j - e, 0.66, w * 0.77), rim)
-      ctx.glow.quad(point(j - e, 0.66, w * 0.77), point(j + e, 0.66, w * 0.77), point(j, 1, 0.11), point(j, 1, 0.11), rim)
+      const tint = base.clone().multiplyScalar(0.86 + 0.04 * j)
+      ctx.lit.quad(point(j, 0, w), point(j + 1, 0, w), point(j + 1, 0.6, w * 0.7), point(j, 0.6, w * 0.7), tint)
+      ctx.lit.quad(point(j, 0.6, w * 0.7), point(j + 1, 0.6, w * 0.7), point(j + 1, 1, 0.3), point(j, 1, 0.3), tint.clone().lerp(light, 0.6))
     }
     ctx.blob(x - size * 0.2, d - size * 0.15, w * 1.2, size * 0.3)
   },
-  { size: 10, width: 3.7, color: 'violet' },
+  { size: 6, width: 2.4, color: 'ice' },
 )
 
+// A timber start frame with a hanging board.
 defineProp(
   'startGate',
   (ctx, p) => {
     const { x, d, half } = p,
       y = ctx.h(x, d),
       z = -d
-    const accent = ctx.color(p.color),
-      frame = ctx.color('navy')
+    const wood = ctx.color('wood'),
+      snow = ctx.color('pineSnow'),
+      line = ctx.color('rope')
     for (const side of [-1, 1]) {
       const px = x + side * half
-      ctx.lit.shape('box', { x: px, y: y - 0.3, z, sx: 0.45, sy: 4.8, sz: 0.45 }, frame)
-      ctx.glow.shape('box', { x: px, y: y - 0.2, z, sx: 0.7, sy: 2.4, sz: 0.75 }, accent)
-      for (let k = 0; k < 6; k++)
-        ctx.glow.shape(
-          'box',
-          { x: px + side * 0.6, y: y + 1.7 + k * 0.43, z, sx: 1.1, sy: 0.43, sz: 0.12 },
-          k % 2 ? ctx.color('white') : accent,
-        )
+      log(ctx.lit, [px, y - 0.3, z], [px, y + 4.2, z], 0.2, wood)
+      log(ctx.lit, [px, y + 2.6, z], [px - side * 1.3, y + 4.0, z], 0.1, ctx.color('woodDark'))
+      ctx.lit.shape('ball:8', { x: px, y: y - 0.1, z, sx: 0.8, sy: 0.35, sz: 0.8 }, snow)
     }
-    ctx.lit.shape('box', { x, y: y + 4.2, z, sx: half * 2 + 0.6, sy: 0.9, sz: 0.4 }, frame)
-    ctx.glow.shape('box', { x, y: y + 4.35, z: z + 0.22, sx: half * 2 - 0.6, sy: 0.5, sz: 0.05 }, accent)
-    ctx.lit.shape('box', { x, y: y + 0.65, z, sx: half * 2, sy: 0.08, sz: 0.08 }, ctx.color('white'))
+    log(ctx.lit, [x - half - 0.6, y + 4, z], [x + half + 0.6, y + 4, z], 0.22, wood)
+    ctx.lit.shape('box', { x, y: y + 4.18, z, sx: half * 2 + 1, sy: 0.16, sz: 0.5 }, snow)
+    for (const side of [-1, 1]) log(ctx.lit, [x + side * 1.6, y + 3.8, z], [x + side * 1.6, y + 3.0, z], 0.02, line)
+    ctx.lit.shape('box', { x, y: y + 2.6, z, sx: 3.8, sy: 0.8, sz: 0.08 }, ctx.color('cream'))
+    ctx.lit.shape('box', { x, y: y + 2.93, z: z + 0.045, sx: 3.8, sy: 0.12, sz: 0.02 }, ctx.color(p.color))
+    log(ctx.lit, [x - half, y + 0.7, z], [x + half, y + 0.7, z], 0.035, line)
   },
-  { half: 6, color: 'orange' },
+  { half: 6, color: 'red' },
 )
 
+// A timber finish arch with a cloth banner and bunting.
 defineProp(
   'finishArch',
   (ctx, p) => {
     const { x, d, half } = p,
       y = ctx.h(x, d),
       z = -d
-    const frame = ctx.color('navy'),
-      a = ctx.color(p.color),
-      b = ctx.color('white')
+    const wood = ctx.color('wood'),
+      snow = ctx.color('pineSnow'),
+      accent = ctx.color(p.color)
     for (const side of [-1, 1]) {
       const px = x + side * half
-      ctx.lit.shape('box', { x: px, y: y - 0.3, z, sx: 0.5, sy: 5.6, sz: 0.5 }, frame)
-      ctx.lit.shape('box', { x: px, y: y - 0.2, z, sx: 0.8, sy: 2.6, sz: 0.8 }, a)
+      log(ctx.lit, [px, y - 0.3, z], [px, y + 5.4, z], 0.24, wood)
+      ctx.lit.shape('ball:8', { x: px, y: y - 0.1, z, sx: 0.9, sy: 0.4, sz: 0.9 }, snow)
     }
-    ctx.lit.shape('box', { x, y: y + 4.3, z, sx: half * 2 + 0.8, sy: 1.3, sz: 0.5 }, frame)
-    for (let i = -half; i < half; i++)
-      for (const row of [0, 1])
-        ctx.glow.shape(
-          'box',
-          { x: x + i + 0.5, y: y + 4.4 + row * 0.55, z: z + 0.27, sx: 1, sy: 0.55, sz: 0.04 },
-          (i + row) % 2 ? b : a,
-        )
-    for (let i = -half; i < half; i += 2)
-      ctx.glow.quad(ctx.ground(x + i, d - 0.3), ctx.ground(x + i + 1, d - 0.3), ctx.ground(x + i + 1, d + 0.3), ctx.ground(x + i, d + 0.3), a)
+    log(ctx.lit, [x - half - 0.5, y + 5.1, z], [x + half + 0.5, y + 5.1, z], 0.26, wood)
+    ctx.lit.shape('box', { x, y: y + 5.32, z, sx: half * 2 + 1, sy: 0.18, sz: 0.56 }, snow)
+    for (const side of [-1, 1]) log(ctx.lit, [x + side * 4.3, y + 4.9, z], [x + side * 4.3, y + 4.3, z], 0.02, ctx.color('rope'))
+    ctx.lit.shape('box', { x, y: y + 3.2, z, sx: 9, sy: 1.1, sz: 0.06 }, ctx.color('cream'))
+    for (const v of [3.24, 4.18]) ctx.lit.shape('box', { x, y: y + v, z: z + 0.04, sx: 9, sy: 0.1, sz: 0.02 }, accent)
+    const flags = ctx.color('bunting')
+    let k = 0
+    for (const side of [-1, 1])
+      rope(ctx.lit, [x + side * half, y + 4.9, z], [x + side * 5, y + 4.6, z], 0.5, ctx.color('rope'), (a, b) =>
+        pennant(ctx.lit, a, (b[0] - a[0]) * 0.6, flags[k++ % flags.length]),
+      )
+    for (let i = -half; i < half; i += 1.4)
+      ctx.lit.quad(ctx.ground(x + i, d - 0.12, 0.05), ctx.ground(x + i + 0.8, d - 0.12, 0.05), ctx.ground(x + i + 0.8, d + 0.12, 0.05), ctx.ground(x + i, d + 0.12, 0.05), accent)
   },
-  { half: 18, color: 'orange' },
+  { half: 18, color: 'red' },
 )
 
+// A roller crest, marked by a soft dotted dye line and two pennant wands.
 defineProp(
   'crestLine',
   (ctx, p) => {
     const { d, half } = p,
       col = ctx.color(p.color)
-    for (let i = -half; i < half; i += 1.25) {
+    for (let i = -half; i < half; i += 1.5) {
       const x = ctx.mid(d) + i
-      ctx.glow.quad(ctx.ground(x, d - 0.45, 0.07), ctx.ground(x + 1, d - 0.45, 0.07), ctx.ground(x + 1, d + 0.45, 0.07), ctx.ground(x, d + 0.45, 0.07), col)
+      ctx.lit.quad(ctx.ground(x, d - 0.25, 0.06), ctx.ground(x + 0.7, d - 0.25, 0.06), ctx.ground(x + 0.7, d + 0.25, 0.06), ctx.ground(x, d + 0.25, 0.06), col)
     }
     for (const side of [-1, 1]) {
       const fx = ctx.mid(d) + side * (half + 1.2),
         y = ctx.h(fx, d)
-      ctx.lit.shape('cyl:6', { x: fx, y, z: -d, sx: 0.06, sy: 2.4, sz: 0.06 }, ctx.color('pole'))
-      ctx.glow.tri([fx, y + 2.35, -d], [fx, y + 1.65, -d], [fx - side * 1.1, y + 2, -d], col)
+      ctx.lit.shape('cyl:5', { x: fx, y: y - 0.1, z: -d, sx: 0.04, sy: 2.3, sz: 0.04 }, ctx.color('pole'))
+      ctx.glow.tri([fx, y + 2.15, -d], [fx, y + 1.6, -d], [fx - side * 0.7, y + 1.88, -d], col)
     }
   },
-  { half: 17, color: 'teal' },
+  { half: 17, color: 'sage' },
 )
