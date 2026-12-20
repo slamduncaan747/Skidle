@@ -1,4 +1,4 @@
-export function createSnow(scene, { getTerrainHeight }) {
+export function createSnow(scene, { getTerrainHeight }, trailColor = 0x94a3b8) {
   const MAX_TRAIL_SEGS = 420
   const trailPositions = new Float32Array(MAX_TRAIL_SEGS * 4 * 3) // 2 lines * 2 verts * 3 coords
   const trailGeo = new THREE.BufferGeometry()
@@ -7,7 +7,7 @@ export function createSnow(scene, { getTerrainHeight }) {
     new THREE.BufferAttribute(trailPositions, 3),
   )
   const trailMat = new THREE.LineBasicMaterial({
-    color: 0x94a3b8,
+    color: trailColor,
     transparent: true,
     opacity: 0.55,
   })
