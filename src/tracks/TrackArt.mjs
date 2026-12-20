@@ -21,9 +21,19 @@ export function trackArt(level) {
       put({ prop: 'slalomGate', d: -g.z, x: ring.x - ring.r - 2.3, side: 'LEFT', color })
       put({ prop: 'slalomGate', d: -g.z, x: ring.x + ring.r + 2.3, side: 'RIGHT', color })
     }
+  // Bonus gates are wooden posts strung with bunting.
+  for (const b of level.bonus) put({ prop: 'ringArch', d: b.d, x: b.x, r: b.r })
   for (const j of level.jumps) {
     const l = lanes.find((l) => l.id === j.lane)
-    put({ prop: 'jumpRamp', d: j.d, path: l.path, half: Math.round(halfAt(l, j.d)), paint: 'lip', line: 'pineSnow' })
+    const path = j.offset ? l.path.map(([d, x]) => [d, x + j.offset]) : l.path
+    const half = Math.round(j.width ?? halfAt(l, j.d))
+    if (j.kind === 'drop') {
+      // A cliff band: boulders frame the lip and spill down the face.
+      for (const side of [-1, 1])
+        for (let k = 0; k < 3; k++)
+          put({ prop: 'rock', d: j.d + 1 + k * 1.5, x: laneX(l, j.d) + j.offset + side * (half + 1.5 + k * 1.2), s: 1.6 - k * 0.3 })
+      put({ prop: 'jumpRamp', d: j.d, path, half, length: 6 })
+    } else put({ prop: 'jumpRamp', d: j.d, path, half })
     if (j.gap) {
       // Red marker poles either side of the landing show how far to fly.
       const land = j.d + j.gap
@@ -33,6 +43,15 @@ export function trackArt(level) {
   }
   for (const t of level.trees) put({ prop: 'pine', d: -t.z, x: t.x, h: 7 + rand() * 3 })
   for (const d of level.rollers) put({ prop: 'crestLine', d, x: center(d), half: halfAt(main, d) })
+  // Snow caves: a run of ice arches over a lane.
+  for (const [from, to, id = 'main'] of def.tunnels || []) {
+    const l = lanes.find((l) => l.id === id)
+    for (let d = from; d <= to; d += 3) put({ prop: 'tunnelArch', d, x: laneX(l, d), r: halfAt(l, d) + 1.2 })
+  }
+  for (const [d, offset = 30, ry = 0] of def.cabins || []) {
+    const x = center(d) + offset
+    if (edgeDistance(x, d) > 6) put({ prop: 'cabin', d, x, ry, s: 1.1 })
+  }
 
   // Piste poles along every lane edge. Skip any
   // stretch that runs through another lane, so branch mouths stay open.
@@ -63,9 +82,11 @@ export function trackArt(level) {
   }
 
   // Bends on the main lane get chevrons on the outside of the turn.
-  for (let d = 30; d < length - 20; d += 14)
+  let lastSign = -99
+  for (let d = 30; d < length - 20; d += 7)
     for (const side of [-1, 1])
-      if (side * (center(d + 25) - center(d)) < -4) {
+      if (side * (center(d + 25) - center(d)) < -7 && d - lastSign > 30) {
+        lastSign = d
         const x = center(d) + side * (halfAt(main, d) + 2.2)
         if (edgeDistance(x, d) > 1) put({ prop: 'chevronSign', d, x, dir: -side, color: 'orange' })
       }
@@ -77,8 +98,10 @@ export function trackArt(level) {
       const out = edgeDistance(x, d)
       if (out < 3.5) continue
       const r = rand()
-      if (r < 0.12) put({ prop: 'rock', d, x, s: 0.6 + rand() * 1.1 })
-      else if (r < 0.12 + (def.forest ?? 0.6)) put({ prop: 'pine', d, x, h: 6 + rand() * 9 + Math.min(out, 20) * 0.2 })
+      if (r < 0.03 && out > 5 && out < 14) put({ prop: 'spire', d, x, size: 7 + rand() * 4, width: 2.6 + rand() })
+      else if (r < 0.06) put({ prop: 'bush', d, x, s: 0.8 + rand() * 0.8 })
+      else if (r < 0.14) put({ prop: 'rock', d, x, s: 0.6 + rand() * 1.1 })
+      else if (r < 0.14 + (def.forest ?? 0.6)) put({ prop: 'pine', d, x, h: 6 + rand() * 9 + Math.min(out, 20) * 0.2 })
     }
   }
   return {
