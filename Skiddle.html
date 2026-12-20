@@ -129,6 +129,54 @@ b {
   margin-left: 10px;
   font-size: 23px;
 }
+#launch {
+  display: flex;
+  gap: 8px;
+}
+#rider {
+  flex: 0 0 auto;
+  font-size: 15px;
+}
+#rider[aria-pressed="true"] {
+  background: #133451;
+  color: white;
+}
+#locker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 6px;
+  margin-bottom: 10px;
+  background: #ffffffd9;
+  border-radius: 15px;
+  box-shadow: 0 4px 20px #20486a20;
+}
+.pick {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+}
+.pick div {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pick button {
+  padding: 6px 10px;
+  box-shadow: none;
+  background: #e8f4fc;
+}
+.swatch::before {
+  content: "";
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: -1px;
+  background: var(--swatch);
+  box-shadow: 0 0 0 1px #10203844;
+}
 #best {
   margin-top: 14px;
   font-size: 13px;
@@ -593,7 +641,8 @@ em {
         <button id="full">Sunridge <small>1,120 m</small></button
         ><button id="short">Sprint <small>400 m</small></button>
       </div>
-      <button class="go" id="start">Race <b>→</b></button>
+      <div id="locker" hidden></div>
+      <div id="launch"><button id="rider" aria-pressed="false">Skier</button><button class="go" id="start">Race <b>→</b></button></div>
       <div id="best"></div>
     </section>
   </main>
@@ -1524,6 +1573,7 @@ class Run {
         p.x = t.x + Math.sign(p.x - t.x || 1) * (t.r + 0.55)
         p.speed = Math.max(3.5, p.speed * 0.65)
         events.message = 'Tree graze'
+        events.graze = true
       }
     }
     if (c.pads) {
@@ -1559,6 +1609,7 @@ class Run {
             this.hit.add('spire')
             p.speed *= 0.65
             events.message = 'Spire graze'
+            events.graze = true
           }
         }
       }
@@ -2857,163 +2908,746 @@ function withAlpha(hex, alpha) {
 }
 
 
-function createSkierMesh(scene, isGhost = false) {
-  const root = new THREE.Group()
-  const leanGroup = new THREE.Group()
-  const bodyGroup = new THREE.Group()
-  root.add(leanGroup)
-  leanGroup.add(bodyGroup)
+// Part catalogue for the skier rig. Each builder returns an Object3D in its socket's space.
+// Sockets: head (head centre), chest (lower spine), back (chest space), ski (per side), pole (per hand).
 
-  const gOpts = isGhost
-    ? { color: 0x38bdf8, transparent: true, opacity: 0.38, roughness: 0.2 }
-    : null
-  const skiMat = new THREE.MeshStandardMaterial(
-    gOpts || { color: 0x0f172a, roughness: 0.3 },
-  )
-  const bootMat = new THREE.MeshStandardMaterial(
-    gOpts || { color: 0x1e293b, roughness: 0.5 },
-  )
-  const pantsMat = new THREE.MeshStandardMaterial(
-    gOpts || { color: 0x1e293b, roughness: 0.7 },
-  )
-  const jacketMat = new THREE.MeshStandardMaterial(
-    gOpts || { color: 0xff5315, emissive: 0x3d0901, roughness: 0.45 },
-  )
-  const helmetMat = new THREE.MeshStandardMaterial(
-    gOpts || { color: 0x172a48, roughness: 0.25 },
-  )
-  const visorMat = new THREE.MeshStandardMaterial(
-    gOpts || { color: 0x0284c7, roughness: 0.1, metalness: 0.6 },
-  )
-  const poleMat = new THREE.MeshStandardMaterial(
-    gOpts || { color: 0xcbd5e1, roughness: 0.4 },
-  )
+function partBox(w, h, d, mat, x = 0, y = 0, z = 0) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat)
+  mesh.position.set(x, y, z)
+  return mesh
+}
+function partGroup(...children) {
+  const g = new THREE.Group()
+  if (children.length) g.add(...children)
+  return g
+}
 
-  // Twin Skis (oriented along Z)
-  const skiGeo = new THREE.BoxGeometry(0.13, 0.05, 1.85)
-  const skiL = new THREE.Mesh(skiGeo, skiMat)
-  skiL.position.set(-0.24, 0.04, 0)
-  skiL.castShadow = !isGhost
-  root.add(skiL)
-  const skiR = new THREE.Mesh(skiGeo, skiMat)
-  skiR.position.set(0.24, 0.04, 0)
-  skiR.castShadow = !isGhost
-  root.add(skiR)
+function bibTexture(n, colors) {
+  const c = document.createElement('canvas')
+  c.width = 64
+  c.height = 48
+  const g = c.getContext('2d')
+  g.fillStyle = '#f8fafc'
+  g.fillRect(0, 0, 64, 48)
+  g.fillStyle = colors.jacket
+  g.fillRect(0, 0, 64, 7)
+  g.fillStyle = '#0f172a'
+  g.font = 'bold 32px sans-serif'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText(String(n), 32, 28)
+  return new THREE.CanvasTexture(c)
+}
 
-  // Boots & Legs
-  const legs = [-1, 1].map((side) => {
-    const shin = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.114, 0.099, 0.39, 8),
-      pantsMat,
-    )
-    const thigh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.143, 0.113, 0.43, 8),
-      pantsMat,
-    )
-    leanGroup.add(shin, thigh)
-    return { side, shin, thigh }
-  })
-  function flex(amount) {
-    for (const { side, shin, thigh } of legs) {
-      const angle = 0.42 + amount * 0.33
-      shin.rotation.x = -angle
-      thigh.rotation.x = angle
-      shin.position.set(
-        side * 0.225,
-        0.16 + 0.195 * Math.cos(angle),
-        -0.195 * Math.sin(angle),
+const riderParts = {
+  headwear: {
+    helmet: (m) => {
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.255, 14, 10), m.helmet)
+      shell.scale.set(1, 0.95, 1.06)
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.258, 0.258, 0.06, 18), m.accent)
+      band.position.y = 0.005
+      return partGroup(shell, band)
+    },
+    beanie: (m) => {
+      const cap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.25, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        m.helmet,
       )
-      thigh.position.set(
-        side * 0.2,
-        0.16 + 0.59 * Math.cos(angle),
-        -0.19 * Math.sin(angle),
+      cap.position.y = 0.02
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.08, 16), m.accent)
+      cuff.position.y = 0.02
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), m.accent)
+      pom.position.y = 0.29
+      return partGroup(cap, cuff, pom)
+    },
+    flaps: (m) => {
+      const g = riderParts.headwear.helmet(m)
+      for (const side of [-1, 1]) g.add(partBox(0.05, 0.18, 0.14, m.accent, side * 0.24, -0.1, 0.01))
+      return g
+    },
+  },
+  eyewear: {
+    goggles: (m) => {
+      const lens = partBox(0.34, 0.12, 0.08, m.lens, 0, 0.01, -0.22)
+      const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.262, 0.262, 0.07, 18), m.gloves)
+      strap.position.y = 0.01
+      return partGroup(lens, strap)
+    },
+    visor: (m) => {
+      const shield = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.27, 0.27, 0.17, 16, 1, true, Math.PI * 0.68, Math.PI * 0.64),
+        m.lens,
+      )
+      shield.position.y = -0.01
+      return partGroup(shield)
+    },
+    none: () => partGroup(),
+  },
+  top: {
+    jacket: (m) =>
+      partGroup(
+        partBox(0.62, 0.74, 0.36, m.jacket, 0, 0.24, 0.02),
+        partBox(0.63, 0.095, 0.375, m.accent, 0, 0.42, 0.02),
+        partBox(0.35, 0.23, 0.06, m.helmet, 0, 0.2, 0.215),
+      ),
+    suit: (m) =>
+      partGroup(
+        partBox(0.54, 0.72, 0.32, m.jacket, 0, 0.24, 0.02),
+        partBox(0.04, 0.72, 0.33, m.accent, -0.26, 0.24, 0.02),
+        partBox(0.04, 0.72, 0.33, m.accent, 0.26, 0.24, 0.02),
+      ),
+    vest: (m) =>
+      partGroup(
+        partBox(0.56, 0.74, 0.32, m.accent, 0, 0.24, 0.02),
+        partBox(0.6, 0.5, 0.36, m.jacket, 0, 0.32, 0.02),
+      ),
+  },
+  back: {
+    pack: (m) =>
+      partGroup(
+        partBox(0.41, 0.48, 0.18, m.helmet, 0, 0.27, 0.27),
+        partBox(0.13, 0.048, 0.04, m.accent, 0, 0.42, 0.37),
+      ),
+    scarf: (m) => {
+      const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.1, 12), m.accent)
+      wrap.position.set(0, 0.64, 0.01)
+      const tail = partBox(0.1, 0.42, 0.03, m.accent, 0.08, 0.47, 0.3)
+      tail.rotation.x = -0.9 // hangs from the neck and trails back
+      return partGroup(wrap, tail)
+    },
+    none: () => partGroup(),
+  },
+  skis: {
+    race: (m) => {
+      const base = partBox(0.11, 0.045, 1.85, m.skis, 0, 0.02, 0)
+      const tip = partBox(0.11, 0.04, 0.22, m.skis, 0, 0.06, -1.0)
+      tip.rotation.x = 0.4
+      return partGroup(base, tip)
+    },
+    twin: (m) => {
+      const g = partGroup(partBox(0.13, 0.045, 1.7, m.skis, 0, 0.02, 0), partBox(0.06, 0.05, 1.2, m.accent, 0, 0.03, 0))
+      for (const end of [-1, 1]) {
+        const tip = partBox(0.13, 0.04, 0.24, m.skis, 0, 0.07, end * 0.94)
+        tip.rotation.x = -end * 0.45
+        g.add(tip)
+      }
+      return g
+    },
+    powder: (m) => {
+      const base = partBox(0.2, 0.05, 1.75, m.skis, 0, 0.02, 0)
+      const tip = partBox(0.2, 0.045, 0.32, m.skis, 0, 0.09, -0.98)
+      tip.rotation.x = 0.55
+      return partGroup(base, tip)
+    },
+  },
+  poles: {
+    standard: (m) => {
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 1.18, 6), m.poles)
+      shaft.position.y = -0.56
+      const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.012, 8), m.gloves)
+      basket.position.y = -1.04
+      return partGroup(shaft, basket)
+    },
+    none: () => partGroup(),
+  },
+  // Race number plates on the chest and back. depth is the torso depth of the chosen top.
+  bib: (n, colors, depth) => {
+    const mat = new THREE.MeshBasicMaterial({ map: bibTexture(n, colors) })
+    const g = partGroup()
+    for (const side of [-1, 1]) {
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.19), mat)
+      plate.position.set(0, 0.2, 0.02 + side * (depth / 2 + 0.004))
+      plate.rotation.y = side < 0 ? Math.PI : 0
+      g.add(plate)
+    }
+    return g
+  },
+  torsoDepth: { jacket: 0.36, suit: 0.32, vest: 0.36 },
+}
+
+
+// Pure pose maths for the skier rig. No Three.js here so it runs under Node tests.
+// Root space: metres, +Y up, the rider faces -Z (downhill), +X is the rider's right.
+
+const riderBody = Object.freeze({
+  thigh: 0.46,
+  shin: 0.45,
+  upperArm: 0.31,
+  forearm: 0.3,
+  hipX: 0.12, // hip joints either side of the pelvis
+  footY: 0.2, // ankle height above the ski base
+  stanceX: 0.22, // ski centre either side of the root
+  standY: 0.98, // relaxed hip height
+  shoulder: [0.31, 0.47, 0.01], // in chest space, X mirrored per side
+  head: [0, 0.79, -0.03],
+})
+
+// Two-bone solve. Returns the middle joint and the reachable end point.
+function solveLimb(a, b, from, to, hint) {
+  const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]
+  let len = Math.hypot(d[0], d[1], d[2]) || 1e-6
+  const dir = d.map((v) => v / len)
+  len = Math.min((a + b) * 0.999, Math.max(Math.abs(a - b) + 1e-4, len))
+  const cos = Math.min(1, Math.max(-1, (a * a + len * len - b * b) / (2 * a * len)))
+  const along = a * cos,
+    out = a * Math.sqrt(1 - cos * cos)
+  const dot = hint[0] * dir[0] + hint[1] * dir[1] + hint[2] * dir[2]
+  let bend = [hint[0] - dir[0] * dot, hint[1] - dir[1] * dot, hint[2] - dir[2] * dot]
+  const bl = Math.hypot(bend[0], bend[1], bend[2])
+  bend = bl < 1e-6 ? [0, 0, -1] : bend.map((v) => v / bl)
+  const mid = [0, 1, 2].map((i) => from[i] + dir[i] * along + bend[i] * out)
+  const end = [0, 1, 2].map((i) => from[i] + dir[i] * len)
+  return { mid, end, reach: len }
+}
+
+function newPoseMemory() {
+  return {
+    t: 0,
+    brake: 0,
+    air: 0,
+    tuck: 0,
+    lean: 0,
+    slip: 0,
+    grounded: true,
+    vy: 0,
+    land: 0,
+    landT: 9,
+    leanSide: 0,
+    plantSide: 0,
+    plantT: 9,
+    bobT: 9,
+    boostT: 9,
+    stumbleT: 9,
+    stumbleSide: 1,
+    finishT: 0,
+  }
+}
+
+const poseEase = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt))
+const poseMix = (a, b, t) => a + (b - a) * t
+const poseBump = (t, length) => (t < length ? Math.sin((Math.PI * t) / length) : 0)
+
+/**
+ * player: SkiController state (or a ghost echo with fewer fields).
+ * cues: one frame of events { rebound, boost, graze }.
+ * phase: 'ready' | 'push' | 'race' | 'finish'.
+ * m: memory from newPoseMemory(), updated in place.
+ */
+function riderPose(player, cues = {}, phase = 'race', m, dt = 1 / 60) {
+  const p = player
+  m.t += dt
+  const grounded = p.grounded !== false
+  if (!m.grounded && grounded && phase !== 'ready') {
+    m.land = Math.min(1, Math.max(0.25, -m.vy / 7))
+    m.landT = 0
+  }
+  m.grounded = grounded
+  m.vy = p.vy ?? 0
+  m.landT += dt
+  m.plantT += dt
+  m.bobT += dt
+  m.boostT += dt
+  m.stumbleT += dt
+  m.finishT = phase === 'finish' ? m.finishT + dt : 0
+  if (cues.rebound) m.bobT = 0
+  if (cues.boost) m.boostT = 0
+  if (cues.graze) {
+    m.stumbleT = 0
+    m.stumbleSide = Math.sign(p.edgeLean || 1)
+  }
+
+  m.brake = poseEase(m.brake, p.braking && grounded ? 1 : 0, 10, dt)
+  m.air = poseEase(m.air, grounded ? 0 : 1, grounded ? 14 : 7, dt)
+  m.tuck = p.crouch ?? 0
+  m.lean = p.edgeLean ?? 0
+  m.slip = poseEase(m.slip, p.slip ?? 0, 12, dt)
+
+  // A pole plant on the new inside hand each time the lean swaps side.
+  const leanSide = Math.abs(m.lean) > 0.14 ? Math.sign(m.lean) : 0
+  if (leanSide && leanSide !== m.leanSide) {
+    if (m.leanSide && grounded && (p.speed ?? 10) > 7 && m.tuck < 0.5) {
+      m.plantSide = -leanSide // negative lean is a right turn, so the right hand plants
+      m.plantT = 0
+    }
+    m.leanSide = leanSide
+  }
+
+  const tuck = m.tuck,
+    brake = m.brake,
+    air = m.air
+  const land = m.land * poseBump(m.landT, 0.32)
+  const bob = poseBump(m.bobT, 0.3)
+  const lunge = poseBump(m.boostT, 0.5)
+  const stumble = poseBump(m.stumbleT, 0.45)
+  const fin = Math.min(1, m.finishT / 0.6)
+  const speed = p.speed ?? 15
+  const powder = p.surface === 'POWDER' && grounded ? 1 : 0
+  const ice = p.surface === 'ICE' && grounded ? 1 : 0
+  const pushT = phase === 'push' ? m.t % 0.75 : 0
+  const pushing = phase === 'push' ? 1 : 0
+  const ready = phase === 'ready' ? 1 : 0
+
+  // Lower body
+  let hipsY =
+    riderBody.standY -
+    tuck * 0.3 -
+    brake * 0.08 -
+    land * 0.26 -
+    air * 0.12 -
+    Math.abs(m.lean) * 0.1 +
+    bob * 0.06 +
+    powder * Math.sin(m.t * 9) * 0.02 -
+    pushing * poseBump(pushT, 0.75) * 0.1
+  hipsY = poseMix(hipsY, riderBody.standY + 0.02, fin)
+  const hipsZ = tuck * 0.07 + brake * 0.12 + land * 0.05
+  const lean = m.lean * (1 - fin)
+  const wedge = brake * (1 - air)
+  const chatter = ice * Math.min(1, Math.abs(m.slip) * 8) * Math.sin(m.t * 57) * 0.04
+  const skiY = -powder * 0.06 + air * 0.18
+  const skis = {}
+  for (const [k, side] of [
+    ['L', -1],
+    ['R', 1],
+  ])
+    skis[k] = {
+      x: side * (riderBody.stanceX + wedge * 0.14 - air * 0.03),
+      y: skiY,
+      z: 0,
+      yaw: side * 0.3 * wedge + m.slip * 0.15 * (1 - air),
+      roll: lean * 0.85 + side * wedge * 0.22 + chatter,
+    }
+
+  // Upper body. Negative rx bends forward.
+  const spine = {
+    rx: -(
+      0.12 +
+      tuck * 0.95 +
+      brake * 0.12 +
+      land * 0.35 +
+      air * 0.15 +
+      lunge * 0.22 +
+      pushing * poseBump(pushT, 0.75) * 0.55
+    ),
+    ry: -m.slip * 0.6,
+    rz: -lean * 0.5 + stumble * m.stumbleSide * 0.35,
+  }
+  spine.rx = poseMix(spine.rx, 0.05, fin) + ready * 0.08
+  const head = {
+    rx: -spine.rx * 0.75,
+    ry: m.slip * 0.45 - lean * 0.35 + stumble * 0.25,
+  }
+
+  // Hands in chest space, poles as world pitch (+ tips forward, - tips back).
+  const pull = Math.min(1, Math.max(0, (speed - 15) / 25)) * (1 - tuck)
+  const hands = {},
+    poles = {}
+  for (const [k, side] of [
+    ['L', -1],
+    ['R', 1],
+  ]) {
+    let h = [side * (0.42 - pull * 0.06), 0.1, -0.3 + pull * 0.03]
+    let pole = -0.6
+    const blend = (to, toPole, w) => {
+      h = h.map((v, i) => poseMix(v, to[i], w))
+      pole = poseMix(pole, toPole, w)
+    }
+    blend([side * 0.13, 0.24, -0.4], -1.75, tuck)
+    blend([side * 0.56, 0.15, -0.22], -0.35, brake)
+    blend([side * 0.64, 0.4, -0.12], -0.95, air)
+    if (m.plantSide === side) blend([side * 0.4, 0.06, -0.5], 0.28, poseBump(m.plantT, 0.42))
+    if (pushing) {
+      const s = pushT / 0.75
+      blend(
+        [side * 0.36, poseMix(0.35, -0.12, s), poseMix(-0.48, 0.22, s)],
+        poseMix(0.3, -1.25, s),
+        1,
       )
     }
+    if (ready) blend([side * 0.4, 0.06, -0.36], 0.1, 1)
+    blend([side * (0.6 + stumble * 0.2), 0.45 + stumble * 0.2, -0.1], -1.1, stumble * 0.8)
+    blend([side * 0.34, 1.05, -0.08], -3.05, fin)
+    hands[k] = h
+    poles[k] = pole - spine.rx // relative to the chest
   }
-  const bootGeo = new THREE.BoxGeometry(0.16, 0.22, 0.34)
-  const bootL = new THREE.Mesh(bootGeo, bootMat)
-  bootL.position.set(-0.24, 0.14, 0)
-  root.add(bootL)
-  const bootR = new THREE.Mesh(bootGeo, bootMat)
-  bootR.position.set(0.24, 0.14, 0)
-  root.add(bootR)
 
-  // Torso (Bright Orange Alpine Jacket)
-  const torso = new THREE.Mesh(
-    new THREE.BoxGeometry(0.62, 0.74, 0.36),
-    jacketMat,
-  )
-  torso.position.set(0, 1.18, 0.02)
-  torso.castShadow = !isGhost
-  bodyGroup.add(torso)
-
-  // Helmet & Goggles (facing -Z downhill)
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), helmetMat)
-  head.position.set(0, 1.74, -0.03)
-  head.castShadow = !isGhost
-  bodyGroup.add(head)
-  const visor = new THREE.Mesh(
-    new THREE.BoxGeometry(0.36, 0.13, 0.15),
-    visorMat,
-  )
-  visor.position.set(0, 1.75, -0.22)
-  bodyGroup.add(visor)
-
-  // Ski Poles (angled back toward +Z)
-  const poleGeo = new THREE.CylinderGeometry(0.02, 0.02, 1.25, 6)
-  const poleL = new THREE.Mesh(poleGeo, poleMat)
-  poleL.position.set(-0.48, 0.78, 0.24)
-  poleL.rotation.x = 0.55
-  bodyGroup.add(poleL)
-  const poleR = new THREE.Mesh(poleGeo, poleMat)
-  poleR.position.set(0.48, 0.78, 0.24)
-  poleR.rotation.x = 0.55
-  bodyGroup.add(poleR)
-
-  for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.115, 0.095, 0.54, 8),
-      jacketMat,
-    )
-    arm.position.set(side * 0.39, 1.23, 0)
-    arm.rotation.z = side * 0.36
-    bodyGroup.add(arm)
-    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.112, 8, 6), bootMat)
-    glove.position.set(side * 0.48, 0.99, -0.025)
-    bodyGroup.add(glove)
+  return {
+    hips: { y: hipsY, z: hipsZ },
+    lean,
+    spine,
+    head,
+    hands,
+    poles,
+    skis,
+    state:
+      phase === 'finish'
+        ? 'finish'
+        : phase === 'ready' || phase === 'push'
+          ? phase
+          : !grounded
+            ? 'air'
+            : m.landT < 0.32
+              ? 'land'
+              : m.stumbleT < 0.45
+                ? 'stumble'
+                : 'skiing',
   }
-  const stripe = new THREE.Mesh(
-    new THREE.BoxGeometry(0.63, 0.095, 0.375),
-    isGhost ? helmetMat : new THREE.MeshBasicMaterial({ color: 0xffedc4 }),
+}
+
+// Joint positions in root space, shared by the renderer and the tests.
+function hipPoint(pose, side) {
+  const x = side * riderBody.hipX,
+    y = pose.hips.y,
+    c = Math.cos(pose.lean),
+    s = Math.sin(pose.lean)
+  return [x * c - y * s, x * s + y * c, pose.hips.z]
+}
+
+function footPoint(ski) {
+  const fx = -riderBody.footY * Math.sin(ski.roll),
+    fy = riderBody.footY * Math.cos(ski.roll)
+  return [
+    ski.x + fx * Math.cos(ski.yaw),
+    ski.y + fy,
+    ski.z - fx * Math.sin(ski.yaw),
+  ]
+}
+
+function legChain(pose, side) {
+  const ski = pose.skis[side < 0 ? 'L' : 'R']
+  const hip = hipPoint(pose, side)
+  const { mid, end } = solveLimb(
+    riderBody.thigh,
+    riderBody.shin,
+    hip,
+    footPoint(ski),
+    [side * 0.15, 0, -1],
   )
-  stripe.position.set(0, 1.36, 0.02)
-  bodyGroup.add(stripe)
-  const band = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.246, 0.246, 0.064, 16),
-    stripe.material,
+  return { hip, knee: mid, ankle: end }
+}
+
+function armChain(pose, side) {
+  const [sx, sy, sz] = riderBody.shoulder
+  const shoulder = [side * sx, sy, sz]
+  const { mid, end } = solveLimb(
+    riderBody.upperArm,
+    riderBody.forearm,
+    shoulder,
+    pose.hands[side < 0 ? 'L' : 'R'],
+    [side * 0.8, -0.35, 0.6],
   )
-  band.position.set(0, 1.742, -0.03)
-  bodyGroup.add(band)
-  const bag = new THREE.Mesh(
-    new THREE.BoxGeometry(0.41, 0.48, 0.178),
-    helmetMat,
-  )
-  bag.position.set(0, 1.215, 0.25)
-  bodyGroup.add(bag)
-  const pocket = new THREE.Mesh(
-    new THREE.BoxGeometry(0.348, 0.23, 0.08),
-    isGhost ? helmetMat : new THREE.MeshStandardMaterial({ color: 0x265374 }),
-  )
-  pocket.position.set(0, 1.132, 0.344)
-  bodyGroup.add(pocket)
-  const patch = new THREE.Mesh(
-    new THREE.BoxGeometry(0.13, 0.048, 0.04),
-    stripe.material,
-  )
-  patch.position.set(0, 1.333, 0.34)
-  bodyGroup.add(patch)
-  scene.add(root)
-  return { root, leanGroup, bodyGroup, flex }
+  return { shoulder, elbow: mid, hand: end }
+}
+
+
+// Cosmetic loadouts. Plain JSON so they can be saved, shared or authored by tools.
+
+const loadoutSlots = Object.freeze({
+  headwear: ['helmet', 'beanie', 'flaps'],
+  eyewear: ['goggles', 'visor', 'none'],
+  top: ['jacket', 'suit', 'vest'],
+  back: ['pack', 'scarf', 'none'],
+  skis: ['race', 'twin', 'powder'],
+  poles: ['standard', 'none'],
+})
+
+const loadoutColors = Object.freeze([
+  'jacket',
+  'accent',
+  'pants',
+  'helmet',
+  'lens',
+  'gloves',
+  'boots',
+  'skis',
+  'poles',
+])
+
+// Swatches offered by the locker, per colour slot group.
+const loadoutSwatches = Object.freeze({
+  jacket: ['#ff5315', '#e11d48', '#facc15', '#22c55e', '#0ea5e9', '#7c3aed', '#f8fafc', '#111827'],
+  pants: ['#1e293b', '#0f172a', '#334155', '#7c2d12', '#1d4ed8', '#e2e8f0'],
+  helmet: ['#172a48', '#f8fafc', '#111827', '#dc2626', '#f59e0b', '#10b981'],
+  skis: ['#0f172a', '#ef4444', '#f8fafc', '#38bdf8', '#a3e635', '#f472b6'],
+})
+
+const loadoutPresets = Object.freeze({
+  summit: {
+    name: 'Summit',
+    colors: {
+      jacket: '#ff5315',
+      accent: '#ffedc4',
+      pants: '#1e293b',
+      helmet: '#172a48',
+      lens: '#0284c7',
+      gloves: '#1e293b',
+      boots: '#1e293b',
+      skis: '#0f172a',
+      poles: '#cbd5e1',
+    },
+    parts: { headwear: 'helmet', eyewear: 'goggles', top: 'jacket', back: 'pack', skis: 'race', poles: 'standard' },
+    bib: 0,
+  },
+  racer: {
+    name: 'Racer',
+    colors: {
+      jacket: '#e11d48',
+      accent: '#f8fafc',
+      pants: '#e11d48',
+      helmet: '#f8fafc',
+      lens: '#f59e0b',
+      gloves: '#111827',
+      boots: '#f8fafc',
+      skis: '#ef4444',
+      poles: '#111827',
+    },
+    parts: { headwear: 'helmet', eyewear: 'visor', top: 'suit', back: 'none', skis: 'race', poles: 'standard' },
+    bib: 7,
+  },
+  glade: {
+    name: 'Glade',
+    colors: {
+      jacket: '#22c55e',
+      accent: '#facc15',
+      pants: '#334155',
+      helmet: '#f59e0b',
+      lens: '#7c3aed',
+      gloves: '#facc15',
+      boots: '#334155',
+      skis: '#a3e635',
+      poles: '#f8fafc',
+    },
+    parts: { headwear: 'beanie', eyewear: 'goggles', top: 'vest', back: 'scarf', skis: 'powder', poles: 'standard' },
+    bib: 0,
+  },
+})
+
+const loadoutHex = /^#[0-9a-f]{6}$/i
+
+// Fill gaps and drop unknown values so old or hand-edited loadouts never break the rig.
+function normalizeLoadout(raw) {
+  const base = loadoutPresets.summit
+  const src = raw && typeof raw === 'object' ? raw : {}
+  const colors = {},
+    parts = {}
+  for (const k of loadoutColors) {
+    const v = src.colors?.[k]
+    colors[k] = typeof v === 'string' && loadoutHex.test(v) ? v.toLowerCase() : base.colors[k]
+  }
+  for (const [k, options] of Object.entries(loadoutSlots)) {
+    const v = src.parts?.[k]
+    parts[k] = options.includes(v) ? v : base.parts[k]
+  }
+  const bib = Number.isInteger(src.bib) && src.bib >= 0 && src.bib <= 99 ? src.bib : 0
+  return { version: 1, colors, parts, bib }
+}
+
+function cycleLoadoutPart(loadout, slot, step = 1) {
+  const options = loadoutSlots[slot]
+  const i = options.indexOf(loadout.parts[slot])
+  const next = options[(i + step + options.length) % options.length]
+  return normalizeLoadout({ ...loadout, parts: { ...loadout.parts, [slot]: next } })
+}
+
+const loadoutKey = 'skiddle.v1.loadout'
+function readLoadout(storage) {
+  try {
+    return normalizeLoadout(JSON.parse(storage.getItem(loadoutKey)))
+  } catch {
+    return normalizeLoadout(null)
+  }
+}
+function writeLoadout(storage, loadout) {
+  try {
+    storage.setItem(loadoutKey, JSON.stringify(normalizeLoadout(loadout)))
+  } catch {}
+}
+
+
+
+
+
+
+const rigUp = new THREE.Vector3(0, 1, 0)
+const rigA = new THREE.Vector3(),
+  rigB = new THREE.Vector3()
+
+function rigMaterials(colors, ghost) {
+  const mats = {}
+  if (ghost) {
+    const glass = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.38,
+      roughness: 0.2,
+    })
+    for (const k of Object.keys(colors)) mats[k] = glass
+    return mats
+  }
+  for (const [k, hex] of Object.entries(colors)) {
+    const opts = { color: new THREE.Color(hex), roughness: 0.5 }
+    if (k === 'jacket') Object.assign(opts, { roughness: 0.45, emissive: new THREE.Color(hex).multiplyScalar(0.12) })
+    if (k === 'lens') Object.assign(opts, { roughness: 0.1, metalness: 0.6 })
+    if (k === 'skis' || k === 'helmet') opts.roughness = 0.28
+    mats[k] = new THREE.MeshStandardMaterial(opts)
+  }
+  return mats
+}
+
+// A unit-height cylinder stretched between two joints each frame.
+function rigLimb(rTop, rBottom, mat) {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBottom, 1, 8), mat)
+  mesh.userData.overlap = Math.min(rTop, rBottom)
+  return mesh
+}
+function placeLimb(mesh, from, to) {
+  rigA.fromArray(from)
+  rigB.fromArray(to).sub(rigA)
+  const len = rigB.length()
+  mesh.position.copy(rigA).addScaledVector(rigB, 0.5)
+  mesh.quaternion.setFromUnitVectors(rigUp, rigB.normalize())
+  mesh.scale.set(1, len + mesh.userData.overlap, 1)
+}
+
+function disposeTree(obj) {
+  obj.traverse((o) => {
+    if (o.geometry) o.geometry.dispose()
+    if (o.material?.map) o.material.map.dispose()
+  })
+}
+
+/**
+ * Joint hierarchy:
+ * root → ski.L/R (boots + skis), lean → hips → chest → head, back, arms, hands → poles.
+ * Thighs and shins live in root space and are solved from hip to ankle each frame.
+ */
+function buildRig(loadoutInput, { ghost = false } = {}) {
+  const root = new THREE.Group()
+  root.name = 'rider'
+  const joints = {}
+  const join = (name, parent) => {
+    const g = new THREE.Group()
+    g.name = name
+    parent.add(g)
+    joints[name] = g
+    return g
+  }
+  join('ski.L', root).rotation.order = 'YZX'
+  join('ski.R', root).rotation.order = 'YZX'
+  const lean = join('lean', root)
+  const hips = join('hips', lean)
+  const chest = join('chest', hips)
+  chest.rotation.order = 'YXZ'
+  const head = join('head', chest)
+  head.position.fromArray(riderBody.head)
+  head.rotation.order = 'YXZ'
+  for (const k of ['L', 'R']) {
+    join('hand.' + k, chest)
+    join('pole.' + k, joints['hand.' + k])
+  }
+  const dressing = new THREE.Group() // everything that changes with the loadout
+  root.add(dressing)
+
+  let limbs = null,
+    owned = [],
+    mats = null
+  function dress(raw) {
+    for (const o of owned) {
+      o.parent?.remove(o)
+      disposeTree(o)
+    }
+    if (mats) new Set(Object.values(mats)).forEach((m) => m.dispose())
+    owned = []
+    const loadout = normalizeLoadout(raw)
+    mats = rigMaterials(loadout.colors, ghost)
+    const attach = (parent, obj) => {
+      parent.add(obj)
+      owned.push(obj)
+      obj.traverse((o) => {
+        if (o.isMesh) o.castShadow = !ghost
+      })
+      return obj
+    }
+    const { parts } = loadout
+    const armMat = parts.top === 'vest' ? mats.accent : mats.jacket
+    for (const k of ['L', 'R']) {
+      const ski = attach(joints['ski.' + k], riderParts.skis[parts.skis](mats))
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.34), mats.boots)
+      boot.position.set(0, 0.14, 0.02)
+      ski.add(boot)
+      attach(joints['hand.' + k], new THREE.Mesh(new THREE.SphereGeometry(0.105, 8, 6), mats.gloves))
+      attach(joints['pole.' + k], riderParts.poles[parts.poles](mats))
+    }
+    attach(hips, new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.24, 0.3), mats.pants)).position.set(0, -0.02, 0.01)
+    attach(chest, riderParts.top[parts.top](mats))
+    attach(chest, riderParts.back[parts.back](mats))
+    if (loadout.bib && !ghost)
+      attach(chest, riderParts.bib(loadout.bib, loadout.colors, riderParts.torsoDepth[parts.top]))
+    attach(chest, new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.14, 10), mats.accent)).position.set(0, 0.62, -0.01)
+    attach(head, new THREE.Mesh(new THREE.SphereGeometry(0.235, 12, 10), mats.accent))
+    attach(head, riderParts.headwear[parts.headwear](mats))
+    attach(head, riderParts.eyewear[parts.eyewear](mats))
+    limbs = {
+      thighL: attach(dressing, rigLimb(0.112, 0.138, mats.pants)),
+      thighR: attach(dressing, rigLimb(0.112, 0.138, mats.pants)),
+      shinL: attach(dressing, rigLimb(0.098, 0.112, mats.pants)),
+      shinR: attach(dressing, rigLimb(0.098, 0.112, mats.pants)),
+      upperL: attach(chest, rigLimb(0.095, 0.112, armMat)),
+      upperR: attach(chest, rigLimb(0.095, 0.112, armMat)),
+      foreL: attach(chest, rigLimb(0.085, 0.095, armMat)),
+      foreR: attach(chest, rigLimb(0.085, 0.095, armMat)),
+    }
+    return loadout
+  }
+
+  function apply(pose) {
+    for (const [k, side] of [
+      ['L', -1],
+      ['R', 1],
+    ]) {
+      const s = pose.skis[k],
+        ski = joints['ski.' + k]
+      ski.position.set(s.x, s.y, s.z)
+      ski.rotation.set(0, s.yaw, s.roll)
+      const leg = legChain(pose, side)
+      placeLimb(limbs['thigh' + k], leg.hip, leg.knee)
+      placeLimb(limbs['shin' + k], leg.knee, leg.ankle)
+      const arm = armChain(pose, side)
+      placeLimb(limbs['upper' + k], arm.shoulder, arm.elbow)
+      placeLimb(limbs['fore' + k], arm.elbow, arm.hand)
+      joints['hand.' + k].position.fromArray(arm.hand)
+      joints['pole.' + k].rotation.x = pose.poles[k]
+    }
+    lean.rotation.z = pose.lean
+    hips.position.set(0, pose.hips.y, pose.hips.z)
+    chest.rotation.set(pose.spine.rx, pose.spine.ry, pose.spine.rz)
+    head.rotation.set(pose.head.rx, pose.head.ry, 0)
+  }
+
+  const loadout = dress(loadoutInput)
+  return { root, joints, apply, dress, loadout }
+}
+
+
+
+
+
+// Thin adapter between the race state and the character rig.
+function createRider(scene, loadout, ghost = false) {
+  const rig = buildRig(loadout, { ghost })
+  let memory = newPoseMemory()
+  scene.add(rig.root)
+  return {
+    root: rig.root,
+    dress: rig.dress,
+    reset() {
+      memory = newPoseMemory()
+    },
+    update(player, cues, phase, dt) {
+      const pose = riderPose(player, cues, phase, memory, dt)
+      rig.apply(pose)
+      return pose
+    },
+  }
 }
 
 
@@ -3203,7 +3837,7 @@ function createSnow(scene, { getTerrainHeight }) {
 
 
 
-function world(course) {
+function world(course, loadout) {
   const scene = new THREE.Scene(),
     camera = new THREE.PerspectiveCamera(58, 1, 0.12, 320)
   const renderer = new THREE.WebGLRenderer({
@@ -3223,8 +3857,8 @@ function world(course) {
     new THREE.HemisphereLight(light.sky.color, light.sky.ground, light.sky.intensity),
   )
   const snow = createSnow(scene, course)
-  const rider = createSkierMesh(scene),
-    ghost = createSkierMesh(scene, true)
+  const rider = createRider(scene, loadout),
+    ghost = createRider(scene, loadout, true)
   const normal = new THREE.Vector3()
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(1, 20),
@@ -3269,7 +3903,7 @@ function world(course) {
       scene.fog.far = range
     }
   }
-  function pose(model, p) {
+  function pose(model, p, cues, phase, dt) {
     course.getTerrainNormal(p.x, p.z, normal)
     const pitch = Math.atan2(
       normal.z * Math.cos(p.heading) - normal.x * Math.sin(p.heading),
@@ -3282,18 +3916,33 @@ function world(course) {
       0,
       'YXZ',
     )
-    model.leanGroup.rotation.z = p.edgeLean
-    model.flex(p.crouch)
-    model.bodyGroup.position.y = -p.crouch * 0.135
-    model.bodyGroup.rotation.x = -0.1 - p.crouch * 0.245
+    return model.update(p, cues, phase, dt)
   }
   const follow = new FollowCamera(course)
-  function draw(run, alpha, intro) {
-    const p = follow.sample(alpha)
-    pose(rider, p)
+  const riderState = {}
+  // dt is the frame time for pose animation. Leave it out to snap to a fresh pose.
+  function draw(run, alpha, intro, cues = {}, dt = 0) {
+    // Smoothed transform from the follow camera, everything else from the live state.
+    const p = Object.assign(riderState, run.player, follow.sample(alpha))
+    if (!dt) {
+      rider.reset()
+      ghost.reset()
+    }
+    const phase = intro
+      ? 'ready'
+      : run.done
+        ? 'finish'
+        : run.frames < 45
+          ? 'push'
+          : 'race'
+    pose(rider, p, cues, phase, dt)
     const echo = run.replay(alpha)
     ghost.root.visible = !!echo && Math.hypot(p.x - echo.x, p.z - echo.z) > 0.7
-    if (ghost.root.visible) pose(ghost, echo)
+    if (echo) {
+      // Ghosts store no air flag, so read it from the height above the snow.
+      echo.grounded = echo.y - course.getTerrainHeight(echo.x, echo.z) < 0.08
+      if (ghost.root.visible) pose(ghost, echo, {}, phase === 'push' ? 'push' : 'race', dt)
+    }
     shadow.position.set(
       p.x - 0.38,
       course.getTerrainHeight(p.x - 0.38, p.z + 0.35) + 0.08,
@@ -3312,8 +3961,106 @@ function world(course) {
     cull(-p.z, range)
     renderer.render(scene, camera)
   }
-  return { draw, snow, resize, adapt, follow }
+  return { draw, snow, resize, adapt, follow, dress: rider.dress }
 }
+
+
+
+
+const lockerLabels = {
+  headwear: { helmet: 'Helmet', beanie: 'Beanie', flaps: 'Ear flaps' },
+  eyewear: { goggles: 'Goggles', visor: 'Visor', none: 'None' },
+  top: { jacket: 'Jacket', suit: 'Race suit', vest: 'Vest' },
+  back: { pack: 'Pack', scarf: 'Scarf', none: 'None' },
+  skis: { race: 'Race', twin: 'Twin tip', powder: 'Powder' },
+  poles: { standard: 'Poles', none: 'No poles' },
+}
+
+function cycleSwatch(loadout, key, step) {
+  const list = loadoutSwatches[key]
+  const i = list.indexOf(loadout.colors[key])
+  const next = list[(i + step + list.length) % list.length]
+  return normalizeLoadout({ ...loadout, colors: { ...loadout.colors, [key]: next } })
+}
+
+function presetName(loadout) {
+  const same = JSON.stringify(loadout)
+  for (const preset of Object.values(loadoutPresets))
+    if (JSON.stringify(normalizeLoadout(preset)) === same) return preset.name
+  return 'Custom'
+}
+
+// Small cosmetic picker. Calls onChange with a normalised loadout after every tap.
+function createLocker(panel, initial, onChange) {
+  let loadout = normalizeLoadout(initial)
+  const presets = Object.values(loadoutPresets)
+  const rows = [
+    {
+      show: () => presetName(loadout),
+      step(s) {
+        const i = presets.findIndex((p) => p.name === presetName(loadout))
+        const at = i < 0 ? (s > 0 ? 0 : presets.length - 1) : (i + s + presets.length) % presets.length
+        return normalizeLoadout(presets[at])
+      },
+      label: 'style',
+    },
+    ...[
+      ['Jacket', 'jacket'],
+      ['Pants', 'pants'],
+      ['Hat', 'helmet'],
+      ['Ski colour', 'skis'],
+    ].map(([name, key]) => ({
+      show: () => name,
+      swatch: () => loadout.colors[key],
+      step: (s) => cycleSwatch(loadout, key, s),
+      label: name.toLowerCase(),
+    })),
+    ...Object.keys(lockerLabels).map((slot) => ({
+      show: () => lockerLabels[slot][loadout.parts[slot]],
+      step: (s) => cycleLoadoutPart(loadout, slot, s),
+      label: slot,
+    })),
+    {
+      show: () => (loadout.bib ? 'Bib #' + loadout.bib : 'No bib'),
+      step: (s) => normalizeLoadout({ ...loadout, bib: (loadout.bib + s * 7 + 100) % 100 }),
+      label: 'bib',
+    },
+  ]
+  panel.textContent = ''
+  const refreshers = rows.map((row) => {
+    const cell = document.createElement('div')
+    cell.className = 'pick'
+    const prev = document.createElement('button')
+    const next = document.createElement('button')
+    const text = document.createElement('div')
+    prev.textContent = '‹'
+    next.textContent = '›'
+    prev.setAttribute('aria-label', 'Previous ' + row.label)
+    next.setAttribute('aria-label', 'Next ' + row.label)
+    const step = (s) => {
+      loadout = row.step(s)
+      refresh()
+      onChange(loadout)
+    }
+    prev.onclick = () => step(-1)
+    next.onclick = () => step(1)
+    cell.append(prev, text, next)
+    panel.append(cell)
+    return () => {
+      text.textContent = row.show()
+      if (row.swatch) {
+        text.className = 'swatch'
+        text.style.setProperty('--swatch', row.swatch())
+      }
+    }
+  })
+  function refresh() {
+    refreshers.forEach((f) => f())
+  }
+  refresh()
+}
+
+
 
 
 
@@ -3334,7 +4081,12 @@ const sprint = route === 'sprint',
 const course = arcade ? cometPass() : sunridge(sprint)
 const key = 'skiddle.v3.surf.' + course.name
 const target = arcade ? ' rings' : ' gates'
-let best
+let best,
+  storage = null
+try {
+  storage = localStorage
+} catch {}
+const loadout = storage ? readLoadout(storage) : readLoadout({ getItem: () => null })
 try {
   best = JSON.parse(localStorage.getItem(key))
 } catch {}
@@ -3342,10 +4094,11 @@ let run = new Run(course, best),
   state = 'menu',
   last,
   acc = 0,
-  until = 0
+  until = 0,
+  finishedAt = 0
 let view
 try {
-  view = world(course)
+  view = world(course, loadout)
 } catch (err) {
   $('menu').textContent =
     'Unable to load the slope. Open in a browser with WebGL enabled.'
@@ -3372,6 +4125,7 @@ function show(next) {
 }
 function menu() {
   show('menu')
+  locker(false)
   run = new Run(course, best)
   $('full').setAttribute('aria-pressed', route === 'full')
   $('short').setAttribute('aria-pressed', sprint)
@@ -3410,6 +4164,7 @@ function resume() {
 }
 function finish() {
   best = run.best
+  finishedAt = performance.now()
   if (run.record)
     try {
       localStorage.setItem(key, JSON.stringify(best))
@@ -3495,21 +4250,29 @@ function hud() {
 }
 function frame(now) {
   requestAnimationFrame(frame)
-  if (state !== 'running') return
   if (now <= last) return
   const dt = (now - last) / 1000
   last = now
+  if (state === 'finished' && now - finishedAt < 1600) {
+    view.draw(run, 1, false, {}, Math.min(dt, 0.1))
+    return
+  }
+  if (state !== 'running') return
   if (dt > 1) {
     pause()
     return
   }
   view.adapt(dt)
   acc += dt
+  const cues = {}
   while (acc >= tick && !run.done) {
     acc -= tick
     const ev = run.advance(controls.read(now - acc * 1000)),
       p = run.player
     view.follow.advance(p, tick)
+    cues.rebound ||= ev.rebound
+    cues.boost ||= ev.boost
+    cues.graze ||= ev.graze
     if (ev.boost) run.boostUntil = run.frames + 48
     if (ev.message) {
       $('flash').textContent = ev.message
@@ -3537,7 +4300,7 @@ function frame(now) {
     )
     view.snow.updateParticles(tick)
   }
-  view.draw(run, run.done ? 1 : acc / tick, false)
+  view.draw(run, run.done ? 1 : acc / tick, false, cues, dt)
   hud()
   if (run.done) finish()
 }
@@ -3551,6 +4314,18 @@ for (const [id, name] of [
   }
 }
 window.onhashchange = () => location.reload()
+function locker(open) {
+  $('locker').hidden = !open
+  $('routes').hidden = $('best').hidden = open
+  $('rider').setAttribute('aria-pressed', open)
+  $('rider').textContent = open ? 'Done' : 'Skier'
+}
+createLocker($('locker'), loadout, (next) => {
+  if (storage) writeLoadout(storage, next)
+  view.dress(next)
+  view.draw(run, 0, true)
+})
+$('rider').onclick = () => locker($('locker').hidden)
 $('home').onclick = menu
 $('pause').onclick = pause
 $('retry').onclick = $('start').onclick = start

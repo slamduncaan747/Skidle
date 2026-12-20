@@ -23,6 +23,7 @@ On touchscreens hold a turn and tuck together. Release the turn to hold your hea
 - [Input](src/player/Input.mjs) maps keyboard and pointer events to actions.
 - [Sunridge](src/levels/Sunridge.mjs) defines terrain, surfaces, gates, splits, trees and rollers.
 - [Run](src/race/Run.mjs) steps at 60 Hz and handles penalties, tree grazes, pumps, splits and the 20 Hz ghost.
+- [Character](src/character) builds the skier. `Pose.mjs` turns controller state into joint angles with no Three.js dependency, `Rig.mjs` builds the joint hierarchy, `Parts.mjs` holds the cosmetic part catalogue and `Loadout.mjs` validates and stores loadouts. The Skier button on the start menu edits the saved loadout.
 - [View](src/view) contains the chase camera, rider and snow effects. [Main](src/main.mjs) manages screens, input, storage and the frame loop.
 - [Graphics library](src/gfx) draws every level from plain data. See [level art](#level-art) below.
 - [Design notes](GAME_PLAN.md) outline what to playtest next.
