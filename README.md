@@ -23,15 +23,17 @@ The menu opens on today's track. Seven backcountry tracks rotate one per day fro
 
 | Track | Signature |
 | --- | --- |
-| Fox Run | Big S-bends with the Fox Hole tree run cutting through them, rollers, a finishing kicker |
-| Widowmaker | Steep dusk run. Traverse the long way round or send the Widow Gap |
-| Whiteout | Close storm fog and tight flag alleys. The Powder Stash cuts the fold |
-| Moonlight Couloir | Night run down a couloir that narrows to 11 m of ice, two big airs, the Moon Spine fork |
-| Glacier Tongue | A crevasse to clear on the main line and the all-ice Blue Chute |
-| Larch Labyrinth | Three lines through the forest: tight Needle Line, open main, tree-packed Larch Gully |
-| Summit Sunday | 1.7 km with three shortcuts, a gap jump, ice and trees |
+| Fox Run | Banked esses with the Fox Hole tree slalom cutting through them, side hits with air bonuses, the Woodpile Gap, a bump run or the Cat Track, a finishing kicker |
+| Widowmaker | A cornice drop start, hairpins or the Goat Path, the Widow Gap, then the Step: a cliff with a pit below it, or the safe Stairs round it |
+| Whiteout | Close storm fog, ten tight flags in a row, the Powder Stash, blind bumps, rollers with an air bonus and the Fog Chute through the trees |
+| Moonlight Couloir | Night run down an icy couloir, the Ice Cave shortcut, the Moon Spine, side hits and a big Moon Jump |
+| Glacier Tongue | A crevasse to clear on the main line, the Serac Drop cliff, the Blue Chute ice tunnel and an icy esses |
+| Larch Labyrinth | Three lines through the forest (Needle Line, Larch Gully, the long way round), hip jumps, bumps by a cabin village |
+| Summit Sunday | 1.8 km: cornice drop, esses, four shortcuts, an ice cave, a gap, bumps and a ski jump finish |
 
-Tracks are plain data in [Tracks](src/tracks/Tracks.mjs). [Track](src/tracks/Track.mjs) turns a definition into a level: a main lane plus branch lanes that leave and rejoin it, with ridges between them, gates (pass between the flags, any lane's gate counts), kickers, gap jumps that drop a slow rider into deep snow, rollers, ice, powder and trees. It throws on authoring mistakes such as a gate a branch can't reach. [TrackArt](src/tracks/TrackArt.mjs) generates the scenery, and [Daily](src/tracks/Daily.mjs) picks the day's track. [tests/tracks.test.mjs](tests/tracks.test.mjs) drives a scripted racer down every line of every track in both directions.
+Gates are pairs of flags (red flags are tight). Wooden posts with bunting are optional bonus gates worth one second off; the ones floating past a kicker only count in the air. Tucking through moguls bleeds speed, so stand up. Main-lane bends are banked.
+
+Tracks are plain data in [Tracks](src/tracks/Tracks.mjs). [Track](src/tracks/Track.mjs) turns a definition into a level: a main lane plus branch lanes that leave and rejoin it, with ridges between them, gates (pass between the flags, any lane's gate counts), bonus gates, kickers, side hits, cliff drops, gap jumps that drop a slow rider into deep snow, mogul fields, banked berms, ice caves, rollers, ice, powder and trees. It throws on authoring mistakes such as a gate a branch can't reach. [TrackArt](src/tracks/TrackArt.mjs) generates the scenery, and [Daily](src/tracks/Daily.mjs) picks the day's track. [tests/tracks.test.mjs](tests/tracks.test.mjs) drives a scripted racer down every line of every track in both directions.
 
 ## Other skiers
 

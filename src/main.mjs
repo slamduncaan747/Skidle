@@ -136,7 +136,9 @@ function finish() {
     run.time.toFixed(2) +
     ' s + ' +
     run.penalty +
-    ' s penalties\n' +
+    ' s penalties' +
+    (run.bonus ? '  −  ' + run.bonus + ' s bonus' : '') +
+    '\n' +
     run.passed +
     '/' +
     course.gates.length +
@@ -176,6 +178,7 @@ function hud() {
     '  ·  +' +
     run.penalty +
     ' s' +
+    (run.bonus ? '  −' + run.bonus + ' s' : '') +
     (run.delta == null
       ? ''
       : '  /  ' + (run.delta > 0 ? '+' : '') + run.delta.toFixed(2))

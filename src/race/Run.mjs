@@ -19,14 +19,14 @@ export class Run {
     this.ghost = []
     this.hit = new Set()
     this.lanes = new Set()
-    this.jumps = this.short = 0
+    this.jumps = this.short = this.bonus = 0
     this.sample()
   }
   get time() {
     return this.frames * tick
   }
   get total() {
-    return this.time + this.penalty
+    return this.time + this.penalty - this.bonus
   }
   sample() {
     const { x, y, z, heading, crouch, edgeLean } = this.player
@@ -122,12 +122,30 @@ export class Run {
         }
       }
     }
+    for (const b of c.bonus || []) {
+      if (this.hit.has(b) || -oldZ >= b.d || d < b.d) continue
+      this.hit.add(b)
+      const x = oldX + ((p.x - oldX) * (b.d + oldZ)) / (d + oldZ)
+      if (Math.abs(x - b.x) <= b.r && (!b.air || !p.grounded)) {
+        this.bonus++
+        events.message = b.air ? 'Air bonus  −1 s' : 'Bonus  −1 s'
+        events.boost = true
+      }
+    }
     if (c.laneAt && p.grounded) {
       const here = c.laneAt(p.x, d).lane
       const offMain = Math.abs(p.x - c.center(d)) > c.halfAt(c.lanes[0], d)
       if (offMain && here.id !== 'main' && !this.lanes.has(here.id)) {
         this.lanes.add(here.id)
         events.message = here.name + '!'
+      }
+      // Bumps punish a stiff tuck.
+      if (p.tucking && c.inMoguls(p.x, d)) {
+        p.speed = Math.max(8, p.speed - 7 * tick)
+        if (!this.hit.has('moguls' + Math.floor(d / 60))) {
+          this.hit.add('moguls' + Math.floor(d / 60))
+          events.message = 'Too stiff for the bumps'
+        }
       }
       // A gap jump that comes up short drops the rider into deep snow.
       if (!this.landed && this.jumps && p.surface === 'POWDER' && c.jumps.some((j) => j.gap && d > j.d && d < j.d + j.gap)) {

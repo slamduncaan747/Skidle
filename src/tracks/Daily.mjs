@@ -22,7 +22,7 @@ export function dailyTrack(date = new Date()) {
   const pick = dailyPick(date)
   const level = buildTrack(pick.def, pick.mirrored)
   level.daily = pick.number
-  level.recordKey = 'daily.' + pick.number
+  level.recordKey = 'daily.v2.' + pick.number
   return level
 }
 
