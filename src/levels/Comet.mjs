@@ -1,3 +1,4 @@
+import { cometPassArt } from './CometPassArt.mjs'
 // Comet Pass. Distances and lateral offsets are in metres.
 export function cometPass() {
   const length = 1340
@@ -94,7 +95,7 @@ export function cometPass() {
     [1180, 'Comet Jump'],
     [Infinity, 'Home Stretch'],
   ]
-  return {
+  const level = {
     name: 'Comet Pass',
     length,
     center,
@@ -116,4 +117,6 @@ export function cometPass() {
     getZoneName: (z) => zones.find(([end]) => -z < end)[1],
     canLaunch: () => false,
   }
+  level.art = cometPassArt(level)
+  return level
 }
