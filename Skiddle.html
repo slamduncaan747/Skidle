@@ -100,16 +100,124 @@ h1 span {
   margin-left: 10px;
 }
 
-/* Menu: title up top, the day's three tracks and Race at the bottom. */
+/* Menu: the landing page. Title up top, the day's three runs below, over
+   the live start gate with the camera drifting. */
 #menu {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  padding: max(5vh, env(safe-area-inset-top)) 12px max(2vh, env(safe-area-inset-bottom));
+  padding: max(4.5vh, env(safe-area-inset-top)) 12px max(2vh, env(safe-area-inset-bottom));
+}
+.veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 38% at 50% 14%, #ffffffa8, #ffffff00 70%),
+    linear-gradient(#0a1c3300 55%, #0a1c3333 100%);
+}
+#menu header,
+#menu section,
+#menu footer {
+  position: relative;
+}
+.kicker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 12px;
+  letter-spacing: 5px;
+  animation: rise 0.8s 0.1s both;
+}
+.kicker::before,
+.kicker::after {
+  content: "";
+  width: 34px;
+  height: 2px;
+  background: var(--orange);
+  border-radius: 2px;
+}
+h1 {
+  display: flex;
+  justify-content: center;
+  font-size: min(15vw, 13.5vh);
+  filter: drop-shadow(0 0.05em 0 #ffffffd0) drop-shadow(0 0.12em 0.18em #0a1c3326);
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  padding: 0 0.1em;
+}
+h1 span {
+  display: inline-block;
+  color: transparent;
+  background: linear-gradient(100deg, var(--ink) 42%, #7fe3ff 50%, var(--ink) 58%) 120% 0 / 320% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  padding: 0 0.035em;
+  margin: 0 -0.035em;
+  animation:
+    drop 0.75s cubic-bezier(0.2, 1.4, 0.4, 1) both,
+    sheen 7s 2s infinite;
+}
+h1 span:nth-child(2) { animation-delay: 0.06s, 2.06s; }
+h1 span:nth-child(3) { animation-delay: 0.12s, 2.12s; }
+h1 span:nth-child(4) { animation-delay: 0.18s, 2.18s; }
+h1 span:nth-child(5) { animation-delay: 0.24s, 2.24s; }
+h1 span:nth-child(6) { animation-delay: 0.3s, 2.3s; }
+h1 span:nth-child(7) { animation-delay: 0.36s, 2.36s; }
+h1 em {
+  font-style: inherit;
+  color: var(--orange);
+  animation: pop 0.6s 0.65s cubic-bezier(0.2, 1.8, 0.4, 1) both;
+}
+.tag {
+  font-size: 15px;
+  font-weight: 600;
+  opacity: 0.85;
+  animation: rise 0.8s 0.5s both;
+}
+.chip {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: var(--navy);
+  color: white;
+  font-size: 12px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  animation: rise 0.8s 0.65s both;
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5em) skewX(-14deg);
+  }
+}
+@keyframes sheen {
+  0%,
+  82% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -20% 0;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
 }
 #menu section {
-  width: min(94vw, 560px);
+  width: min(94vw, 580px);
   margin-top: auto;
 }
 #tiers {
@@ -123,11 +231,25 @@ h1 span {
   flex-direction: column;
   align-items: flex-start;
   gap: 3px;
-  padding: 12px 14px 12px 14px;
+  padding: 13px 14px;
   text-align: left;
-  background: var(--card);
-  border: 2px solid transparent;
+  background: #ffffffb8;
+  backdrop-filter: blur(10px) saturate(1.3);
+  -webkit-backdrop-filter: blur(10px) saturate(1.3);
+  border: 2px solid #ffffff80;
+  border-radius: 16px;
   min-width: 0;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+  animation: rise 0.7s both;
+}
+.tier:nth-child(1) { animation-delay: 0.75s; }
+.tier:nth-child(2) { animation-delay: 0.85s; }
+.tier:nth-child(3) { animation-delay: 0.95s; }
+.tier:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px #0825442e;
 }
 .tier b {
   font-size: 17px;
@@ -150,7 +272,7 @@ h1 span {
 .tier i {
   position: absolute;
   left: 14px;
-  top: 15px;
+  top: 16px;
   width: 11px;
   height: 11px;
 }
@@ -167,9 +289,22 @@ h1 span {
   transform: rotate(45deg) scale(0.85);
 }
 .tier[aria-pressed="true"] {
-  background: #133451;
+  background: #133451eb;
   color: white;
   border-color: var(--aqua);
+  animation:
+    rise 0.7s both,
+    glow 2.8s 1.6s ease-in-out infinite;
+}
+.tier[aria-pressed="true"]:nth-child(1) { animation-delay: 0.75s, 1.6s; }
+.tier[aria-pressed="true"]:nth-child(2) { animation-delay: 0.85s, 1.6s; }
+.tier[aria-pressed="true"]:nth-child(3) { animation-delay: 0.95s, 1.6s; }
+@keyframes glow {
+  50% {
+    box-shadow:
+      0 0 0 3px #41f5d433,
+      0 8px 26px #41f5d440;
+  }
 }
 .tier[aria-pressed="true"].hard i {
   background: white;
@@ -202,16 +337,46 @@ h1 span {
   line-height: 1.5;
   margin: 10px auto;
   padding: 8px 14px;
-  max-width: 100%;
-  background: #ffffffb3;
+  background: #ffffffa6;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-radius: 12px;
+  animation: rise 0.7s 1.05s both;
 }
 #launch {
   display: flex;
   gap: 8px;
+  animation: rise 0.7s 1.15s both;
 }
 #launch .go {
   flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+#launch .go::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, #fff0 35%, #ffffff55 50%, #fff0 65%) 150% 0 / 250% 100% no-repeat;
+  animation: sweep 5s 2.5s infinite;
+}
+#launch .go b {
+  display: inline-block;
+  animation: nudge 1.6s 2s ease-in-out infinite;
+}
+@keyframes sweep {
+  0%,
+  75% {
+    background-position: 150% 0;
+  }
+  100% {
+    background-position: -50% 0;
+  }
+}
+@keyframes nudge {
+  50% {
+    transform: translateX(5px);
+  }
 }
 #ai {
   display: flex;
@@ -228,46 +393,9 @@ h1 span {
 #ai b {
   font-size: 15px;
 }
-#ai[aria-pressed="true"],
-#rider[aria-pressed="true"] {
+#ai[aria-pressed="true"] {
   background: #133451;
   color: white;
-}
-#locker {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  padding: 6px;
-  margin-bottom: 10px;
-  background: var(--card);
-  border-radius: 15px;
-  box-shadow: 0 4px 20px #20486a20;
-}
-.pick {
-  display: flex;
-  align-items: center;
-  font-size: 13px;
-}
-.pick div {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pick button {
-  padding: 6px 10px;
-  box-shadow: none;
-  background: #e8f4fc;
-}
-.swatch::before {
-  content: "";
-  display: inline-block;
-  width: 11px;
-  height: 11px;
-  margin-right: 6px;
-  border-radius: 50%;
-  vertical-align: -1px;
-  background: var(--swatch);
-  box-shadow: 0 0 0 1px #10203844;
 }
 #help {
   display: flex;
@@ -277,10 +405,18 @@ h1 span {
   margin-top: 12px;
   font-size: 12px;
   font-weight: 600;
-  opacity: 0.8;
+  color: white;
+  text-shadow: 0 1px 3px #0a1c3399;
+  animation: rise 0.7s 1.3s both;
 }
 #help a {
   color: inherit;
+}
+@media (prefers-reduced-motion: reduce) {
+  #menu *,
+  #menu *::after {
+    animation: none !important;
+  }
 }
 
 /* Race HUD. */
@@ -437,6 +573,61 @@ article .go {
   flex: 1;
   padding: 12px 8px;
 }
+#field {
+  margin: 4px 0 12px;
+}
+.pct {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.pct strong {
+  font-size: 30px;
+  font-style: italic;
+  color: var(--orange);
+}
+#curve {
+  display: block;
+  width: 100%;
+  height: 56px;
+  margin-top: 4px;
+  overflow: visible;
+}
+#curve .area {
+  fill: #10203e14;
+}
+#curve .area.mine {
+  fill: #41f5d466;
+}
+#curve .edge {
+  fill: none;
+  stroke: #10203e66;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+#curve .you {
+  stroke: var(--orange);
+  stroke-width: 2.5;
+  fill: var(--orange);
+  vector-effect: non-scaling-stroke;
+}
+#field.in #curve .you {
+  animation: rise 0.6s 0.2s both;
+}
+#field.in .pct strong {
+  display: inline-block;
+  animation: pop 0.5s 0.1s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
 #standing {
   color: var(--orange);
   margin-top: -6px;
@@ -544,7 +735,13 @@ article .go {
     gap: 3vw;
   }
   #menu header {
-    flex: 0 0 34%;
+    flex: 0 0 38%;
+  }
+  #menu section {
+    flex: 1;
+  }
+  .tag {
+    font-size: 13px;
   }
   #menu h1 {
     font-size: min(8vw, 17vh);
@@ -557,7 +754,7 @@ article .go {
     width: min(56vw, 480px);
     margin: 0;
   }
-  #help {
+  #menu #help {
     position: absolute;
     bottom: 4px;
     left: 0;
@@ -601,19 +798,19 @@ article .go {
   <canvas id="sky"></canvas
   ><canvas id="game"></canvas>
   <main id="menu">
+    <div class="veil"></div>
     <header>
-      <div class="label">DAILY SKI RACE</div>
-      <h1>SKIDDLE<span>.</span></h1>
-      <div class="label" id="day"></div>
+      <div class="kicker">THE DAILY SKI RACE</div>
+      <h1 aria-label="Skiddle"><span>S</span><span>K</span><span>I</span><span>D</span><span>D</span><span>L</span><span>E</span><em>.</em></h1>
+      <div class="tag">Three new runs every day. Same snow for everyone.</div>
+      <div class="chip" id="day"></div>
     </header>
     <section>
       <div id="tiers"></div>
-      <div id="locker" hidden></div>
       <p id="about"></p>
       <div id="launch">
-        <button id="rider" aria-pressed="false">Skier</button
-        ><button id="ai" aria-pressed="false"><small>Race the AI</small><b>Off</b></button
-        ><button class="go" id="start">Race <b>→</b></button>
+        <button id="ai" aria-pressed="false"><small>Race the AI</small><b>Off</b></button
+        ><button class="go" id="start">Drop in <b>→</b></button>
       </div>
     </section>
     <footer id="help">
@@ -648,6 +845,11 @@ article .go {
       <div class="label" id="status"></div>
       <h2 id="result"></h2>
       <p id="details"></p>
+      <div id="field" hidden>
+        <div class="pct"><span>Faster than</span><strong id="pct"></strong><span id="pct-label"></span></div>
+        <svg id="curve" viewBox="0 0 300 60" preserveAspectRatio="none"></svg>
+        <div class="axis"><span>Faster</span><span>Slower</span></div>
+      </div>
       <p id="standing" hidden></p>
       <button class="go" id="resume">Resume</button
       ><button class="go" id="next-tier" hidden></button>
@@ -1946,6 +2148,7 @@ function shareText(course, run, standing, url) {
   if (gates && run.crashes) extras.push('🌲'.repeat(Math.min(3, run.crashes)))
   if (standing?.rank)
     extras.push('#' + standing.rank + ' of ' + standing.players.toLocaleString('en-US'))
+  else if (standing?.pct) extras.push('Faster than ' + standing.pct)
   return [
     GAME_NAME + ' #' + course.day + ' · ' + (course.tier ? course.tier[0].toUpperCase() + course.tier.slice(1) + ' · ' : '') + course.name + ' ⛷️ ' + run.total.toFixed(2) + ' s',
     course.gates.length ? gates : crashes,
@@ -5796,11 +5999,14 @@ function world(course, loadout) {
     shadow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal)
     shadow.rotateZ(-0.68)
     if (intro) {
-      camera.position.set(p.x, p.y + 3.5, p.z + (innerHeight < 730 ? 8.4 : 7.3))
-      camera.rotation.set(innerHeight < 730 ? -0.316 : -0.292, 0, 0)
+      // cues.orbit (seconds) sways the menu camera slowly round the rider.
+      const o = cues.orbit ?? 0,
+        sway = Math.sin(o * 0.21)
+      camera.position.set(p.x + sway * 1.8, p.y + 3.5 + Math.sin(o * 0.13) * 0.25, p.z + (innerHeight < 730 ? 8.4 : 7.3))
+      camera.rotation.set(innerHeight < 730 ? -0.316 : -0.292, sway * 0.2, 0, 'YXZ')
     } else {
       camera.position.set(p.cameraX, p.cameraY, p.cameraZ)
-      camera.rotation.set(racePitch, 0, 0)
+      camera.rotation.set(racePitch, 0, 0, 'XYZ')
     }
     cull(-p.z, range)
     weather.update(camera, dt)
@@ -5815,97 +6021,104 @@ function world(course, loadout) {
 
 
 
-const lockerLabels = {
-  headwear: { helmet: 'Helmet', beanie: 'Beanie', flaps: 'Ear flaps' },
-  eyewear: { goggles: 'Goggles', visor: 'Visor', none: 'None' },
-  top: { jacket: 'Jacket', suit: 'Race suit', vest: 'Vest' },
-  back: { pack: 'Pack', scarf: 'Scarf', none: 'None' },
-  skis: { race: 'Race', twin: 'Twin tip', powder: 'Powder' },
-  poles: { standard: 'Poles', none: 'No poles' },
+// Where a finish time sits in the day's field.
+//
+// Until there are enough real runs, each track gets a modelled field: finish
+// times are log-normal, anchored to the track's medals so that gold beats
+// about 93% of skiers and bronze a little under half. A small per-track
+// offset (from the track id and date) keeps the numbers from looking
+// identical every day. The model is deterministic and monotonic: the same
+// time always gives the same answer, and a faster time never ranks lower.
+//
+// To switch to real data, pass the day's real finish times as `field`
+// (seconds, any order); with MIN_REAL or more of them the model is ignored.
+const MIN_REAL = 50
+
+function erf(x) {
+  // Abramowitz and Stegun 7.1.26, good to 1.5e-7.
+  const s = Math.sign(x),
+    a = Math.abs(x),
+    t = 1 / (1 + 0.3275911 * a)
+  const y =
+    1 -
+    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) *
+      t *
+      Math.exp(-a * a)
+  return s * y
+}
+const normalCdf = (z) => 0.5 * (1 + erf(z / Math.SQRT2))
+
+// Log-normal parameters for a track's modelled field.
+function fieldModel(course) {
+  const [gold, , bronze] = course.def?.medals ?? [40, 44, 49]
+  const h = hashText((course.def?.id ?? course.name ?? '') + '@' + (course.dateKey ?? ''))
+  // Gold beats 91.5-94.5% of the field, bronze 41-49%.
+  const goldBeats = 0.915 + ((h & 0xff) / 255) * 0.03
+  const bronzeBeats = 0.41 + (((h >> 8) & 0xff) / 255) * 0.08
+  const zGold = inverseCdf(1 - goldBeats),
+    zBronze = inverseCdf(1 - bronzeBeats)
+  const sigma = (Math.log(bronze) - Math.log(gold)) / (zBronze - zGold)
+  return { mu: Math.log(gold) - zGold * sigma, sigma }
 }
 
-function cycleSwatch(loadout, key, step) {
-  const list = loadoutSwatches[key]
-  const i = list.indexOf(loadout.colors[key])
-  const next = list[(i + step + list.length) % list.length]
-  return normalizeLoadout({ ...loadout, colors: { ...loadout.colors, [key]: next } })
-}
-
-function presetName(loadout) {
-  const same = JSON.stringify(loadout)
-  for (const preset of Object.values(loadoutPresets))
-    if (JSON.stringify(normalizeLoadout(preset)) === same) return preset.name
-  return 'Custom'
-}
-
-// Small cosmetic picker. Calls onChange with a normalised loadout after every tap.
-function createLocker(panel, initial, onChange) {
-  let loadout = normalizeLoadout(initial)
-  const presets = Object.values(loadoutPresets)
-  const rows = [
-    {
-      show: () => presetName(loadout),
-      step(s) {
-        const i = presets.findIndex((p) => p.name === presetName(loadout))
-        const at = i < 0 ? (s > 0 ? 0 : presets.length - 1) : (i + s + presets.length) % presets.length
-        return normalizeLoadout(presets[at])
-      },
-      label: 'style',
-    },
-    ...[
-      ['Jacket', 'jacket'],
-      ['Pants', 'pants'],
-      ['Hat', 'helmet'],
-      ['Ski colour', 'skis'],
-    ].map(([name, key]) => ({
-      show: () => name,
-      swatch: () => loadout.colors[key],
-      step: (s) => cycleSwatch(loadout, key, s),
-      label: name.toLowerCase(),
-    })),
-    ...Object.keys(lockerLabels).map((slot) => ({
-      show: () => lockerLabels[slot][loadout.parts[slot]],
-      step: (s) => cycleLoadoutPart(loadout, slot, s),
-      label: slot,
-    })),
-    {
-      show: () => (loadout.bib ? 'Bib #' + loadout.bib : 'No bib'),
-      step: (s) => normalizeLoadout({ ...loadout, bib: (loadout.bib + s * 7 + 100) % 100 }),
-      label: 'bib',
-    },
-  ]
-  panel.textContent = ''
-  const refreshers = rows.map((row) => {
-    const cell = document.createElement('div')
-    cell.className = 'pick'
-    const prev = document.createElement('button')
-    const next = document.createElement('button')
-    const text = document.createElement('div')
-    prev.textContent = '‹'
-    next.textContent = '›'
-    prev.setAttribute('aria-label', 'Previous ' + row.label)
-    next.setAttribute('aria-label', 'Next ' + row.label)
-    const step = (s) => {
-      loadout = row.step(s)
-      refresh()
-      onChange(loadout)
-    }
-    prev.onclick = () => step(-1)
-    next.onclick = () => step(1)
-    cell.append(prev, text, next)
-    panel.append(cell)
-    return () => {
-      text.textContent = row.show()
-      if (row.swatch) {
-        text.className = 'swatch'
-        text.style.setProperty('--swatch', row.swatch())
-      }
-    }
-  })
-  function refresh() {
-    refreshers.forEach((f) => f())
+// Share of the field (0-1) that finished slower than `total`.
+function fasterThan(course, total, field) {
+  if (field && field.length >= MIN_REAL) {
+    const slower = field.filter((t) => t > total).length,
+      ties = field.filter((t) => t === total).length
+    return (slower + ties / 2) / field.length
   }
-  refresh()
+  return 1 - modelCdf(fieldModel(course), total)
+}
+// Most of the field is the log-normal; a slow tail (crashes, first tries,
+// people braking all the way down) makes up the rest.
+const TAIL = 0.14
+function modelCdf({ mu, sigma }, t) {
+  const x = Math.log(t)
+  return (1 - TAIL) * normalCdf((x - mu) / sigma) + TAIL * normalCdf((x - mu - 0.3) / (sigma * 2.4))
+}
+
+// "82%", "99.4%", "<1%": the way the result card says it.
+function percentLabel(share) {
+  const pct = share * 100
+  if (pct >= 99) return Math.min(99.9, Math.floor(pct * 10) / 10).toFixed(1) + '%'
+  if (pct < 1) return '<1%'
+  return Math.floor(pct) + '%'
+}
+
+// The modelled field as points for a little distribution curve:
+// [{ t, density }] across the field's range, plus where the player sits.
+function fieldCurve(course, steps = 48) {
+  const model = fieldModel(course),
+    { mu, sigma } = model
+  const lo = Math.exp(mu - 2.6 * sigma),
+    hi = Math.exp(mu + 3.4 * sigma)
+  const pts = [],
+    dt = (hi - lo) / steps
+  for (let i = 0; i <= steps; i++) {
+    const t = lo + dt * i
+    pts.push({ t, density: (modelCdf(model, t + dt / 2) - modelCdf(model, t - dt / 2)) / dt })
+  }
+  return { lo, hi, pts }
+}
+
+// Acklam's rational approximation of the inverse normal CDF.
+function inverseCdf(p) {
+  const a = [-39.6968302866538, 220.946098424521, -275.928510446969, 138.357751867269, -30.6647980661472, 2.50662827745924]
+  const b = [-54.4760987982241, 161.585836858041, -155.698979859887, 66.8013118877197, -13.2806815528857]
+  const c = [-0.00778489400243029, -0.322396458041136, -2.40075827716184, -2.54973253934373, 4.37466414146497, 2.93816398269878]
+  const d = [0.00778469570904146, 0.32246712907004, 2.445134137143, 3.75440866190742]
+  const q = Math.min(p, 1 - p)
+  let x
+  if (q < 0.02425) {
+    const r = Math.sqrt(-2 * Math.log(q))
+    x = (((((c[0] * r + c[1]) * r + c[2]) * r + c[3]) * r + c[4]) * r + c[5]) / ((((d[0] * r + d[1]) * r + d[2]) * r + d[3]) * r + 1)
+  } else {
+    const r = q - 0.5,
+      s = r * r
+    x = ((((((a[0] * s + a[1]) * s + a[2]) * s + a[3]) * s + a[4]) * s + a[5]) * r) / (((((b[0] * s + b[1]) * s + b[2]) * s + b[3]) * s + b[4]) * s + 1)
+  }
+  return p > 0.5 ? -x : x
 }
 
 
@@ -7455,7 +7668,7 @@ function countdown() {
   if (localDateKey() !== dateKey && state === 'menu') location.reload()
 }
 
-const loadout = storage ? readLoadout(storage) : readLoadout({ getItem: () => null })
+const loadout = readLoadout({ getItem: () => null })
 let run = new Run(course, best),
   state = 'menu',
   last,
@@ -7505,7 +7718,6 @@ function show(next) {
 function menu() {
   abandon()
   show('menu')
-  locker(false)
   run = new Run(course, best)
   ai?.menu()
   view.snow.reset()
@@ -7592,6 +7804,7 @@ function finish() {
       best.total.toFixed(2) +
       ' s',
   )
+  showPercentile(ranked ? fasterThan(course, run.total) : null)
   const versus = ai?.finish(run)
   if (versus) $('details').innerText += '\n' + versus
   const next = ranked && nextTier()
@@ -7618,6 +7831,29 @@ function finish() {
       ' today'
   })
 }
+// Where the time sits in today's field, with a small curve of everyone's
+// times and a marker for yours.
+function showPercentile(share) {
+  $('field').hidden = share == null
+  if (share == null) return
+  $('pct').textContent = percentLabel(share)
+  $('pct-label').textContent = 'of skiers today'
+  const { lo, hi, pts } = fieldCurve(course),
+    peak = Math.max(...pts.map((p) => p.density))
+  const x = (t) => ((Math.min(hi, Math.max(lo, t)) - lo) / (hi - lo)) * 300,
+    y = (d) => 58 - (d / peak) * 52
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.density).toFixed(1)).join('')
+  const mx = x(run.total)
+  $('curve').innerHTML =
+    '<defs><clipPath id="beat"><rect x="' + mx + '" y="0" width="' + (300 - mx) + '" height="60"/></clipPath></defs>' +
+    '<path class="area" d="' + line + 'L300 58L0 58Z"/>' +
+    '<path class="area mine" clip-path="url(#beat)" d="' + line + 'L300 58L0 58Z"/>' +
+    '<path class="edge" d="' + line + '"/>' +
+    '<line class="you" x1="' + mx + '" x2="' + mx + '" y1="0" y2="58"/>'
+  $('field').classList.remove('in')
+  void $('field').offsetWidth
+  $('field').classList.add('in')
+}
 function hud() {
   const p = run.player
   $('time').textContent = run.total.toFixed(2) + ' s'
@@ -7639,6 +7875,11 @@ function frame(now) {
   last = now
   if (state === 'finished' && now - finishedAt < 1600) {
     view.draw(run, 1, false, {}, Math.min(dt, 0.1))
+    return
+  }
+  // The menu camera drifts slowly round the start gate while snow falls.
+  if (state === 'menu') {
+    if (!reduceMotion) view.draw(run, 0, true, { orbit: now / 1000 }, Math.min(dt, 0.1))
     return
   }
   if (state !== 'running') return
@@ -7683,24 +7924,13 @@ function frame(now) {
   if (run.done) finish()
 }
 window.onhashchange = () => location.reload()
-function locker(open) {
-  $('locker').hidden = !open
-  $('tiers').hidden = $('about').hidden = open
-  $('rider').setAttribute('aria-pressed', open)
-  $('rider').textContent = open ? 'Done' : 'Skier'
-}
-createLocker($('locker'), loadout, (next) => {
-  if (storage) writeLoadout(storage, next)
-  view.dress(next)
-  view.draw(run, 0, true)
-})
-$('rider').onclick = () => locker($('locker').hidden)
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
 $('ai').title = 'Race ' + AI_NAME + ', an AI skier trained with reinforcement learning'
 $('ai').onclick = () => setAi(!ai)
 setAi(store.get('skiddle.ai') === true)
 $('share').onclick = async () => {
   const url = location.protocol.startsWith('http') ? location.origin + location.pathname : ''
-  const text = shareText(course, run, standing, url)
+  const text = shareText(course, run, standing ?? { pct: $('pct').textContent }, url)
   try {
     if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text })
     else {

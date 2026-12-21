@@ -19,6 +19,7 @@ export function shareText(course, run, standing, url) {
   if (gates && run.crashes) extras.push('🌲'.repeat(Math.min(3, run.crashes)))
   if (standing?.rank)
     extras.push('#' + standing.rank + ' of ' + standing.players.toLocaleString('en-US'))
+  else if (standing?.pct) extras.push('Faster than ' + standing.pct)
   return [
     GAME_NAME + ' #' + course.day + ' · ' + (course.tier ? course.tier[0].toUpperCase() + course.tier.slice(1) + ' · ' : '') + course.name + ' ⛷️ ' + run.total.toFixed(2) + ' s',
     course.gates.length ? gates : crashes,

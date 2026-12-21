@@ -6,8 +6,8 @@ import { createTelemetry } from './net/Telemetry.mjs'
 import { Run, tick } from './race/Run.mjs'
 import { input } from './player/Input.mjs'
 import { world } from './view/World.mjs'
-import { readLoadout, writeLoadout } from './character/Loadout.mjs'
-import { createLocker } from './view/Locker.mjs'
+import { readLoadout } from './character/Loadout.mjs'
+import { fasterThan, percentLabel, fieldCurve } from './daily/Percentile.mjs'
 import { createAiRival, AI_NAME } from './opponents/AiRival.mjs'
 
 // Skiddle: every day has three tracks, easy, medium and hard, the same for
@@ -105,7 +105,7 @@ function countdown() {
   if (localDateKey() !== dateKey && state === 'menu') location.reload()
 }
 
-const loadout = storage ? readLoadout(storage) : readLoadout({ getItem: () => null })
+const loadout = readLoadout({ getItem: () => null })
 let run = new Run(course, best),
   state = 'menu',
   last,
@@ -155,7 +155,6 @@ function show(next) {
 function menu() {
   abandon()
   show('menu')
-  locker(false)
   run = new Run(course, best)
   ai?.menu()
   view.snow.reset()
@@ -242,6 +241,7 @@ function finish() {
       best.total.toFixed(2) +
       ' s',
   )
+  showPercentile(ranked ? fasterThan(course, run.total) : null)
   const versus = ai?.finish(run)
   if (versus) $('details').innerText += '\n' + versus
   const next = ranked && nextTier()
@@ -268,6 +268,29 @@ function finish() {
       ' today'
   })
 }
+// Where the time sits in today's field, with a small curve of everyone's
+// times and a marker for yours.
+function showPercentile(share) {
+  $('field').hidden = share == null
+  if (share == null) return
+  $('pct').textContent = percentLabel(share)
+  $('pct-label').textContent = 'of skiers today'
+  const { lo, hi, pts } = fieldCurve(course),
+    peak = Math.max(...pts.map((p) => p.density))
+  const x = (t) => ((Math.min(hi, Math.max(lo, t)) - lo) / (hi - lo)) * 300,
+    y = (d) => 58 - (d / peak) * 52
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.density).toFixed(1)).join('')
+  const mx = x(run.total)
+  $('curve').innerHTML =
+    '<defs><clipPath id="beat"><rect x="' + mx + '" y="0" width="' + (300 - mx) + '" height="60"/></clipPath></defs>' +
+    '<path class="area" d="' + line + 'L300 58L0 58Z"/>' +
+    '<path class="area mine" clip-path="url(#beat)" d="' + line + 'L300 58L0 58Z"/>' +
+    '<path class="edge" d="' + line + '"/>' +
+    '<line class="you" x1="' + mx + '" x2="' + mx + '" y1="0" y2="58"/>'
+  $('field').classList.remove('in')
+  void $('field').offsetWidth
+  $('field').classList.add('in')
+}
 function hud() {
   const p = run.player
   $('time').textContent = run.total.toFixed(2) + ' s'
@@ -289,6 +312,11 @@ function frame(now) {
   last = now
   if (state === 'finished' && now - finishedAt < 1600) {
     view.draw(run, 1, false, {}, Math.min(dt, 0.1))
+    return
+  }
+  // The menu camera drifts slowly round the start gate while snow falls.
+  if (state === 'menu') {
+    if (!reduceMotion) view.draw(run, 0, true, { orbit: now / 1000 }, Math.min(dt, 0.1))
     return
   }
   if (state !== 'running') return
@@ -333,24 +361,13 @@ function frame(now) {
   if (run.done) finish()
 }
 window.onhashchange = () => location.reload()
-function locker(open) {
-  $('locker').hidden = !open
-  $('tiers').hidden = $('about').hidden = open
-  $('rider').setAttribute('aria-pressed', open)
-  $('rider').textContent = open ? 'Done' : 'Skier'
-}
-createLocker($('locker'), loadout, (next) => {
-  if (storage) writeLoadout(storage, next)
-  view.dress(next)
-  view.draw(run, 0, true)
-})
-$('rider').onclick = () => locker($('locker').hidden)
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
 $('ai').title = 'Race ' + AI_NAME + ', an AI skier trained with reinforcement learning'
 $('ai').onclick = () => setAi(!ai)
 setAi(store.get('skiddle.ai') === true)
 $('share').onclick = async () => {
   const url = location.protocol.startsWith('http') ? location.origin + location.pathname : ''
-  const text = shareText(course, run, standing, url)
+  const text = shareText(course, run, standing ?? { pct: $('pct').textContent }, url)
   try {
     if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text })
     else {
