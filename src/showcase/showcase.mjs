@@ -56,6 +56,17 @@ const timed = (p) => (p.finish >= 0.95 ? p.total : null)
 
 const legend = (items) => `<div class="legend">${items.map(([label, color]) => `<span><i style="background:${color}"></i>${label}</span>`).join('')}</div>`
 
+function medianGap(gaps) {
+  const m = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)]
+  return `On the median layout it is ${fmt(Math.abs(m), 2)} s ${m < 0 ? 'faster' : 'slower'} than the ace.`
+}
+// Where the bot is far off gold, the gap says more about the bot than the AI.
+function weakBot(results, gaps) {
+  const names = [...new Set(results.filter((r, i) => gaps[i] < -5 && r.medals && r.ace > r.medals[2]).map((r) => r.name.replace(' (mirror)', '')))]
+  if (!names.length) return ''
+  return ` The ace is slower than bronze on ${names.join(' and ')}, so read ${names.length > 1 ? 'those bars' : 'that bar'} as a weak bot rather than a superhuman AI.`
+}
+
 function render(data) {
   const { policy, results, unseen } = data
   const finished = results.filter((r) => r.ai.finished).length
@@ -101,7 +112,9 @@ function render(data) {
   const faster = gaps.filter((g) => g < 0).length
   $('results-lede').textContent =
     `The greedy policy (the one the game races with) on every daily track in both directions, against the scripted "ace" bot: perfect reactions, no programmed mistakes, and the best of every route and three seeds. ` +
-    `It finishes ${finished} of ${results.length} layouts with ${falls ? falls + ' falls' : 'no falls'}, earns a medal on ${withMedal}, and beats the ace on ${faster}. Median gap to the ace: ${fmt([...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)], 2)} s.`
+    `It finishes ${finished} of ${results.length} layouts with ${falls ? falls + ' falls' : 'no falls'}, earns a medal on ${withMedal}, and beats the ace on ${faster}. ` +
+    medianGap(gaps) +
+    weakBot(results, gaps)
   const w = 720,
     rowH = 18,
     pad = 170,
@@ -159,7 +172,7 @@ function render(data) {
     $('curves').innerHTML =
       `<p class="title">Average run time while fine-tuning</p><p class="sub">All training courses mixed together, stochastic policy.</p>` +
       legend(groups.map((g) => [g.label, g.color])) +
-      lineChart({ series: groups.map((g) => ({ color: g.color, lines: [], bold: smooth(meanCurve(g.runs, timed), 3) })), xLabel: 'decisions', yLabel: 'seconds', width: 720, height: 220 })
+      lineChart({ series: groups.map((g) => ({ color: g.color, lines: [], bold: smooth(meanCurve(g.runs.map((r) => r.slice(3)), timed), 3) })), xLabel: 'decisions', yLabel: 'seconds', width: 720, height: 220 })
   } else $('curves').hidden = true
 
   $('generated').textContent = 'Numbers from rl/showcase.json, ' + data.generated + '.'
