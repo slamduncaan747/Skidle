@@ -82,7 +82,7 @@ export function buildTerrain(ctx, length) {
       const out = course.edgeDistance
         ? course.edgeDistance(x, d)
         : Math.abs(xs[i]) - piste
-      if (out > 0) color.lerp(offPiste, Math.min(0.6, out * 0.035))
+      if (out > 0) color.lerp(offPiste, Math.min(0.6, out * 0.06))
       const edge = Math.max(0, 1 - Math.abs(out) / 1.6)
       if (edge) color.lerp(edgeLine, edge * 0.3)
       course.getTerrainNormal(x, z, normal)

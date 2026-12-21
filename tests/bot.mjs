@@ -5,14 +5,27 @@ import { Run } from '../src/race/Run.mjs'
 
 // Plan a line down the chosen route with dynamic programming: stay inside the
 // lanes, keep clear of every tree and rock, and change direction gently.
+// The lane a branch leaves from: main, or another branch it splits off.
+function parentOf(level, l) {
+  const inside = (o, d) => d >= o.from && d <= o.to && Math.abs(level.laneX(l, d) - level.laneX(o, d)) + level.halfAt(l, d) <= level.halfAt(o, d) + 0.5
+  return level.lanes.find((o) => o !== l && o.id !== 'main' && inside(o, l.from) && inside(o, l.to)) || level.lanes[0]
+}
+
 export function routeLine(level, take = []) {
-  const chosen = level.lanes.filter((l) => l.id !== 'main' && take.includes(l.id))
+  // Taking a nested branch means taking the branch it splits off too.
+  const ids = new Set(take)
+  for (const l of level.lanes) if (ids.has(l.id)) for (let p = parentOf(level, l); p.id !== 'main'; p = parentOf(level, p)) ids.add(p.id)
+  const chosen = level.lanes.filter((l) => l.id !== 'main' && ids.has(l.id))
   const main = level.lanes[0]
   const span = (l, d) => [level.laneX(l, d) - level.halfAt(l, d) + 1.4, level.laneX(l, d) + level.halfAt(l, d) - 1.4]
   function corridor(d) {
-    const branch = chosen.find((l) => d >= l.from && d <= l.to)
+    // The innermost chosen branch here wins; it blends in from its parent.
+    const branch = chosen.filter((l) => d >= l.from && d <= l.to).sort((a, b) => b.from - a.from)[0]
     if (!branch) return [span(main, d)]
-    if (d < branch.from + 18 || d > branch.to - 18) return [span(main, d), span(branch, d)]
+    if (d < branch.from + 18 || d > branch.to - 18) {
+      const parent = parentOf(level, branch)
+      return [span(parent, d), span(branch, d)]
+    }
     return [span(branch, d)]
   }
   const step = 3,

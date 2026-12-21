@@ -294,7 +294,7 @@ export const avalancheAlley = {
   name: 'Avalanche Alley',
   level: 6,
   rating: 3,
-  medals: [45.2, 48.4, 53.4],
+  medals: [46.4, 49.5, 54.5],
   tagline: 'An old avalanche path on a bluebird day: boulder fields, rubble bumps and the Fence Line',
   tip: 'Boulders stop you dead, so look two rows ahead. The Fence Line is fast and tight. There is a way through the trees, if you can find it.',
   theme: 'bluebird',
@@ -426,7 +426,7 @@ export const summitLine = {
   name: 'Summit Line',
   level: 10,
   rating: 5,
-  medals: [48.7, 51.6, 56.6],
+  medals: [49.9, 52.8, 57.8],
   tagline: 'From the summit to the valley in a blizzard: cornice, knife ridge, couloir, pillows, a crevasse, boulders and the final gap',
   tip: 'You can see about two turns ahead. Trust the poles. Finishing at all is an achievement; finishing clean is legend.',
   theme: 'blizzard',
@@ -465,5 +465,242 @@ export const summitLine = {
   zones: [[110, 'Summit Cornice'], [340, 'Knife Ridge'], [640, 'Couloir'], [800, 'Pillows'], [1040, 'Rock Garden'], [1140, 'Crevasse'], [1450, 'Storm Trees'], [1640, 'Boulders and Bumps'], [1800, 'Valley Gap']],
 }
 
-// Ordered easiest to hardest (level 1 to 10). Daily.mjs features one per day.
-export const tracks = [foxRun, larch, kickerCanyon, frozenFalls, moonlight, avalancheAlley, widowmaker, crevasseField, pillowLine, summitLine]
+// The Expert suite: levels 11 to 15. Each breaks the pattern of the first ten
+// (a winding lane with a shortcut or two) with its own idea, and every one is
+// harder than Summit Line. Running wide is no longer stopped by a wall: you
+// skid out into the rough and crawl, so every mistake costs real time.
+//   11 Knife Edge       exposed ridges: go over the edge and it costs 2 s
+//   12 Hairpin Wall     switchbacks too sharp to carve at speed; brake, or cut the Chimney
+//   13 The Braids       a delta of six chutes, each with its own hazard; no safe line
+//   14 The Gauntlet     a night gully packed with boulders: pinball, rockfall, the shooting gallery
+//   15 The Long Traverse  momentum: steep pitches, flats and rises, then a ladder of gaps
+export const knifeEdge = {
+  id: 'knife-edge',
+  name: 'Knife Edge',
+  suite: 'expert',
+  level: 11,
+  rating: 5,
+  medals: [47.5, 51.7, 56.7],
+  tagline: 'A bluebird ridge with nothing either side: knife edges, the Notch, a cat walk and the Spine',
+  tip: 'Past the red poles the mountain falls away and costs you two seconds. The East Arete is shorter, icier and narrower still.',
+  theme: 'bluebird',
+  seed: 111,
+  length: 1720,
+  half: [[0, 10], [100, 10], [135, 4], [600, 4], [650, 7.5], [770, 7.5], [800, 3.6], [1110, 3.6], [1150, 8], [1350, 8], [1390, 3.6], [1720, 3.6]],
+  forest: 0.35,
+  berms: 6,
+  grade: [[0, 0.34], [140, 0.3], [600, 0.35], [800, 0.17], [1110, 0.36], [1390, 0.31]],
+  path: [
+    [0, 0], [110, 0], [180, 6], [250, -6], [320, 8], [400, -8], [470, 6], [540, -4], [600, 0], [800, 0],
+    [870, -32], [1030, -32], [1100, 0], [1180, 10], [1260, -10], [1340, 6], [1400, 0], [1470, 5], [1540, -5], [1600, 0], [1720, 0],
+  ],
+  exposed: [[140, 600], [800, 1105], [1395, 1720]],
+  ice: [[400, 560]],
+  lanes: [
+    { id: 'arete', name: 'East Arete', half: 3, ice: [[840, 1080]], exposed: [[800, 1110]], path: [[795, 0], [830, 1], [1070, 1], [1108, 0]] },
+  ],
+  rocks: [
+    ...scatterRows('main', 690, 760, { every: 14, span: 5, spacing: 7.6, seed: 7, r: 1.1 }),
+    ...scatterRows('main', 1170, 1340, { every: 13, span: 6, spacing: 7.6, seed: 2, r: 1.1 }),
+    [920, 1.4, 'main', 0.8], [990, -1.4, 'main', 0.8],
+    [900, 1.7, 'arete', 0.7], [1000, -1.7, 'arete', 0.7],
+  ],
+  jumps: [
+    { d: 60, kind: 'drop', height: 4, run: 30 },
+    { d: 615, height: 1.8, gap: 24, depth: 12, pop: 3.4 },
+    { d: 1640, height: 1.6, gap: 22, depth: 12, pop: 3.4 },
+  ],
+  rollers: [{ from: 1420, to: 1600, wave: 44, amp: 1.2 }],
+  decor: [['cairn', 120, 8], ['cairn', 790, 6]],
+  zones: [[135, 'Summit'], [600, 'Knife Edge'], [650, 'The Notch'], [790, 'Saddle'], [1110, 'Cat Walk or East Arete'], [1390, 'Boulder Bowl'], [1630, 'The Spine'], [1720, 'Last Notch']],
+}
+
+export const hairpinWall = {
+  id: 'hairpin-wall',
+  name: 'Hairpin Wall',
+  suite: 'expert',
+  level: 12,
+  rating: 5,
+  medals: [52.5, 59.8, 64.8],
+  tagline: 'Switchbacks down a storm-lashed face, too tight to carve at full speed',
+  tip: 'Brake before each hairpin or you skid into the rough. The Chimney cuts straight through the switchbacks, if you can ride its bumps and rocks.',
+  theme: 'storm',
+  seed: 121,
+  length: 1760,
+  half: [[0, 9], [80, 7.5], [1500, 7.5], [1540, 5], [1760, 5]],
+  forest: 0.6,
+  berms: 14,
+  grade: [[0, 0.36], [120, 0.4], [480, 0.37], [520, 0.41], [900, 0.36], [1000, 0.4], [1500, 0.34]],
+  path: [
+    [0, 0], [80, 0], [130, 24], [185, -22], [240, 24], [295, -22], [350, 22], [410, 0], [470, 0],
+    [525, -26], [585, 26], [645, -26], [705, 26], [760, 0], [880, 0],
+    [930, 22], [975, -20], [1020, 22], [1065, -20], [1110, 22], [1155, -20], [1200, 0], [1280, 0],
+    [1330, -24], [1390, 24], [1450, -20], [1500, 0], [1760, 0],
+  ],
+  ice: [[500, 760], [1290, 1500]],
+  lanes: [
+    {
+      id: 'chimney', name: 'The Chimney', half: 2.8, powder: [[480, 740]],
+      path: [[415, 0], [450, 0], [730, 0], [765, 0]],
+    },
+  ],
+  rocks: [
+    [130, 7, 'main', 1.2], [185, -6, 'main', 1.2], [240, 7, 'main', 1.2], [295, -6, 'main', 1.2],
+    [930, 6, 'main', 1.2], [975, -6, 'main', 1.2], [1020, 6, 'main', 1.2], [1065, -6, 'main', 1.2], [1110, 6, 'main', 1.2], [1155, -6, 'main', 1.2],
+  ],
+  moguls: [[470, 740, 'chimney', 1]],
+  jumps: [
+    { d: 795, height: 1.8, gap: 22, depth: 10, pop: 3.4 },
+    { d: 1640, height: 1.6, gap: 24, depth: 10, pop: 3.6 },
+  ],
+  cabins: [[440, 44, 0.3], [1230, -42, -0.3]],
+  zones: [[410, 'Upper Hairpins'], [770, 'Ice Corkscrew'], [880, 'The Bench'], [1200, 'Storm Hairpins'], [1500, 'Black Ice Hairpins'], [1760, 'The Funnel']],
+}
+
+export const theBraids = {
+  id: 'the-braids',
+  name: 'The Braids',
+  suite: 'expert',
+  level: 13,
+  rating: 5,
+  medals: [49.1, 52.3, 57.3],
+  tagline: 'A delta of chutes in the golden hour: every braid has its own hazard and none of them is safe',
+  tip: 'Choose early. Glass Chute is ice, Fly Line is two gaps, the Slot is a rock corridor, and something hides beyond the Slot.',
+  theme: 'goldenHour',
+  seed: 131,
+  length: 1800,
+  half: [[0, 9], [100, 6], [1700, 6], [1800, 6]],
+  forest: 0.75,
+  treeProp: 'larch',
+  forestMix: ['larch', 0.4],
+  berms: 8,
+  grade: [[0, 0.32], [600, 0.3], [1150, 0.34], [1620, 0.3]],
+  path: [
+    [0, 0], [100, 0], [600, 0], [640, 0], [1100, 0], [1180, 0], [1620, 0], [1800, 0],
+  ],
+  lanes: [
+    { id: 'glass', name: 'Glass Chute', half: 3.6, ice: [[160, 560]], path: [[150, -2.4], [200, -24], [300, -30], [400, -20], [500, -30], [552, -2.4]] },
+    { id: 'fly', name: 'Fly Line', half: 4, path: [[155, 2], [205, 26], [505, 26], [553, 2]] },
+    { id: 'slot', name: 'The Slot', half: 3, path: [[648, -3.2], [690, -24], [1050, -24], [1095, -3.2]] },
+    { id: 'keyhole', name: 'The Keyhole', half: 3, secret: true, ice: [[790, 1000]], exposed: [[790, 1000]], path: [[730, -24], [770, -44], [1000, -44], [1040, -24]] },
+    { id: 'bridge', name: 'Snow Bridge', half: 4, path: [[1185, 2], [1225, 24], [1580, 24], [1618, 2]] },
+    { id: 'cave', name: 'Blue Cave', half: 3.4, ice: [[1230, 1570]], path: [[1188, -2.6], [1228, -24], [1575, -24], [1616, -2.6]] },
+  ],
+  trees: [
+    ...scatterRows('main', 170, 540, { every: 12, span: 4.5, spacing: 7.4, seed: 13 }),
+    ...scatterRows('main', 1640, 1700, { every: 14, span: 4.5, spacing: 7.6, seed: 2 }),
+  ],
+  rocks: [
+    [240, 1.6, 'glass', 0.8], [330, -1.6, 'glass', 0.8], [440, 1.6, 'glass', 0.8],
+    [720, 1.6, 'slot', 0.6], [790, -1.6, 'slot', 0.6], [860, 1.6, 'slot', 0.6], [930, -1.6, 'slot', 0.6], [1000, 1.6, 'slot', 0.6],
+    [1300, 1.6, 'cave', 0.8], [1380, -1.6, 'cave', 0.8], [1460, 1.6, 'cave', 0.8],
+  ],
+  jumps: [
+    { d: 250, lane: 'fly', height: 1.8, gap: 22, depth: 10, pop: 3.4 },
+    { d: 380, lane: 'fly', height: 1.8, gap: 24, depth: 10, pop: 3.6 },
+    { d: 880, lane: 'keyhole', kind: 'drop', height: 4.5, run: 26 },
+    { d: 1330, height: 1.4, gap: 26, depth: 12, pop: 3.6, crevasse: true },
+    { d: 1340, lane: 'bridge', height: 1.4, gap: 24, depth: 12, pop: 3.4, crevasse: true, bridges: [[0, 1.2]] },
+    { d: 1740, height: 2.8, pop: 3 },
+  ],
+  moguls: [[690, 1060, 'main', 0.9]],
+  tunnels: [[1250, 1550, 'cave']],
+  cabins: [[620, 46, 0.4], [1130, -44, -0.2]],
+  zones: [[150, 'The Fan'], [560, 'Upper Braids'], [640, 'Confluence'], [1100, 'Middle Braids'], [1180, 'Confluence'], [1620, 'Lower Braids'], [1800, 'Delta']],
+}
+
+export const gauntlet = {
+  id: 'the-gauntlet',
+  name: 'The Gauntlet',
+  suite: 'expert',
+  level: 14,
+  rating: 5,
+  medals: [46.6, 49.1, 54.1],
+  tagline: 'A night gully packed with boulders: pinball esses, rockfall, a powder trap and the shooting gallery',
+  tip: 'Boulders stop you dead. Read two rows ahead and never tuck blind. The Mine Shaft runs under the rockfall, if you can find it.',
+  theme: 'night',
+  seed: 141,
+  length: 1700,
+  half: [[0, 8], [120, 6], [450, 6], [480, 6.5], [760, 6.5], [800, 7], [960, 7], [1000, 5], [1280, 5], [1320, 6], [1700, 5]],
+  forest: 0.65,
+  berms: 12,
+  grade: [[0, 0.34], [150, 0.37], [460, 0.35], [780, 0.3], [960, 0.39], [1280, 0.34]],
+  path: [
+    [0, 0], [130, 0], [175, 10], [220, -10], [265, 10], [310, -10], [355, 10], [400, -8], [450, 0], [1450, 0], [1490, -9], [1530, 9], [1565, 0], [1700, 0],
+  ],
+  ice: [[960, 1280]],
+  powder: [[790, 960]],
+  lanes: [
+    { id: 'mine', name: 'Mine Shaft', half: 3.4, secret: true, ice: [[500, 740]], path: [[455, 2.6], [495, 22], [740, 22], [775, 2.6]] },
+  ],
+  trees: scatterRows('main', 800, 950, { every: 14, span: 5.5, spacing: 8, seed: 23 }),
+  rocks: [
+    [175, 4, 'main', 1.2], [198, -2, 'main', 1.1], [220, -4, 'main', 1.2], [243, 2, 'main', 1.1], [265, 4, 'main', 1.2],
+    [288, -2, 'main', 1.1], [310, -4, 'main', 1.2], [333, 2, 'main', 1.1], [355, 4, 'main', 1.2], [400, -3.5, 'main', 1.2],
+    ...scatterRows('main', 480, 760, { every: 13, span: 5, spacing: 8, seed: 30, r: 1.15 }),
+    [1000, 2.2], [1022, -2.2], [1044, 2.4], [1066, -2.2], [1088, 2.2], [1110, -2.4], [1132, 2.2], [1154, -2.2], [1176, 2.4], [1198, -2.2], [1220, 2.2], [1242, -2.4],
+    ...scatterRows('main', 1300, 1440, { every: 12, span: 4.5, spacing: 7.6, seed: 3, r: 1.1 }),
+    [560, 1.5, 'mine', 0.8], [640, -1.5, 'mine', 0.8],
+  ],
+  jumps: [
+    { d: 60, kind: 'drop', height: 3.5, run: 26 },
+    { d: 1600, height: 1.6, gap: 24, depth: 12, pop: 3.6 },
+  ],
+  tunnels: [[520, 720, 'mine']],
+  cabins: [[470, -40, 0.4]],
+  zones: [[130, 'Drop In'], [450, 'Pinball'], [780, 'Rockfall'], [960, 'Powder Trap'], [1290, 'Shooting Gallery'], [1450, 'Lower Rockfall'], [1580, 'Last Esses'], [1700, 'Gully Gap']],
+}
+
+export const longTraverse = {
+  id: 'long-traverse',
+  name: 'The Long Traverse',
+  suite: 'expert',
+  level: 15,
+  rating: 5,
+  medals: [56.9, 60, 65],
+  tagline: 'Across a glacier at dusk: steep pitches, flats and rises that eat your speed, then a ladder of five crevasses',
+  tip: 'Speed is everything here. Tuck the pitches, stay off the rough on the flats, and land every rung straight for the next.',
+  theme: 'dusk',
+  seed: 151,
+  length: 1990,
+  half: [[0, 8], [100, 6], [1400, 6], [1440, 5.5], [1990, 5.5]],
+  forest: 0.2,
+  rockProp: 'serac',
+  berms: 10,
+  grade: [
+    [0, 0.4], [160, 0.06], [260, -0.04], [320, 0.42], [470, 0.05], [560, -0.05], [610, 0.42],
+    [760, 0.06], [880, 0.44], [1040, 0.04], [1120, -0.04], [1170, 0.42], [1440, 0.26],
+  ],
+  path: [
+    [0, 0], [100, 0], [150, 8], [200, -6], [260, 4], [320, 0], [380, -14], [440, 12], [500, -10], [560, 0],
+    [620, 0], [680, 16], [740, -16], [800, 10], [880, 0], [940, -12], [1000, 12], [1060, -12], [1120, 0], [1990, 0],
+  ],
+  ice: [[320, 470], [880, 1040], [1440, 1990]],
+  exposed: [[1440, 1935]],
+  lanes: [
+    { id: 'rib', name: 'Serac Rib', half: 3.2, ice: [[660, 860]], path: [[625, 2.4], [660, 24], [860, 24], [890, 2.4]] },
+  ],
+  rocks: [
+    [700, 1.4, 'rib', 0.8], [780, -1.4, 'rib', 0.8],
+    ...scatterRows('main', 1180, 1400, { every: 15, span: 4, spacing: 8, seed: 6, r: 1.1 }),
+  ],
+  jumps: [
+    { d: 300, height: 1.4, gap: 18, depth: 10, pop: 3, crevasse: true, bridges: [[-3, 1.3]] },
+    { d: 1460, height: 1.2, gap: 20, depth: 12, pop: 1.6, crevasse: true },
+    { d: 1560, height: 1.2, gap: 22, depth: 12, pop: 1.6, crevasse: true },
+    { d: 1660, height: 1.2, gap: 24, depth: 12, pop: 1.8, crevasse: true },
+    { d: 1760, height: 1.2, gap: 24, depth: 12, pop: 1.8, crevasse: true },
+    { d: 1860, height: 1.4, gap: 26, depth: 12, pop: 2, crevasse: true },
+  ],
+  rollers: [{ from: 160, to: 300, wave: 46, amp: 1 }, { from: 1040, to: 1170, wave: 40, amp: 1.1 }],
+  decor: [
+    ['serac', 180, -22, { s: 2.6 }], ['serac', 520, 24, { s: 3 }], ['serac', 1080, -24, { s: 2.8 }],
+    ['serac', 1500, 22, { s: 3.2 }], ['serac', 1660, -22, { s: 2.6 }], ['serac', 1820, 22, { s: 3 }],
+  ],
+  zones: [[160, 'First Pitch'], [320, 'Flats'], [470, 'Ice Pitch'], [610, 'The Rise'], [880, 'Serac Rib'], [1040, 'Steep Ice'], [1170, 'Long Flat'], [1440, 'Last Pitch'], [1990, 'The Ladder']],
+}
+
+export const expertTracks = [knifeEdge, hairpinWall, theBraids, gauntlet, longTraverse]
+
+// Ordered easiest to hardest (level 1 to 15). Daily.mjs features one per day.
+export const tracks = [foxRun, larch, kickerCanyon, frozenFalls, moonlight, avalancheAlley, widowmaker, crevasseField, pillowLine, summitLine, ...expertTracks]
