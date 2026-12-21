@@ -3,10 +3,11 @@
 // index.json that the studio page lists.
 import fs from 'node:fs'
 import path from 'node:path'
+import { supabaseAuth } from '../../server/stores/supabase.mjs'
 
 export function supabaseBucket({ url, key, bucket = 'reels' }) {
   const base = url.replace(/\/+$/, '') + '/storage/v1/object'
-  const auth = { apikey: key, authorization: 'Bearer ' + key }
+  const auth = supabaseAuth(key)
   return {
     kind: 'supabase',
     publicUrl: (file) => `${base}/public/${bucket}/${file}`,

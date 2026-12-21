@@ -8,7 +8,7 @@ import {
   submitRun,
 } from '../server/handlers.mjs'
 import { bestPerPlayer, fileStore } from '../server/stores/file.mjs'
-import { supabaseStore } from '../server/stores/supabase.mjs'
+import { supabaseAuth, supabaseStore } from '../server/stores/supabase.mjs'
 import { dailyCourse } from '../src/daily/Daily.mjs'
 import { encodeInputs } from '../src/race/Inputs.mjs'
 import { simFingerprint } from '../src/race/Replay.mjs'
@@ -125,8 +125,14 @@ test('the Supabase store speaks PostgREST', async () => {
   assert.equal(runs.length, 1005)
   assert.equal(calls[1].headers.range, '1000-1999')
   assert.equal(calls[0].headers.apikey, 'sb_secret_k')
+  assert.equal(calls[0].headers.authorization, undefined)
   assert.match(calls[0].url, /\/rest\/v1\/runs\?select=\*&day=eq\.4&mode=eq\.daily/)
   calls.length = 0
   assert.deepEqual(await store.standing(4, 'daily', id(1)), { rank: 3, players: 10, bestMs: 41000 })
   assert.equal(JSON.parse(calls[0].body).p_player, id(1))
+})
+
+test('a legacy service_role key also goes on the Bearer header', () => {
+  assert.deepEqual(supabaseAuth('sb_secret_k'), { apikey: 'sb_secret_k' })
+  assert.deepEqual(supabaseAuth('eyJ.x.y'), { apikey: 'eyJ.x.y', authorization: 'Bearer eyJ.x.y' })
 })

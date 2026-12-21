@@ -111,7 +111,7 @@ Still to do by hand: copy a secret key from Supabase and add it to Vercel and Gi
 
 From scratch:
 
-1. **Supabase.** Create a project and apply `supabase/migrations/` (SQL editor or `supabase db push`). This makes the tables, views, functions and a public `reels` bucket. Copy the project URL and a secret key (Settings → API keys). Keep the secret key server-side only.
+1. **Supabase.** Create a project and apply `supabase/migrations/` (SQL editor or `supabase db push`). This makes the tables, views, functions and a public `reels` bucket. Copy the project URL and a secret key (Settings → API Keys → "Publishable and secret API keys", the `sb_secret_...` one; the legacy `service_role` key also works but Supabase retires legacy keys at the end of 2026). Keep the secret key server-side only. The code sends `sb_` keys on the `apikey` header alone, as Supabase requires.
 2. **Vercel.** Import the repository with no build command. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as environment variables. The game, `studio.html` and `/api/*` deploy together.
 3. **GitHub Actions.** Add `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as repository secrets. `Daily reel` runs at 12:20 UTC, after the day has ended in every timezone, and can also be run by hand for any day.
 4. **Instagram (optional).** With a professional account linked to a Meta app that has `instagram_content_publish`, add `IG_USER_ID` and `IG_ACCESS_TOKEN` secrets. Run the workflow with "Post the reel", or set the repository variable `AUTO_POST=true` to post every day. Long-lived tokens expire after 60 days unless refreshed.

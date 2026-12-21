@@ -4,11 +4,7 @@
 export function supabaseStore({ url, key, fetch: doFetch = globalThis.fetch }) {
   if (!url || !key) throw new Error('Supabase store needs url and key')
   const base = url.replace(/\/+$/, '') + '/rest/v1'
-  const headers = {
-    apikey: key,
-    authorization: 'Bearer ' + key,
-    'content-type': 'application/json',
-  }
+  const headers = { ...supabaseAuth(key), 'content-type': 'application/json' }
   async function call(method, route, body, extra = {}) {
     const res = await doFetch(base + route, {
       method,
@@ -71,4 +67,11 @@ export function supabaseStore({ url, key, fetch: doFetch = globalThis.fetch }) {
       await call('POST', '/events', rows, { prefer: 'return=minimal' })
     },
   }
+}
+
+// New secret keys (sb_secret_...) are not JWTs: Supabase wants them on the
+// apikey header alone and rejects them as a Bearer token. Legacy service_role
+// keys are JWTs and go on both headers.
+export function supabaseAuth(key) {
+  return key.startsWith('sb_') ? { apikey: key } : { apikey: key, authorization: 'Bearer ' + key }
 }
