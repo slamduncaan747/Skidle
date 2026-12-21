@@ -10,16 +10,25 @@
 //   frame for frame, so the times you race are the times on the board.
 // - At the finish, where your best ranks today.
 //
-// The game talks to this module through four calls (menu, start, tick,
-// finish) and one World draw hook. Players get the plain game: rivals are off
-// unless the URL asks for them (?rivals=3) or this browser turned them on in
-// admin.html (for recording videos). Off, nothing here touches the page.
+// - Optionally an AI rival: a skier driven by the trained RL policy
+//   (rl/policies/allround.json), racing live on the same physics.
+//
+// The game talks to this module through five calls (menu, start, tick,
+// finish, setMode) and one World draw hook. Rivals start off; the menu's
+// Rivals button, the URL (?rivals=3&ai=1) or admin.html turn them on.
 import { createRider } from '../view/Rider.mjs'
 import { createSnow } from '../view/Snow.mjs'
 import { dailyFieldSteps, entryPersona, botRacer, visibleBoard, rankOn, pickRivals, localDay } from './Field.mjs'
-import { rivalsWanted, rivalsCacheKey } from './Settings.mjs'
+import { Racer } from './Field.mjs'
+import { PolicyDriver, loadPolicy } from './PolicyDriver.mjs'
+import { outfitFor } from './Personas.mjs'
+import { hashSeed, seededRandom } from './Random.mjs'
+import { rivalsMode, rivalsCacheKey, RIVALS_AI_POLICY } from './Settings.mjs'
 
-const RIVALS_OFF = Object.freeze({ menu() {}, start() {}, tick() {}, finish: () => '', entries: null })
+const RIVALS_OFF = Object.freeze({ menu() {}, start() {}, tick() {}, finish: () => '', setMode() {}, entries: null })
+
+// The AI rival's name tag and kit.
+const AI_RIVAL = Object.freeze({ name: 'Glider', region: 'AI', color: 0x7b5cff })
 
 const rivalsStyle = `
 .rival-tag{position:absolute;left:0;top:0;pointer-events:none;transform:translate(-50%,-100%);
@@ -70,8 +79,10 @@ export function createRivals(course, view, options = {}) {
   try {
     storage = localStorage
   } catch {}
-  const count = options.count ?? rivalsWanted(location.search, storage)
-  if (!count || !view?.scene || !view.hooks) return RIVALS_OFF
+  if (!view?.scene || !view.hooks) return RIVALS_OFF
+  const asked = rivalsMode(location.search, storage)
+  let count = options.count ?? asked.count
+  let ai = options.ai ?? asked.ai
   const date = localDay()
   const key = rivalsCacheKey(course, date)
 
@@ -96,6 +107,7 @@ export function createRivals(course, view, options = {}) {
     entries = JSON.parse(storage?.getItem(key) ?? 'null')
   } catch {}
   if (!Array.isArray(entries) || !entries.length) entries = null
+  let checked = false
   function build() {
     const steps = dailyFieldSteps(course, date, { ghosts: 0 })
     const slice = () => {
@@ -124,16 +136,47 @@ export function createRivals(course, view, options = {}) {
       return false
     }
   }
-  if (count > 0)
+  // Check (and if need be build) the board the first time rivals are on.
+  function ensureBoard() {
+    if (checked || count === 0) return
+    checked = true
     setTimeout(() => {
       if (entries && stillTrue(entries[0])) return
       entries = null
       renderBoard()
       build()
     }, 60)
+  }
+  ensureBoard()
+
+  // The AI rival: load the policy once, then ski it headless to know its time.
+  // Greedy policies are deterministic, so the live run matches that time.
+  let policy = null
+  let aiTotal = null
+  let aiLoading = false
+  const aiLoadout = outfitFor(seededRandom(hashSeed(AI_RIVAL.name)), AI_RIVAL.color)
+  function aiRacer() {
+    return new Racer(course, new PolicyDriver(course, policy), { ...AI_RIVAL, kind: 'rl' })
+  }
+  function ensurePolicy() {
+    if (!ai || policy || aiLoading) return
+    aiLoading = true
+    loadPolicy(options.policy ?? RIVALS_AI_POLICY)
+      .then((p) => {
+        policy = p
+        const racer = aiRacer()
+        while (!racer.run.done && racer.run.frames < 60 * 600) racer.tick()
+        aiTotal = racer.run.done ? racer.run.total : null
+      })
+      .catch((err) => {
+        policy = null
+        console.warn('AI rival unavailable:', err.message)
+      })
+  }
+  ensurePolicy()
 
   function renderBoard() {
-    if (count === 0) return
+    if (count === 0) return void (board.hidden = true)
     board.hidden = false
     if (!entries) {
       board.innerHTML = '<div class="head"><span>TODAY</span><span>loading…</span></div>'
@@ -184,8 +227,7 @@ export function createRivals(course, view, options = {}) {
   function start(currentBest) {
     best = currentBest ?? best
     clearRacers()
-    if (!entries || count === 0) return
-    const picks = pickRivals(visibleBoard(entries), best, count)
+    const picks = entries && count > 0 ? pickRivals(visibleBoard(entries), best, count) : []
     racers = picks.map((e, i) => {
       const racer = botRacer(course, entryPersona(e))
       const { model, snow, tag } = slot(i, e.loadout)
@@ -194,6 +236,15 @@ export function createRivals(course, view, options = {}) {
       tag.hidden = true
       return { entry: e, racer, model, tag, snow, prev: snapshot(racer.player), state: {}, doneFor: 0 }
     })
+    if (ai && policy) {
+      const racer = aiRacer()
+      const { model, snow, tag } = slot(racers.length, aiLoadout)
+      model.reset()
+      tag.innerHTML = `<i style="background:${rivalColor(AI_RIVAL.color)}"></i>${AI_RIVAL.name} <small>AI</small>`
+      tag.hidden = true
+      const entry = { ...AI_RIVAL, total: aiTotal ?? Infinity, ai: true }
+      racers.push({ entry, racer, model, tag, snow, prev: snapshot(racer.player), state: {}, doneFor: 0 })
+    }
     stand.hidden = !racers.length
     shownAt = -1
   }
@@ -261,7 +312,7 @@ export function createRivals(course, view, options = {}) {
     const rows = [
       { name: 'You', you: true, done: run.done, total: run.total, d: -run.player.z },
       ...racers.map((r) => ({
-        name: r.entry.name,
+        name: r.entry.ai ? r.entry.name + ' · AI' : r.entry.name,
         color: r.entry.color,
         done: r.racer.run.done,
         total: r.racer.run.total,
@@ -290,17 +341,19 @@ export function createRivals(course, view, options = {}) {
     // The player crossed the line: a line of text for the result card.
     finish(run, currentBest) {
       best = currentBest ?? best
-      if (!entries || count === 0) return ''
-      const shown = visibleBoard(entries)
-      const today = rankOn(shown, best.total)
       const beat = racers.filter((r) => run.total < r.entry.total).length
-      return (
-        'Today  #' +
-        today.rank +
-        ' of ' +
-        today.of +
-        (racers.length ? '  ·  beat ' + beat + '/' + racers.length + ' rivals' : '')
-      )
+      const versus = racers.length ? 'beat ' + beat + '/' + racers.length + (racers.length === 1 ? ' rival' : ' rivals') : ''
+      if (!entries || count === 0) return versus
+      const today = rankOn(visibleBoard(entries), best.total)
+      return 'Today  #' + today.rank + ' of ' + today.of + (versus ? '  ·  ' + versus : '')
+    },
+    // The menu's Rivals button: { count, ai }. Takes effect at the next start.
+    setMode(mode) {
+      count = mode.count
+      ai = mode.ai
+      ensureBoard()
+      ensurePolicy()
+      renderBoard()
     },
     get entries() {
       return entries

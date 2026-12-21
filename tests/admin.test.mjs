@@ -6,7 +6,17 @@ import { fileURLToPath } from 'node:url'
 import { courseByName } from '../src/opponents/Courses.mjs'
 import { dailyTrack } from '../src/tracks/Daily.mjs'
 import { tracks } from '../src/tracks/Tracks.mjs'
-import { RIVALS_SETTING_KEY, rivalsCacheKey, rivalsWanted } from '../src/opponents/Settings.mjs'
+import {
+  RIVALS_SETTING_KEY,
+  RIVALS_AI_POLICY,
+  rivalsCacheKey,
+  rivalsWanted,
+  aiWanted,
+  rivalsMode,
+  rivalsLabel,
+  nextRivalsMode,
+  saveRivalsMode,
+} from '../src/opponents/Settings.mjs'
 import { LOCAL_POLICY_PREFIX, loadPolicy } from '../src/opponents/PolicyDriver.mjs'
 import {
   COURSE_NAMES,
@@ -72,6 +82,26 @@ test('players get no rivals unless this browser or the URL asks for them', () =>
   // Nothing on the player's side leads to the admin page.
   for (const page of ['index.html', 'Skiddle.html']) assert.doesNotMatch(read(page), /href=\W*[^"'`\s]*admin\.html/, page)
   assert.match(read('admin.html'), /noindex/)
+})
+
+test("the menu's Rivals button cycles solo, skiers and the AI, and remembers the choice", () => {
+  const storage = new MemoryStorage()
+  let mode = rivalsMode('', storage)
+  assert.deepEqual(mode, { count: 0, ai: false }, 'rivals start off')
+  const seen = []
+  for (let i = 0; i < 4; i++) {
+    seen.push(rivalsLabel(mode))
+    mode = nextRivalsMode(mode)
+  }
+  assert.deepEqual(seen, ['Solo', '3 skiers', '3 + AI', 'AI only'])
+  assert.deepEqual(mode, { count: 0, ai: false }, 'and back to solo')
+  saveRivalsMode(storage, { count: 3, ai: true })
+  assert.deepEqual(rivalsMode('', storage), { count: 3, ai: true })
+  assert.deepEqual(rivalsMode('?ai=0', storage), { count: 3, ai: false }, 'the URL wins')
+  assert.equal(aiWanted('?ai=1'), true)
+  assert.equal(rivalsLabel({ count: 6, ai: true }), '6 skiers + AI', 'an admin count still reads well')
+  assert.deepEqual(nextRivalsMode({ count: 6, ai: false }), { count: 0, ai: false })
+  assert.equal(JSON.parse(read(RIVALS_AI_POLICY)).format, 'skidle-policy', 'the AI policy ships with the game')
 })
 
 test('cached boards are keyed by track and day, and grouped on the admin page', () => {
