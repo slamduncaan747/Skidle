@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { courseByName } from '../src/opponents/Courses.mjs'
-import { dailyTrack } from '../src/tracks/Daily.mjs'
-import { tracks } from '../src/tracks/Tracks.mjs'
+import { dailyTrack, tierTracks } from '../src/tracks/Daily.mjs'
+// The rotation tests follow the medium tier, the default daily course.
+const tracks = tierTracks('medium')
 import {
   RIVALS_SETTING_KEY,
   RIVALS_AI_POLICY,

@@ -34,9 +34,9 @@ export function analyzeDay(input) {
 // call next() until done; the final value is { course, stats, cast }. Each
 // step's value is [runs replayed, runs to replay]. totalRuns: when only the
 // counted runs were fetched, how many runs the day had in all.
-export function* analyzeDaySteps({ day, runs, players = [], mode = 'daily', totalRuns }) {
+export function* analyzeDaySteps({ day, runs, players = [], mode = 'medium', totalRuns }) {
   const dateKey = dateKeyForPuzzle(day)
-  const course = dailyCourse(dateKey)
+  const course = dailyCourse(dateKey, mode === 'daily' ? 'medium' : mode)
   const fingerprint = simFingerprint()
   const warnings = []
   const otherRules = runs.filter((r) => r.fingerprint && r.fingerprint !== fingerprint)

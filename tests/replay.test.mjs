@@ -21,8 +21,9 @@ import {
   isDateKey,
   LAUNCH_DATE,
 } from '../src/daily/Daily.mjs'
-import { dailyTrack } from '../src/tracks/Daily.mjs'
-import { tracks } from '../src/tracks/Tracks.mjs'
+import { dailyTrack, tierTracks } from '../src/tracks/Daily.mjs'
+// The rotation tests follow the medium tier, the default daily course.
+const tracks = tierTracks('medium')
 import { PERFECT, randomSkill, skiBot } from '../pipeline/lib/bot.mjs'
 import { dailyRandom } from '../src/daily/Daily.mjs'
 

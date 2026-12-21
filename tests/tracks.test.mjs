@@ -4,7 +4,7 @@ import { props } from '../src/gfx/Props.mjs'
 import { themes } from '../src/gfx/Themes.mjs'
 import { tracks, tiers, medalFor } from '../src/tracks/Tracks.mjs'
 import { buildTrack } from '../src/tracks/Track.mjs'
-import { dailyPick, dailyTrack, dailyTracks, dayNumber, TIERS } from '../src/tracks/Daily.mjs'
+import { dailyPick, dailyTrack, dailyTracks, dayNumber, TIERS, tierTracks } from '../src/tracks/Daily.mjs'
 import { Run } from '../src/race/Run.mjs'
 import { drive } from './bot.mjs'
 
@@ -69,6 +69,24 @@ test('daily rotation starts on 20 December 2026: an easy, a medium and a hard tr
   assert.ok(lap2.mirrored)
   assert.ok(!dailyPick(new Date(2026, 11, 26), 'easy').mirrored)
   assert.equal(dailyTrack(new Date(2026, 11, 20)).tier, 'medium')
+})
+
+test('daily rotation starts on 20 December 2026, one track per tier, mirroring alternate laps', () => {
+  assert.equal(dayNumber(new Date(2026, 11, 20, 23, 30)), 1)
+  const covered = new Set()
+  for (const tier of TIERS) {
+    const pool = tierTracks(tier),
+      n = pool.length
+    assert.ok(n > 0, tier + ' has tracks')
+    assert.equal(dailyPick(new Date(2026, 11, 20), tier).def, pool[0])
+    for (let k = 0; k < n * 2; k++) {
+      const pick = dailyPick(new Date(2026, 11, 20 + k), tier)
+      assert.equal(pick.def, pool[k % n], tier + ' day ' + (k + 1))
+      assert.equal(pick.mirrored, k >= n, tier + ' lap ' + Math.floor(k / n))
+      covered.add(pick.def.id)
+    }
+  }
+  assert.equal(covered.size, tracks.length, 'every track is in exactly one tier')
 })
 
 for (const def of tracks)

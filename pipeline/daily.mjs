@@ -35,7 +35,7 @@ export async function runDaily(opts) {
   fs.mkdirSync(dir, { recursive: true })
   log(`${GAME_NAME} #${day} (${dateKey}) from ${store.kind} store → ${dir}`)
 
-  const runs = await store.runsForDay(day, 'daily')
+  const runs = await store.runsForDay(day, 'medium')
   const players = await store.playersByIds([...new Set(runs.map((r) => r.player_id))])
   const { stats, cast } = analyzeDay({ day, runs, players })
   const synthetic = opts.synthetic || cast.some((c) => SYNTHETIC_ID.test(c.id))

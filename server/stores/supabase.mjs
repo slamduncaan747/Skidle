@@ -54,7 +54,7 @@ export function supabaseStore({ url, key, fetch: doFetch = globalThis.fetch }) {
           `&day=eq.${q(day)}&mode=eq.${q(mode)}&order=total_ms.asc,id.asc&limit=${q(limit)}`,
       )
     },
-    async runsForDay(day, mode = 'daily') {
+    async runsForDay(day, mode = 'medium') {
       return all(`/runs?select=*&day=eq.${q(day)}&mode=eq.${q(mode)}&order=id.asc`)
     },
     async playersByIds(ids) {

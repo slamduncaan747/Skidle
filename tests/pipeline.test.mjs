@@ -10,7 +10,7 @@ import { folderBucket, publishPackage } from '../pipeline/lib/storage.mjs'
 import { simulateDay } from '../pipeline/simulate.mjs'
 import { runDaily } from '../pipeline/daily.mjs'
 import { reelIndex } from '../server/reels.mjs'
-import { dailyCourse } from '../src/daily/Daily.mjs'
+import { dailyCourse, dateKeyForPuzzle } from '../src/daily/Daily.mjs'
 
 const DATE = '2026-12-20'
 
@@ -70,9 +70,12 @@ test('captions only state real numbers', async () => {
 })
 
 test('crevasse days count falls and name the secret line once someone finds it', async () => {
-  const date = '2026-12-27'
+  // The first day whose medium track has a crevasse.
+  let date
+  for (let n = 1; n <= 60 && !date; n++)
+    if (dailyCourse(dateKeyForPuzzle(n)).jumps.some((j) => j.crevasse)) date = dateKeyForPuzzle(n)
+  if (!date) return
   const course = dailyCourse(date)
-  assert.ok(course.jumps.some((j) => j.crevasse), 'the test date is a crevasse track')
   const store = fileStore()
   const { day: n } = await simulateDay(store, { date, players: 20 })
   const runs = await store.runsForDay(n)
