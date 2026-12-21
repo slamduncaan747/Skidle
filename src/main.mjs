@@ -16,6 +16,12 @@ import { createAiRival, AI_NAME } from './opponents/AiRival.mjs'
 // unranked and unlisted.
 const $ = (id) => document.getElementById(id)
 const edgeAudio = createEdgeAudio($('sound'))
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+// After a track switch (index.html marks it) the menu appears settled and
+// fades in from snow once the slope is drawn.
+try {
+  sessionStorage.removeItem('skiddle.switch')
+} catch {}
 const TIER_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
 const MEDALS = ['Gold', 'Silver', 'Bronze']
 const medalOf = (def, total) => {
@@ -63,9 +69,6 @@ let standing
 
 // Menu: the day's three tracks.
 $('day').textContent =
-  'Day ' +
-  todays.easy.day +
-  '  ·  ' +
   new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
 for (const t of DAILY_TIERS) {
   const level = todays[t],
@@ -83,7 +86,15 @@ for (const t of DAILY_TIERS) {
   if (medal) b.dataset.medal = medal.toLowerCase()
   if (saved) b.dataset.done = ''
   b.onclick = () => {
-    if (practice || t !== tier) location.hash = t
+    if (!practice && t === tier) return
+    // Switching tracks loads a new slope: mark the new card at once, fade the
+    // page to snow, and come back without replaying the entrance.
+    for (const other of $('tiers').children) other.setAttribute('aria-pressed', other === b)
+    try {
+      sessionStorage.setItem('skiddle.switch', '1')
+    } catch {}
+    document.body.classList.add('leaving')
+    setTimeout(() => (location.hash = t), reduceMotion ? 0 : 260)
   }
   $('tiers').append(b)
 }
@@ -361,7 +372,6 @@ function frame(now) {
   if (run.done) finish()
 }
 window.onhashchange = () => location.reload()
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
 $('ai').title = 'Race ' + AI_NAME + ', an AI skier trained with reinforcement learning'
 $('ai').onclick = () => setAi(!ai)
 setAi(store.get('skiddle.ai') === true)
@@ -393,3 +403,4 @@ window.onresize = () => {
 telemetry.session()
 menu()
 requestAnimationFrame(frame)
+requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('ready')))
