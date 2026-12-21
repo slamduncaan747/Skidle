@@ -631,3 +631,40 @@ em {
   background: #133451;
   color: white;
 }
+
+/* The five tracks stack as a list, easiest first. */
+#routes.tracks {
+  flex-direction: column;
+  gap: 2px;
+}
+#routes.tracks button {
+  display: grid;
+  grid-template-columns: 16px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 8px 12px;
+}
+#routes.tracks small {
+  margin: 0;
+}
+#routes.tracks i {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+}
+#routes.tracks i.circle {
+  border-radius: 50%;
+}
+#routes.tracks i.diamond {
+  transform: rotate(45deg) scale(0.85);
+}
+#routes.tracks i.double {
+  box-shadow: 8px -8px 0 0 #1d222b;
+}
+#routes.tracks [aria-pressed="true"] i.diamond {
+  background: white !important;
+}
+#routes.tracks [aria-pressed="true"] i.double {
+  box-shadow: 8px -8px 0 0 white;
+}

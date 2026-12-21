@@ -2,8 +2,8 @@ import { tracks } from './Tracks.mjs'
 import { buildTrack } from './Track.mjs'
 
 // Daily rotation. Day 1 is 20 December 2026 in the player's own time zone.
-// The pack cycles in order; every other lap runs mirrored, so a track comes
-// back as a new line two weeks later.
+// The five tracks cycle in order, easiest first; every other lap runs
+// mirrored, so a track comes back as a new line ten days later.
 const FIRST_DAY = Date.UTC(2026, 11, 20)
 
 export function dayNumber(date = new Date()) {
@@ -22,11 +22,14 @@ export function dailyTrack(date = new Date()) {
   const pick = dailyPick(date)
   const level = buildTrack(pick.def, pick.mirrored)
   level.daily = pick.number
-  level.recordKey = 'daily.v2.' + pick.number
+  level.recordKey = 'daily.v3.' + pick.number
   return level
 }
 
 export function trackById(id, mirrored = false) {
   const def = tracks.find((t) => t.id === id)
-  return def && buildTrack(def, mirrored)
+  if (!def) return undefined
+  const level = buildTrack(def, mirrored)
+  level.recordKey = 'track.v3.' + id + (mirrored ? '.mirror' : '')
+  return level
 }

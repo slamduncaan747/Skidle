@@ -2,6 +2,7 @@ import { createEdgeAudio } from './view/EdgeAudio.mjs'
 import { cometPass } from './levels/Comet.mjs'
 import { sunridge } from './levels/Sunridge.mjs'
 import { dailyTrack, trackById } from './tracks/Daily.mjs'
+import { tracks, difficulty } from './tracks/Tracks.mjs'
 import { Run, tick } from './race/Run.mjs'
 import { input } from './player/Input.mjs'
 import { world } from './view/World.mjs'
@@ -29,8 +30,21 @@ const course =
 const track = !!course.lanes
 const key = 'skiddle.v3.surf.' + (course.recordKey ?? course.name)
 const target = arcade ? ' arches' : ' gates'
-$('dailyName').textContent = 'Today  ·  #' + today.daily + '  ' + today.name
+$('dailyName').textContent = 'Today  ·  ' + today.name
 $('dailyInfo').textContent = today.tagline
+// The five tracks, easiest first, each marked with its piste colour.
+for (const def of tracks) {
+  const b = document.createElement('button'),
+    [label, color] = difficulty[def.level - 1]
+  b.id = 't-' + def.id
+  b.innerHTML = '<i></i><b></b><small></small>'
+  b.querySelector('i').style.background = color
+  b.querySelector('i').className = ['circle', '', '', 'diamond', 'diamond double'][def.level - 1]
+  b.querySelector('b').textContent = def.level + '  ' + def.name
+  b.querySelector('small').textContent = label + '  ·  ' + (def.length / 1000).toFixed(2).replace(/0$/, '') + ' km'
+  b.onclick = () => (location.hash = 'track/' + def.id)
+  $('routes').append(b)
+}
 let best,
   storage = null
 try {
@@ -77,9 +91,8 @@ function menu() {
   show('menu')
   locker(false)
   run = new Run(course, best)
-  $('full').setAttribute('aria-pressed', route === 'full')
-  $('short').setAttribute('aria-pressed', sprint)
-  $('comet').setAttribute('aria-pressed', arcade)
+  for (const def of tracks)
+    $('t-' + def.id).setAttribute('aria-pressed', route === 'track' && course.id === def.id)
   $('daily').setAttribute('aria-pressed', course === today)
   $('best').textContent =
     (track && course !== today ? course.name + '   ·   ' : '') +
@@ -271,9 +284,6 @@ function frame(now) {
 }
 for (const [id, name] of [
   ['daily', 'daily'],
-  ['short', 'sprint'],
-  ['full', 'full'],
-  ['comet', 'comet'],
 ]) {
   $(id).onclick = () => {
     if (name !== route) location.hash = name

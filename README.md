@@ -17,21 +17,19 @@ Run `python3 -m http.server 8000` from the repository root and visit [localhost]
 
 On touchscreens hold a turn and tuck together. Release the turn to hold your heading. Countersteer to straighten out. Pass to the left of red flags and right of blue flags. Each miss costs two seconds. Tuck on green roller lines for a speed boost. Race your best ghost on the next attempt. Records stay in local browser storage when available.
 
-## Daily tracks
+## Tracks
 
-The menu opens on today's track. Seven backcountry tracks rotate one per day from 20 December 2026, and every other week they run mirrored, so each day has a fresh line for two weeks. Each daily number keeps its own best time and ghost. Practise any track with `#track/<id>` or `#track/<id>/mirror` in the URL.
+Five tracks, ordered easiest to hardest. The menu lists all five and features one as today's track. The five rotate one per day from 20 December 2026, and every other lap runs mirrored. Today's track keeps its own best time and ghost, as does each track in practice. Old courses are still reachable at `#comet`, `#full` and `#sprint`.
 
-| Track | Signature |
-| --- | --- |
-| Fox Run | Banked esses with the Fox Hole tree slalom cutting through them, side hits with air bonuses, the Woodpile Gap, a bump run or the Cat Track, a finishing kicker |
-| Widowmaker | A cornice drop start, hairpins or the Goat Path, the Widow Gap, then the Step: a cliff with a pit below it, or the safe Stairs round it |
-| Whiteout | Close storm fog, ten tight flags in a row, the Powder Stash, blind bumps, rollers with an air bonus and the Fog Chute through the trees |
-| Moonlight Couloir | Night run down an icy couloir, the Ice Cave shortcut, the Moon Spine, side hits and a big Moon Jump |
-| Glacier Tongue | A crevasse to clear on the main line, the Serac Drop cliff, the Blue Chute ice tunnel and an icy esses |
-| Larch Labyrinth | Three lines through the forest (Needle Line, Larch Gully, the long way round), hip jumps, bumps by a cabin village |
-| Summit Sunday | 1.8 km: cornice drop, esses, four shortcuts, an ice cave, a gap, bumps and a ski jump finish |
+| Level | Track | Look | Signature |
+| --- | --- | --- | --- |
+| 1 Green | Fox Run | Sunny day | Wide lanes and big gates, gentle esses, two side hits, the Fox Hole cut, a small kicker |
+| 2 Blue | Larch Labyrinth | Dusk | Three lines through the forest (Needle Line, Larch Gully, the long way round), hip jumps, bumps by a cabin village |
+| 3 Red | Whiteout | Storm fog | Ten tight flags in a row, the Powder Stash, blind bumps, rollers with an air bonus, the Fog Chute |
+| 4 Black | Moonlight Couloir | Night | A 10 m icy couloir with tiny gates, the Ice Cave, a gap jump, the Moon Spine tree line, a big Moon Jump |
+| 5 Double black | Widowmaker | Golden hour | Steep and 18 m wide: cornice drop, hairpins or the icy Goat Path, the Widow Gap, the Step cliff with a pit, knife-edge esses, bumps, then a crevasse |
 
-Gates are pairs of flags (red flags are tight). Wooden posts with bunting are optional bonus gates worth one second off; the ones floating past a kicker only count in the air. Tucking through moguls bleeds speed, so stand up. Main-lane bends are banked.
+Each level narrows the lanes, shrinks the gates, steepens the pitch and adds hazards. Gates are pairs of flags (red flags are tight). Wooden posts with bunting are optional bonus gates worth one second off. The ones past a kicker only count in the air. Tucking through moguls bleeds speed, so stand up. Main-lane bends are banked.
 
 Tracks are plain data in [Tracks](src/tracks/Tracks.mjs). [Track](src/tracks/Track.mjs) turns a definition into a level: a main lane plus branch lanes that leave and rejoin it, with ridges between them, gates (pass between the flags, any lane's gate counts), bonus gates, kickers, side hits, cliff drops, gap jumps that drop a slow rider into deep snow, mogul fields, banked berms, ice caves, rollers, ice, powder and trees. It throws on authoring mistakes such as a gate a branch can't reach. [TrackArt](src/tracks/TrackArt.mjs) generates the scenery, and [Daily](src/tracks/Daily.mjs) picks the day's track. [tests/tracks.test.mjs](tests/tracks.test.mjs) drives a scripted racer down every line of every track in both directions.
 

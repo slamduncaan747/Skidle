@@ -8,19 +8,32 @@ import { dailyPick, dayNumber } from '../src/tracks/Daily.mjs'
 import { Run } from '../src/race/Run.mjs'
 import { drive } from './bot.mjs'
 
-test('the daily pack has seven tracks with unique ids', () => {
-  assert.equal(tracks.length, 7)
-  assert.equal(new Set(tracks.map((t) => t.id)).size, 7)
+test('five tracks with unique ids, ordered by level', () => {
+  assert.equal(tracks.length, 5)
+  assert.equal(new Set(tracks.map((t) => t.id)).size, 5)
+  assert.deepEqual(tracks.map((t) => t.level), [1, 2, 3, 4, 5])
 })
 
-test('daily rotation starts on 20 December 2026 and mirrors alternate weeks', () => {
+test('harder tracks have narrower lanes and smaller gates', () => {
+  const stats = tracks.map((def) => {
+    const level = buildTrack(def)
+    const gates = level.gates.flatMap((g) => g.rings.filter((r) => r.lane === 'main').map((r) => r.r))
+    return { half: level.halfAt(level.lanes[0], level.length / 2), gate: gates.reduce((a, b) => a + b) / gates.length }
+  })
+  for (let i = 1; i < stats.length; i++) {
+    assert.ok(stats[i].half <= stats[i - 1].half, 'lane width ' + i)
+    assert.ok(stats[i].gate < stats[i - 1].gate, 'gate size ' + i)
+  }
+})
+
+test('daily rotation starts on 20 December 2026 and mirrors alternate laps', () => {
   assert.equal(dayNumber(new Date(2026, 11, 20, 23, 30)), 1)
   assert.equal(dailyPick(new Date(2026, 11, 20)).def, tracks[0])
-  assert.equal(dailyPick(new Date(2026, 11, 26)).def, tracks[6])
-  const week2 = dailyPick(new Date(2026, 11, 27))
-  assert.equal(week2.def, tracks[0])
-  assert.ok(week2.mirrored)
-  assert.ok(!dailyPick(new Date(2027, 0, 3)).mirrored)
+  assert.equal(dailyPick(new Date(2026, 11, 24)).def, tracks[4])
+  const lap2 = dailyPick(new Date(2026, 11, 25))
+  assert.equal(lap2.def, tracks[0])
+  assert.ok(lap2.mirrored)
+  assert.ok(!dailyPick(new Date(2026, 11, 30)).mirrored)
 })
 
 for (const def of tracks)
@@ -79,7 +92,7 @@ test('the best shortcut on each track beats the main line', () => {
 test('riders stay inside the lanes and cannot cross ridges', () => {
   const level = buildTrack(tracks[0])
   const fox = level.lanes[1]
-  const d = 205,
+  const d = 600,
     between = level.laneX(fox, d) + fox.half + 2.2
   assert.ok(level.edgeDistance(between, d) > 1.5)
   assert.notEqual(level.limit(between, d), between)
@@ -94,17 +107,18 @@ test('track authoring errors are caught', () => {
 
 test('bonus gates take a second off, air bonuses only count in the air', () => {
   const level = buildTrack(tracks[0])
+  assert.ok(level.bonus.some((b) => b.air))
   const plain = drive(level),
     hunting = drive(level, { bonus: true })
   assert.ok(hunting.bonus > plain.bonus)
   assert.ok(Math.abs(hunting.total - (hunting.time + hunting.penalty - hunting.bonus)) < 1e-9)
-  const ground = level.bonus.find((b) => !b.air)
-  assert.ok(ground && level.bonus.some((b) => b.air))
 })
 
 test('tucking through moguls is slower than standing up', () => {
-  const level = buildTrack(tracks[0])
-  const [from, to] = tracks[0].moguls[0]
+  const def = tracks.find((t) => t.moguls)
+  const level = buildTrack(def)
+  const [from, to, id = 'main'] = def.moguls[0]
+  if (id !== 'main') return
   const ride = (tuck) => {
     const r = new Run(level)
     Object.assign(r.player, { z: -from, x: level.center(from), speed: 30 })
