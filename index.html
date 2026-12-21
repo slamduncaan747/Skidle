@@ -6,6 +6,12 @@
   <meta name="description" content="Three new ski tracks every day: easy, medium and hard. Find the fastest line and race everyone on the same course." />
   <meta name="theme-color" content="#102d48" />
   <link rel="stylesheet" href="style.css" />
+  <script>
+    // Coming back from a track switch: stay under the snow veil until the slope is drawn.
+    try {
+      if (sessionStorage.getItem('skiddle.switch')) document.documentElement.classList.add('switched')
+    } catch {}
+  </script>
   <canvas id="sky"></canvas
   ><canvas id="game"></canvas>
   <main id="menu">

@@ -405,6 +405,42 @@ h1 em {
 #help a {
   color: inherit;
 }
+/* Switching tracks: fade to snow, then back without the entrance. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: #eef7fd;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease-in;
+  z-index: 5;
+}
+body.leaving::after,
+.switched body::after {
+  opacity: 1;
+}
+.switched.ready body::after {
+  opacity: 0;
+  transition: opacity 0.45s ease-out;
+}
+.switched #menu *,
+.switched #menu *::after {
+  animation-delay: 0s !important;
+  animation-duration: 0s !important;
+}
+.switched #menu .tier[aria-pressed="true"] {
+  animation: glow 2.8s 0.5s ease-in-out infinite !important;
+}
+.switched #menu h1 span {
+  animation: sheen 7s 3s infinite !important;
+}
+.switched #menu #launch .go::after {
+  animation: sweep 5s 2.5s infinite !important;
+}
+.switched #menu #launch .go b {
+  animation: nudge 1.6s 1s ease-in-out infinite !important;
+}
 @media (prefers-reduced-motion: reduce) {
   #menu *,
   #menu *::after {

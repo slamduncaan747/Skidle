@@ -412,6 +412,42 @@ h1 em {
 #help a {
   color: inherit;
 }
+/* Switching tracks: fade to snow, then back without the entrance. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: #eef7fd;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease-in;
+  z-index: 5;
+}
+body.leaving::after,
+.switched body::after {
+  opacity: 1;
+}
+.switched.ready body::after {
+  opacity: 0;
+  transition: opacity 0.45s ease-out;
+}
+.switched #menu *,
+.switched #menu *::after {
+  animation-delay: 0s !important;
+  animation-duration: 0s !important;
+}
+.switched #menu .tier[aria-pressed="true"] {
+  animation: glow 2.8s 0.5s ease-in-out infinite !important;
+}
+.switched #menu h1 span {
+  animation: sheen 7s 3s infinite !important;
+}
+.switched #menu #launch .go::after {
+  animation: sweep 5s 2.5s infinite !important;
+}
+.switched #menu #launch .go b {
+  animation: nudge 1.6s 1s ease-in-out infinite !important;
+}
 @media (prefers-reduced-motion: reduce) {
   #menu *,
   #menu *::after {
@@ -795,6 +831,12 @@ article .go {
   }
 }
 </style>
+  <script>
+    // Coming back from a track switch: stay under the snow veil until the slope is drawn.
+    try {
+      if (sessionStorage.getItem('skiddle.switch')) document.documentElement.classList.add('switched')
+    } catch {}
+  </script>
   <canvas id="sky"></canvas
   ><canvas id="game"></canvas>
   <main id="menu">
@@ -2130,10 +2172,15 @@ function dailyCourse(dateKey = localDateKey(), tier = 'medium') {
 
 
 // Spoiler-free result text for pasting into chats and stories:
-//   Skiddle #12 · Hard · Fox Run ⛷️ 47.32 s
+//   Skiddle · Dec 31 · Hard · Fox Run ⛷️ 47.32 s
 //   🌲🪨           (one per tree or rock hit; ✨ No crashes when clean)
 //   Shortcuts 1/2 · ⭐2 · #14 of 1,203
 // Tracks with gates get a 🟩/🟥 row per gate instead.
+const shareDate = (key) => {
+  if (!key) return ''
+  const [y, m, d] = key.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · '
+}
 function shareText(course, run, standing, url) {
   const gates = run.gateLog.map((clean) => (clean ? '🟩' : '🟥')).join('')
   const obstacles = [...run.hit].filter((t) => t.kind === 'tree' || t.kind === 'rock')
@@ -2150,7 +2197,7 @@ function shareText(course, run, standing, url) {
     extras.push('#' + standing.rank + ' of ' + standing.players.toLocaleString('en-US'))
   else if (standing?.pct) extras.push('Faster than ' + standing.pct)
   return [
-    GAME_NAME + ' #' + course.day + ' · ' + (course.tier ? course.tier[0].toUpperCase() + course.tier.slice(1) + ' · ' : '') + course.name + ' ⛷️ ' + run.total.toFixed(2) + ' s',
+    GAME_NAME + ' · ' + shareDate(course.dateKey) + (course.tier ? course.tier[0].toUpperCase() + course.tier.slice(1) + ' · ' : '') + course.name + ' ⛷️ ' + run.total.toFixed(2) + ' s',
     course.gates.length ? gates : crashes,
     extras.join(' · '),
     url,
@@ -7579,6 +7626,12 @@ function createAiRival(course, view, options = {}) {
 // unranked and unlisted.
 const $ = (id) => document.getElementById(id)
 const edgeAudio = createEdgeAudio($('sound'))
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+// After a track switch (index.html marks it) the menu appears settled and
+// fades in from snow once the slope is drawn.
+try {
+  sessionStorage.removeItem('skiddle.switch')
+} catch {}
 const TIER_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
 const MEDALS = ['Gold', 'Silver', 'Bronze']
 const medalOf = (def, total) => {
@@ -7626,9 +7679,6 @@ let standing
 
 // Menu: the day's three tracks.
 $('day').textContent =
-  'Day ' +
-  todays.easy.day +
-  '  ·  ' +
   new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
 for (const t of DAILY_TIERS) {
   const level = todays[t],
@@ -7646,7 +7696,15 @@ for (const t of DAILY_TIERS) {
   if (medal) b.dataset.medal = medal.toLowerCase()
   if (saved) b.dataset.done = ''
   b.onclick = () => {
-    if (practice || t !== tier) location.hash = t
+    if (!practice && t === tier) return
+    // Switching tracks loads a new slope: mark the new card at once, fade the
+    // page to snow, and come back without replaying the entrance.
+    for (const other of $('tiers').children) other.setAttribute('aria-pressed', other === b)
+    try {
+      sessionStorage.setItem('skiddle.switch', '1')
+    } catch {}
+    document.body.classList.add('leaving')
+    setTimeout(() => (location.hash = t), reduceMotion ? 0 : 260)
   }
   $('tiers').append(b)
 }
@@ -7924,7 +7982,6 @@ function frame(now) {
   if (run.done) finish()
 }
 window.onhashchange = () => location.reload()
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
 $('ai').title = 'Race ' + AI_NAME + ', an AI skier trained with reinforcement learning'
 $('ai').onclick = () => setAi(!ai)
 setAi(store.get('skiddle.ai') === true)
@@ -7956,6 +8013,7 @@ window.onresize = () => {
 telemetry.session()
 menu()
 requestAnimationFrame(frame)
+requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('ready')))
 
 </script>
 </html>
