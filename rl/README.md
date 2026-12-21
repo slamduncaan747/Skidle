@@ -6,7 +6,7 @@ A reinforcement-learning project built on a real game. A PPO agent learns to rac
 
 - **No sim-to-game gap.** Python never gets a copy of the physics. A Node bridge serves the game's own modules to a Gymnasium environment; the trained network is exported to JSON and runs in the browser through the same observation code. Tests check that PyTorch, NumPy and JavaScript pick the same actions.
 - **PPO from scratch** in one commented file (`train.py`, CleanRL-style), with a Stable-Baselines3 version for comparison. About 7,000 decisions a second on a 4-core laptop CPU.
-- **Reward hacking, found and fixed.** Plain PPO learned to skip half the gates on purpose. A curriculum (missed gate ends the run, early on) and behaviour cloning from scripted expert bots both fix it; the showcase compares the three over three seeds each.
+- **Reward hacking, found and fixed.** Plain PPO learned to skip gates on purpose. Over three seeds each, plain PPO and a curriculum (a missed gate ends the run, early on) each rode clean on only one seed; behaviour cloning from scripted expert bots, then PPO, rode clean on all three. The showcase plots all nine runs.
 - **Generalisation and continual fine-tuning.** Procedural tracks in every batch teach it to read the hill rather than memorise; each time the game changed (gates removed, walls replaced by a rough verge, new track lists), the policy was fine-tuned from the last instead of retrained.
 
 It rides everything the game has: the nine daily tracks (three easy, three medium, three hard) in both directions, with curving lanes, branch lanes, tree glades, rock gardens, kickers, gap jumps, crevasses and boost strips, plus Comet Pass, Sunridge and the gated Sprint, and endless procedural tracks for practice.
