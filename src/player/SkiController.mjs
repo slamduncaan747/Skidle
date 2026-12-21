@@ -10,6 +10,9 @@ export const powderSurf = Object.freeze({
 
 const MAX_HEADING = (70 * Math.PI) / 180
 const MAX_SLIP = (35 * Math.PI) / 180 // ±35° strict clamp
+const ROUGH_START = 1.0 // metres past the piste edge where the rough bites
+const ROUGH_CAP = 9 // m/s the rough drags you toward (about 20 MPH)
+const ROUGH_DRAG = 2.6 // per second: how fast speed above the cap bleeds off
 
 export function createSkier(terrain) {
   return {
@@ -118,6 +121,14 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
         skier.speed + (gravAccel - dragDecel - skidDecel - excess * 1.6) * dt,
       ),
     )
+    // Deep rough snow beyond the piste: speed bleeds away toward a crawl, the
+    // deeper you go the harder, like running a kart onto the grass.
+    const rough = terrain.offPiste ? terrain.offPiste(skier.x, skier.z * -1) : 0
+    skier.offPiste = rough > ROUGH_START
+    if (skier.offPiste) {
+      const bite = Math.min(1, (rough - ROUGH_START) / 1.5)
+      if (skier.speed > ROUGH_CAP) skier.speed -= (skier.speed - ROUGH_CAP) * ROUGH_DRAG * bite * dt
+    }
     const link = finishEdge(skier, steer, rotation, dt)
     if (link) {
       // Only return momentum lost on the last edge. Never add power to a glide.
@@ -169,7 +180,8 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
     ? terrain.limit(skier.x, -skier.z)
     : Math.max(middle - half, Math.min(middle + half, skier.x))
   const side = Math.sign(skier.x - bound)
-  skier.scraping = bound !== skier.x
+  skier.walled = bound !== skier.x
+  skier.scraping = skier.walled || !!(skier.grounded && skier.offPiste)
   if (bound !== skier.x) {
     clearEdges(skier)
     skier.x = bound

@@ -6,6 +6,8 @@ import { randomStream } from '../gfx/Random.mjs'
 // is ever placed where a rider can go.
 export function trackArt(level) {
   const { def, length, lanes, laneX, halfAt, edgeDistance, center } = level
+  // Riders can run out into the rough verge, so solid scenery starts past it.
+  const verge = level.rough ?? 2
   const rand = randomStream(def.seed ?? 4040)
   const main = lanes[0]
   const placements = [
@@ -31,7 +33,7 @@ export function trackArt(level) {
       // A cliff band: boulders frame the lip and spill down the face.
       for (const side of [-1, 1])
         for (let k = 0; k < 3; k++)
-          put({ prop: 'rock', d: j.d + 1 + k * 1.5, x: laneX(l, j.d) + j.offset + side * (half + 1.5 + k * 1.2), s: 1.6 - k * 0.3 })
+          put({ prop: 'rock', d: j.d + 1 + k * 1.5, x: laneX(l, j.d) + j.offset + side * (half + verge + 0.6 + k * 1.2), s: 1.6 - k * 0.3 })
       put({ prop: 'jumpRamp', d: j.d, path, half, length: 6 })
     } else put({ prop: 'jumpRamp', d: j.d, path, half })
     if (j.crevasse) {
@@ -40,7 +42,7 @@ export function trackArt(level) {
       for (const [offset, half] of j.bridges)
         put({ prop: 'snowBridge', d: j.d + 2, x: laneX(l, j.d) + j.offset + offset, half, length: span, depth: j.depth })
       const w = halfAt(l, j.d + j.gap / 2)
-      for (const side of [-1, 1]) put({ prop: 'serac', d: j.d + j.gap / 2, x: laneX(l, j.d + j.gap / 2) + side * (w + 4), s: 1.6 + rand() })
+      for (const side of [-1, 1]) put({ prop: 'serac', d: j.d + j.gap / 2, x: laneX(l, j.d + j.gap / 2) + side * (w + verge + 2), s: 1.6 + rand() })
     }
     if (j.gap) {
       // Red marker poles either side of the landing show how far to fly.
@@ -98,11 +100,18 @@ export function trackArt(level) {
         }
       }
     }
+    // Exposed edges get close-set coral poles: past them the ground falls away.
+    for (const [a, b] of l.exposed || [])
+      for (let d = Math.ceil(a / 8) * 8; d <= b; d += 8)
+        for (const side of [-1, 1]) {
+          const x = laneX(l, d) + side * (halfAt(l, d) + 0.9)
+          if (!blocked(x, d, l)) put({ prop: 'pistePole', d, x, color: 'coral' })
+        }
     if (l.id === 'main') continue
     // Mark each branch mouth with a sign pointing into it.
     const dir = Math.sign(laneX(l, l.from + 30) - center(l.from + 30)) || 1
     for (const d of [l.from - 30, l.from - 12])
-      put({ prop: 'chevronSign', d, x: center(d) - dir * (halfAt(main, d) + 2.2), dir, color: 'orange' })
+      put({ prop: 'chevronSign', d, x: center(d) - dir * (halfAt(main, d) + verge + 0.8), dir, color: 'orange' })
   }
 
   // Bends on the main lane get chevrons on the outside of the turn.
@@ -111,8 +120,8 @@ export function trackArt(level) {
     for (const side of [-1, 1])
       if (side * (center(d + 25) - center(d)) < -7 && d - lastSign > 30) {
         lastSign = d
-        const x = center(d) + side * (halfAt(main, d) + 2.2)
-        if (edgeDistance(x, d) > 1) put({ prop: 'chevronSign', d, x, dir: -side, color: 'orange' })
+        const x = center(d) + side * (halfAt(main, d) + verge + 0.8)
+        if (edgeDistance(x, d) > verge) put({ prop: 'chevronSign', d, x, dir: -side, color: 'orange' })
       }
 
   // Fill the mountain outside the lanes.
@@ -120,9 +129,11 @@ export function trackArt(level) {
     for (let k = 0; k < 2; k++) {
       const x = center(d) + (rand() * 2 - 1) * 58
       const out = edgeDistance(x, d)
-      if (out < 3.5) continue
+      if (out < verge + 1.5) continue
+      // Below a knife edge the slope falls away: keep its face bare.
+      if (out < 14 && level.exposedAt(level.laneAt(x, d).lane, d)) continue
       const r = rand()
-      if (r < 0.03 && out > 5 && out < 14) put({ prop: 'spire', d, x, size: 7 + rand() * 4, width: 2.6 + rand() })
+      if (r < 0.03 && out > verge + 2 && out < verge + 11) put({ prop: 'spire', d, x, size: 7 + rand() * 4, width: 2.6 + rand() })
       else if (r < 0.06) put({ prop: 'bush', d, x, s: 0.8 + rand() * 0.8 })
       else if (r < 0.14) put({ prop: 'rock', d, x, s: 0.6 + rand() * 1.1 })
       else if (r < 0.14 + (def.forest ?? 0.6)) {

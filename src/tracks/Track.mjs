@@ -27,18 +27,24 @@ import { trackArt } from './TrackArt.mjs'
 //   gates are optional: a track without them is a pure race.
 //   zones: [[end, name]], splits: [d, ...], forest: 0..1, seed,
 // }
-const BANK = 1.6 // metres a rider can climb the bank before the wall holds them
+const BANK = 1.6 // metres of bank a jump lip spreads onto beyond its lane
+// Past the piste edge is deep, rough snow, like the grass verge on a kart
+// track: you can ride out into it, but it drags you down to a crawl. The trees
+// ROUGH metres out are the only hard wall.
+export const ROUGH = 6
+const FALL = 1.4 // metres past an exposed edge before you go over
 
 export function buildTrack(source, mirrored = false) {
   const def = mirrored ? mirrorTrack(source) : source
   const length = def.length
   const lanes = [
-    { id: 'main', name: def.name, path: def.path, half: def.half ?? 13, ice: def.ice, powder: def.powder },
+    { id: 'main', name: def.name, path: def.path, half: def.half ?? 13, ice: def.ice || [], powder: def.powder || [], exposed: def.exposed || [] },
     ...(def.lanes || []),
   ].map((l) => ({
     half: 5,
     ice: [],
     powder: [],
+    exposed: [],
     ...l,
     from: l.id === 'main' ? -80 : l.path[0][0],
     to: l.id === 'main' ? length + 400 : l.path[l.path.length - 1][0],
@@ -65,6 +71,8 @@ export function buildTrack(source, mirrored = false) {
     return { lane: best, out }
   }
   const edgeDistance = (x, d) => laneAt(x, d).out
+  // How deep into the rough verge x sits (0 on the piste).
+  const offPiste = (x, d) => Math.max(0, laneAt(x, d).out)
 
   // Elevation along the fall line from piecewise grades.
   const grades = def.grade || [[0, 0.24]]
@@ -127,12 +135,15 @@ export function buildTrack(source, mirrored = false) {
       if (a < -j.run || a > Math.max(j.gap, j.land) + 10) continue
       const l = lane[j.lane]
       const w = j.width ?? halfAt(l, d)
-      let side = 1 - ease(w, w + (j.width ? 2.5 : 5), Math.abs(x - laneX(l, d) - j.offset))
-      if (j.bridges.length) side *= 1 - bridgeMask(j, x, d)
-      if (side <= 0) continue
+      const u = Math.abs(x - laneX(l, d) - j.offset)
+      let side = 1 - ease(w, w + (j.width ? 2.5 : 5), u)
+      // A full-width gap is a chasm: its pit runs out under the rough as well.
+      let pit = j.width ? side : 1 - ease(w + ROUGH, w + ROUGH + 3, u)
+      if (j.bridges.length) (side *= 1 - bridgeMask(j, x, d)), (pit *= 1 - bridgeMask(j, x, d))
+      if (side <= 0 && pit <= 0) continue
       if (a <= 0) h += side * j.height * ((j.run + a) / j.run) ** 2
       else if (a < j.land) h += side * j.height * (1 - a / j.land)
-      if (j.gap && a > 0) h -= side * j.depth * ease(1, 4, a) * (1 - ease(j.gap - 2, j.gap + 2, a))
+      if (j.gap && a > 0) h -= pit * j.depth * ease(1, 4, a) * (1 - ease(j.gap - 2, j.gap + 2, a))
     }
     return h
   }
@@ -180,7 +191,7 @@ export function buildTrack(source, mirrored = false) {
         j.gap &&
         d > j.d + 3 &&
         d < j.d + j.gap &&
-        Math.abs(x - laneX(lane[j.lane], d)) < halfAt(lane[j.lane], d) + 2 &&
+        Math.abs(x - laneX(lane[j.lane], d) - j.offset) < (j.width ?? halfAt(lane[j.lane], d) + ROUGH) + 2 &&
         !onBridge(j, x, d),
     )
   const inGap = (x, d) => !!gapAt(x, d)
@@ -201,14 +212,25 @@ export function buildTrack(source, mirrored = false) {
     return h
   }
 
+  // Exposed stretches of a lane run along a knife edge: past the rough lip the
+  // ground falls away, and a rider who goes over is fished out with a penalty.
+  const exposure = (l, d) =>
+    l.exposed.reduce((m, [a, b]) => Math.max(m, ease(a - 30, a, d) * (1 - ease(b, b + 30, d))), 0)
+  const exposedAt = (l, d) => l.exposed.length > 0 && exposure(l, d) > 0.5
+  function fallAt(x, d) {
+    const { lane: l, out } = laneAt(x, d)
+    return out > FALL && exposedAt(l, d)
+  }
   const top = 420
   function getTerrainHeight(x, z) {
     const d = -z
     let y = top - fall(d) + 0.5 * Math.sin(d * 0.021) + 0.18 * Math.cos(x * 0.07 + d * 0.013)
-    const out = edgeDistance(x, d)
+    const { lane: near, out } = laneAt(x, d)
     if (out > 0) {
       const e = Math.min(out, 18)
-      y += e * e * 0.05 + Math.max(0, out - 18) * 0.7
+      const rise = e * e * 0.05 + Math.max(0, out - 18) * 0.7
+      const m = near.exposed.length ? exposure(near, d) : 0
+      y += rise * (1 - m) - m * (ease(FALL - 0.4, FALL + 4, out) * 18 - Math.max(0, out - 26) * 0.5)
     }
     return y + rollerLift(d) + jumpLift(x, d) + mogulLift(x, d) + bermLift(x, d)
   }
@@ -229,13 +251,13 @@ export function buildTrack(source, mirrored = false) {
     if (within(l.powder, d)) return 'POWDER'
     return 'GROOMED'
   }
-  // Keep the rider inside the union of the lanes at this distance.
+  // Keep the rider inside the union of the lanes and their rough verges.
   function limit(x, d) {
     let best = x,
       gap = Infinity
     for (const l of active(d)) {
       const c = laneX(l, d),
-        w = halfAt(l, d) + BANK
+        w = halfAt(l, d) + ROUGH
       if (Math.abs(x - c) <= w) return x
       const edge = c + Math.sign(x - c) * w
       if (Math.abs(x - edge) < gap) (gap = Math.abs(x - edge)), (best = edge)
@@ -303,6 +325,10 @@ export function buildTrack(source, mirrored = false) {
     halfAt,
     laneAt,
     edgeDistance,
+    offPiste,
+    fallAt,
+    exposedAt,
+    rough: ROUGH,
     limit,
     pads,
     jumps,
@@ -314,7 +340,7 @@ export function buildTrack(source, mirrored = false) {
     trees,
     rollers,
     splits: def.splits || [0.2, 0.4, 0.6, 0.8].map((f) => Math.round(length * f)),
-    WORLD_HALF_WIDTH: main.half + 6 + BANK,
+    WORLD_HALF_WIDTH: main.half + 6 + ROUGH,
     getTerrainHeight,
     getTerrainNormal,
     getSurfaceType,

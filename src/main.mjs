@@ -54,6 +54,13 @@ function savedMedal(def) {
   return medal
 }
 for (const def of tracks) {
+  if (def.suite === 'expert' && !$('expertSuite')) {
+    const h = document.createElement('div')
+    h.id = 'expertSuite'
+    h.className = 'suite'
+    h.textContent = 'Expert suite  ·  no walls, only rough'
+    $('routes').append(h)
+  }
   const b = document.createElement('button'),
     [label, color] = difficulty[def.rating]
   b.id = 't-' + def.id
@@ -209,7 +216,7 @@ function finish() {
         course.gates.length +
         target +
         '  ·  '
-      : run.crashes + ' crashes  ·  ' + run.scrapes + ' wall scrapes  ·  ' + run.jumps + ' airs\n') +
+      : run.crashes + ' crashes  ·  ' + run.scrapes + ' off piste  ·  ' + run.jumps + ' airs\n') +
     Math.round(run.peak) +
     ' MPH' +
     (track
