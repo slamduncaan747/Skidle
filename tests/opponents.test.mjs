@@ -10,7 +10,7 @@ import { Run } from '../src/race/Run.mjs'
 import { courseByName, courseCatalog, trainingCourse, trainingTrack } from '../src/opponents/Courses.mjs'
 import { makePersona, makeField } from '../src/opponents/Personas.mjs'
 import { BotDriver } from '../src/opponents/BotDriver.mjs'
-import { simulateRun, dailyField, boardAt, botRacer, entryPersona, pickRivals, rankOn, visibleBoard } from '../src/opponents/Field.mjs'
+import { simulateRun, dailyField, botRacer, entryPersona } from '../src/opponents/Field.mjs'
 import { tracks } from '../src/tracks/Tracks.mjs'
 import { OBS_NAMES, OBS_SIZE, OBS_VERSION, SKI_ACTIONS, encodeObservation } from '../src/opponents/Observation.mjs'
 import { PolicyDriver, checkPolicy } from '../src/opponents/PolicyDriver.mjs'
@@ -151,25 +151,15 @@ test('bots are deterministic and the daily field repeats for a date', () => {
   assert.ok(day1[0].ghost && !day1[2].ghost)
   const names = new Set(makeField(9, 40).map((p) => p.name))
   assert.equal(names.size, 40)
-  const midnight = new Date('2026-12-20T00:00:00').getTime()
-  assert.equal(boardAt(day1, midnight).length, 0)
-  assert.equal(boardAt(day1, midnight + 864e5).length, 8)
-  assert.equal(visibleBoard(day1, midnight).length, 5, 'the board never looks empty')
 })
 
-test('a board entry skis its run again, frame for frame, as a live rival', () => {
+test('a board entry skis its run again, frame for frame, for the arena and videos', () => {
   const board = dailyField(foxRun, '2026-12-20', { count: 6, ghosts: 0 })
   for (const e of [board[0], board.at(-1)]) {
     const racer = botRacer(foxRun, entryPersona(e))
     while (!racer.run.done) racer.tick()
     assert.equal(racer.run.total, e.total, e.name)
   }
-  assert.equal(rankOn(board, board[2].total - 0.01).rank, 3)
-  assert.equal(rankOn(board, 0).of, board.length + 1)
-  const picks = pickRivals(board, { total: board[3].total + 0.01 }, 3)
-  assert.equal(picks.length, 3)
-  assert.ok(picks.includes(board[3]) && picks.includes(board[4]), 'one just ahead, one just behind')
-  assert.equal(new Set(pickRivals(board, null, 3)).size, 3)
 })
 
 test("a bot's daily result races as the game's ghost", () => {
@@ -296,7 +286,7 @@ function assertParses(source, label) {
 }
 
 test('opponent modules bundle next to the game without name clashes', () => {
-  const library = ['Random', 'RacingLine', 'Personas', 'BotDriver', 'Courses', 'Field', 'Observation', 'PolicyDriver', 'Rivals', 'AiRival', 'arena/Broadcast']
+  const library = ['Random', 'RacingLine', 'Personas', 'BotDriver', 'Courses', 'Field', 'Observation', 'PolicyDriver', 'AiRival', 'arena/Broadcast']
   assertParses(bundleLike(['src/main.mjs', ...library.map((m) => `src/opponents/${m}.mjs`)]), 'game + opponents')
   assertParses(bundleLike(['src/opponents/arena/Arena.mjs']), 'arena')
 })

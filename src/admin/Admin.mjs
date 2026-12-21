@@ -19,7 +19,6 @@ import { dailyFieldSteps, localDay } from '../opponents/Field.mjs'
 import { makePersona } from '../opponents/Personas.mjs'
 import { checkPolicy, loadPolicy, LOCAL_POLICY_PREFIX } from '../opponents/PolicyDriver.mjs'
 import { OBS_VERSION } from '../opponents/Observation.mjs'
-import { RIVALS_SETTING_KEY, RIVALS_AI_KEY, rivalsWanted, aiWanted, rivalsCacheKey } from '../opponents/Settings.mjs'
 import { renderPlayers, renderVideos } from './Studio.mjs'
 
 // ---- small helpers ------------------------------------------------------------
@@ -211,8 +210,7 @@ function renderToday(pane) {
   const s = courseStats(course)
   pane.innerHTML = `
     <h2>Today: day ${now.number}, ${esc(now.name)}${now.mirrored ? ' (mirrored)' : ''}</h2>
-    <p class="lead">Players get the plain game. Bots, boards and policies live on this page. Rivals show in the game
-      only in a browser that turns them on under <a href="#browser">This browser</a>, or with <code>?rivals=3</code> in the URL.</p>
+    <p class="lead">Players get the plain game, plus an optional "Race the AI" opponent. Bots, boards and policies live on this page.</p>
     <div class="card">
       <div class="stats">
         ${stat('metres', s.length)}${stat('gates', s.gates)}${stat('branches', s.branches)}${stat('bonus gates', s.bonus)}
@@ -221,7 +219,6 @@ function renderToday(pane) {
       </div>
       <div class="row">
         <a class="button" href="index.html" target="_blank" rel="noopener">Play today ↗</a>
-        <a class="button" href="index.html?rivals=3" target="_blank" rel="noopener">Play with 3 rivals ↗</a>
         <a class="button" href="${esc(arenaUrl({ course: 'daily' }))}" target="_blank" rel="noopener">Arena: today's top 7 ↗</a>
         <a class="button" href="#board?date=${today()}">Today's board</a>
       </div>
@@ -254,8 +251,8 @@ function renderToday(pane) {
 function renderBoard(pane) {
   pane.innerHTML = `
     <h2>Daily boards</h2>
-    <p class="lead">The board the game builds when rivals are on: thirty bots with up to three real attempts each on the
-      real physics. Same date and course, same board, every time.</p>
+    <p class="lead">A simulated field for videos and testing: thirty bots with up to three real attempts each on the
+      real physics. Same date and course, same board, every time. Players never see it.</p>
     <div class="card">
       <form>
         <label>Date<input type="date" name="date" required /></label>
@@ -297,7 +294,6 @@ function renderBoard(pane) {
     const { course, date, entries } = last
     const bonusOf = (e) => Math.round(e.time + e.penalty - e.total)
     const sum = summarize(entries.map((e) => ({ ...e, misses: e.penalty / 2, bonus: bonusOf(e), mph: 0 })))
-    const cached = storage?.getItem(rivalsCacheKey(course, date))
     out.innerHTML = `
       <div class="stats">
         ${stat('skiers', entries.length)}${stat('finished', pct(sum.finished))}${stat('best', fmt(sum.best) + ' s')}
@@ -308,7 +304,7 @@ function renderBoard(pane) {
         <button type="button" data-a="csv">Download CSV</button>
         <a class="button" target="_blank" rel="noopener" href="${esc(arenaUrl({ course: course.daily ? 'daily:' + date : form.course.value.trim(), seed: date }))}">Arena: top 7 ↗</a>
         <a class="button" target="_blank" rel="noopener" href="${esc(arenaUrl({ course: course.daily ? 'daily:' + date : form.course.value.trim(), seed: date, field: 'spread', bots: 8 }))}">Arena: spread of 8 ↗</a>
-        <span class="muted">${esc(course.name)} · ${date}${cached ? ' · cached in this browser' : ''}</span>
+        <span class="muted">${esc(course.name)} · ${date}</span>
       </div>
       ${table(
         [
@@ -1003,36 +999,7 @@ function renderBrowser(pane) {
   pane.innerHTML = `
     <h2>This browser</h2>
     <p class="lead">Settings and saved data in this browser only. Other players are never affected.</p>
-    <div class="card">
-      <h3>Rivals in the game</h3>
-      <p>Show bots from the day's board racing alongside you, with name tags, live standings and a board on the menu,
-        plus the AI (the trained RL policy in <code>rl/policies/allround.json</code>). Players set this with the menu's
-        Rivals button; here you can pick any number. Any browser can also add <code>?rivals=3&amp;ai=1</code> to the game's URL for one visit.</p>
-      <form class="rivals">
-        <label>Rivals<select name="n"><option value="0">Off (what players get)</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
-        <label><input type="checkbox" name="ai"> AI rival</label>
-        <a class="button" href="index.html" target="_blank" rel="noopener">Open game ↗</a>
-        <span class="status"></span>
-      </form>
-    </div>
     <div class="card"><h3>Saved data</h3><div class="data"></div></div>`
-  const rivals = pane.querySelector('.rivals')
-  rivals.n.value = String(rivalsWanted('', storage))
-  rivals.ai.checked = aiWanted('', storage)
-  rivals.n.onchange = rivals.ai.onchange = () => {
-    const n = Number(rivals.n.value)
-    try {
-      if (n) storage.setItem(RIVALS_SETTING_KEY, String(n))
-      else storage.removeItem(RIVALS_SETTING_KEY)
-      if (rivals.ai.checked) storage.setItem(RIVALS_AI_KEY, '1')
-      else storage.removeItem(RIVALS_AI_KEY)
-      const parts = [n ? `${n} rival${n > 1 ? 's' : ''}` : '', rivals.ai.checked ? 'the AI' : ''].filter(Boolean)
-      rivals.querySelector('.status').textContent = parts.length ? parts.join(' and ') + " in this browser's game" : 'Off'
-    } catch (err) {
-      rivals.querySelector('.status').textContent = err.message
-    }
-    drawData()
-  }
   const data = pane.querySelector('.data')
   function bestOf(key) {
     try {
@@ -1064,7 +1031,6 @@ function renderBrowser(pane) {
         : '<p class="muted">None.</p>')
     data.innerHTML =
       section('Your records (best runs and ghosts)', r.records, (x) => bestOf(x.key)) +
-      section('Cached daily boards (rebuilt when needed)', r.rivals) +
       section('Policies added on the RL tab', r.policies) +
       section('Other Skiddle settings', r.other) +
       '<div class="row" style="margin-top:12px"><button type="button" class="danger" data-all="1">Delete all Skiddle data in this browser</button></div>'
@@ -1080,7 +1046,6 @@ function renderBrowser(pane) {
       for (const group of Object.values(storageReport(storage))) for (const x of group) storage.removeItem(x.key)
       policyCache.clear()
       policiesChanged()
-      rivals.n.value = '0'
       drawData()
     }
   }

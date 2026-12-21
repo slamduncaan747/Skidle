@@ -161,49 +161,7 @@ export function entryPersona(entry) {
   })
 }
 
-// The board as it looks at `now`: only runs that have "happened" yet.
-export function boardAt(entries, now = Date.now()) {
-  return entries.filter((e) => e.playedAt <= now)
-}
-
-const BOARD_MIN = 5 // the board never looks empty, even at dawn
-
 export function localDay(date = new Date()) {
   const pad = (n) => String(n).padStart(2, '0')
   return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
-}
-
-// The board as the player sees it now: runs already done, earliest first if
-// too few have happened yet.
-export function visibleBoard(entries, now = Date.now()) {
-  const shown = boardAt(entries, now)
-  if (shown.length >= Math.min(BOARD_MIN, entries.length)) return shown
-  const early = [...entries].sort((a, b) => a.playedAt - b.playedAt).slice(0, BOARD_MIN)
-  return entries.filter((e) => shown.includes(e) || early.includes(e))
-}
-
-// Where a time ranks on a board, 1-based, and how many skiers that makes.
-export function rankOn(board, total) {
-  const ahead = board.filter((e) => e.total < total).length
-  return { rank: ahead + 1, of: board.length + 1 }
-}
-
-// Three rivals around the player's level: one to chase, one close behind,
-// one from the top of the board. Without a best yet, a spread around the middle.
-export function pickRivals(board, best, count = 3) {
-  const sorted = [...board].sort((a, b) => a.total - b.total)
-  if (!sorted.length || count <= 0) return []
-  const picks = []
-  const add = (e) => e && !picks.includes(e) && picks.length < count && picks.push(e)
-  if (best) {
-    const i = sorted.findIndex((e) => e.total > best.total)
-    const at = i < 0 ? sorted.length : i
-    add(sorted[at - 1]) // just ahead
-    add(sorted[at]) // just behind
-    add(sorted[Math.min(at - 2, 2)]) // a fast one
-  } else {
-    for (const f of [0.15, 0.45, 0.7]) add(sorted[Math.floor(f * (sorted.length - 1))])
-  }
-  for (const e of sorted) add(e)
-  return picks.sort((a, b) => a.total - b.total)
 }

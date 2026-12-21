@@ -1,6 +1,15 @@
-# Skidle RL gym
+# Skidle RL: teaching a skier to race
 
-Train reinforcement-learning skiers on Skidle's real physics, then race them in the browser. They ride everything the game has: the five gate-free daily tracks, green to double black, in both directions (curving lanes, walls, branch lanes, tree glades, rock gardens, kickers, side hits, gap jumps, cliff drops and moguls), Comet Pass, Sunridge and the Sprint with their gates, and endless procedural tracks for practice.
+A reinforcement-learning project built on a real game. A PPO agent learns to race [Skiddle](../index.html)'s daily ski tracks from 98 numbers and nine buttons, trained on the game's own physics and raced live in the browser as the game's "Race the AI" opponent. **[The showcase page](../ai.html)** has a live demo, the experiments and the results; this README is the hands-on guide.
+
+**Highlights**
+
+- **No sim-to-game gap.** Python never gets a copy of the physics. A Node bridge serves the game's own modules to a Gymnasium environment; the trained network is exported to JSON and runs in the browser through the same observation code. Tests check that PyTorch, NumPy and JavaScript pick the same actions.
+- **PPO from scratch** in one commented file (`train.py`, CleanRL-style), with a Stable-Baselines3 version for comparison. About 7,000 decisions a second on a 4-core laptop CPU.
+- **Reward hacking, found and fixed.** Plain PPO learned to skip half the gates on purpose. A curriculum (missed gate ends the run, early on) and behaviour cloning from scripted expert bots both fix it; the showcase compares the three over three seeds each.
+- **Generalisation and continual fine-tuning.** Procedural tracks in every batch teach it to read the hill rather than memorise; each time the game changed (gates removed, walls replaced by a rough verge, new track lists), the policy was fine-tuned from the last instead of retrained.
+
+It rides everything the game has: the nine daily tracks (three easy, three medium, three hard) in both directions, with curving lanes, branch lanes, tree glades, rock gardens, kickers, gap jumps, crevasses and boost strips, plus Comet Pass, Sunridge and the gated Sprint, and endless procedural tracks for practice.
 
 ```
  Python (you train here)                   Node (the game's own code)
@@ -49,23 +58,23 @@ It first copies elite scripted bots for a few seconds (`--demos 200`), then PPO 
 Then one daily track, with practice on procedural tracks so it learns to read the hill rather than memorise it:
 
 ```bash
-python rl/train.py --name fox --courses "fox-run*2,trail" --steps 4e6 --demos 200 --seed 2
+python rl/train.py --name corduroy --courses "corduroy*2,trail" --steps 4e6 --demos 200 --seed 2
 ```
 
 Measure the greedy policy, which is what races in the game:
 
 ```bash
-python rl/evaluate.py rl/runs/fox/policy.json --courses fox-run,fox-run/mirror,widowmaker --unseen 30
+python rl/evaluate.py rl/runs/corduroy/policy.json --courses corduroy,corduroy/mirror,hairpin-wall --unseen 30
 ```
 
 Race it against twenty bots through the browser's own code:
 
 ```bash
-node rl/race.mjs --policy rl/runs/fox/policy.json --course fox-run --bots 20
+node rl/race.mjs --policy rl/runs/corduroy/policy.json --course corduroy --bots 20
 ```
 
 Watch it on screen. Serve the repo root with `python3 -m http.server 8000`, then open
-`http://localhost:8000/arena.html?course=fox-run&policy=rl/runs/fox/policy.json`.
+`http://localhost:8000/arena.html?course=corduroy&policy=rl/runs/corduroy/policy.json`.
 
 Live curves: `tensorboard --logdir rl/runs`. Every run also writes `rl/runs/<name>/progress.csv`.
 
@@ -96,11 +105,11 @@ Copy a policy you want to keep from `rl/runs/` (git-ignored) into `rl/policies/`
 | File | Trained with | Greedy result | Best scripted bot |
 | --- | --- | --- | --- |
 | `policies/sprint.json` | The sprint-specialist recipe: 2M steps, about 2 minutes on 4 cores | Sprint 15.95 s clean. Sunridge 64.4 s clean but slow. Misses 57% of gates on unseen tracks. | Sprint 17.1 s |
-| `policies/allround.json` | The every-map recipe (15M steps, about 25 minutes on 4 cores), then four fine-tunes: the five-track pack (5M), the gate-free daily tracks (6M), the ten-track pack (6M), and all fifteen tracks with the wall slowdown (8M, about 20 minutes) | All 33 courses (the 15 daily tracks both ways, Comet, Sunridge, Sprint) finished with no falls or penalties. Medals on all 30 daily layouts: 2 gold, 20 silver, 8 bronze. Fox Run 45.2 s, Knife Edge 49.3 s, Hairpin Wall 55.0 s, The Long Traverse 58.3 s. | Fox Run 45.1 s, Knife Edge 48.8 s, The Gauntlet 48.6 s |
+| `policies/allround.json` | The every-map recipe (15M steps, about 25 minutes on 4 cores), then a chain of fine-tunes as the game changed (`meta.base.stages`), the last two on the nine daily tracks: 4.5M steps on the new list, then 3M on the level rough verge (about 20 minutes together) | All 21 courses finished with no falls or penalties. Medals on all 18 daily layouts: 10 gold, 7 silver, 1 bronze. Wins 4 of 5 races against 20 bots (Corduroy, Bobsled, Hairpin Wall, Crevasse Glacier) and is 0.03 s behind the top ace on Knife Edge. | Bobsled 46.6 s vs the AI's 41.3 s, Hairpin Wall 51.8 s vs 47.1 s |
 
 Each `.json` has a matching `.pt` checkpoint for `--init` fine-tuning. The file's `meta` records the command that trained it and, for a fine-tune, the one that trained its base (`meta.base`) and any fine-tunes in between (`meta.base.stages`). Older commands name tracks that have since been replaced.
 
-The all-round policy races with the best bots. Against twenty of them it comes 2nd, behind only the top ace, on Fox Run (0.1 s back), Knife Edge (0.4 s), Avalanche Alley, Crevasse Field and The Gauntlet. It is also the "AI" rival players can race from the game menu (Rivals → 3 + AI or AI only). When the walls changed from a hard stop to a rough strip that bleeds speed, and five expert tracks arrived, the previous policy still finished everything but took up to 78 s on Hairpin Wall, and the ten-track fine-tune fell off Knife Edge's exposed edges 8 times in one run. 8M steps weighted 3× towards the new tracks (`meta.command`) brought every layout to a medal with no falls, and Summit Line from 63.7 s to 51.2 s. That is the "Fine-tune for a new level" recipe above. It still sees trees only through a coarse 4×5 grid and cannot see which lane edges are exposed; observation features for both, and a retrain, are the next step. The sprint specialist beats every bot on the sprint and nothing else, which is the point of the "generalise" lesson below. For believable leaderboards use the bots. For a "pro" rival in a video, use a policy, or sample it more loosely (`new PolicyDriver(course, policy, { greedy: false, temperature: 1.5 })`).
+The all-round policy is the game's "Race the AI" opponent and the racer on the [showcase page](../ai.html). It has never been retrained from scratch: each time the game changed (gates removed, walls turned into a rough verge, three new track lists, a verge that stopped trapping riders) it was fine-tuned from the previous policy on the new tracks, which takes minutes rather than the 25 of a fresh run. `node rl/showcase.mjs` regenerates every number on the showcase page. It still sees trees only through a coarse 4×5 grid and cannot see which lane edges are exposed; observation features for both, and a retrain, are the next step. The sprint specialist beats every bot on the sprint and nothing else, which is the point of the "generalise" lesson below. For a looser, more human-looking rival in a video, sample the policy instead of taking its top action (`new PolicyDriver(course, policy, { greedy: false, temperature: 1.5 })`).
 
 ## The environment
 
@@ -162,10 +171,11 @@ Ideas to try next: add a recurrent layer or frame stacking and compare; train a 
 | `train.py` | PPO from scratch in one commented file (CleanRL style), plus strict curriculum and behaviour cloning |
 | `train_sb3.py` | The same task with Stable-Baselines3 PPO, A2C or DQN, exported to the same JSON |
 | `evaluate.py` | Greedy runs on named and unseen maps |
+| `showcase.mjs` | Builds `showcase.json`, the numbers and training curves behind [ai.html](../ai.html) |
 | `race.mjs` | Headless race of policies against bots through the browser code path. `--ghost` saves a ghost the game can load. |
 | `../admin.html` | The same evaluate, race and arena steps in the browser, plus a training command builder and curves from `progress.csv` |
 | `policies/` | Trained policies kept in git |
 
-**Courses.** Every daily track by id, plain or mirrored (`fox-run`, `fox-run/mirror`, `larch-glade`, `kicker-canyon`, `moonlight-gully`, `widowmaker`), `daily` (today's) or `daily:2026-12-24`, `comet`, `sunridge`, `sprint`, any new level in `src/levels/` (found automatically when its exported function returns a course), `trail` (a fresh procedural daily-style track each run), `trail:<seed>` (one fixed one), and `training` / `training:<seed>` (the older slalom-style procedural maps). New tracks added to `src/tracks/Tracks.mjs` join the list on their own. Weight them with `*`, e.g. `"fox-run*2,trail"`. `node rl/bridge.mjs --selftest` lists nothing but benchmarks; Python's `skidle_gym.list_courses()` lists them all.
+**Courses.** Every daily track by id, plain or mirrored (`corduroy`, `corduroy/mirror`, `larch-woods`, `bobsled`, `hairpin-wall`, …), `daily` (today's) or `daily:2026-12-24`, `comet`, `sunridge`, `sprint`, any new level in `src/levels/` (found automatically when its exported function returns a course), `trail` (a fresh procedural daily-style track each run), `trail:<seed>` (one fixed one), and `training` / `training:<seed>` (the older slalom-style procedural maps). New tracks added to `src/tracks/Tracks.mjs` join the list on their own. Weight them with `*`, e.g. `"corduroy*2,trail"`. `node rl/bridge.mjs --selftest` lists nothing but benchmarks; Python's `skidle_gym.list_courses()` lists them all.
 
 **Troubleshooting.** "Node.js 18+ is required" means Node is missing or not on `PATH`: install it or set `SKIDLE_NODE=/path/to/node`. "Policy was trained on observation vN" means the policy needs retraining or re-exporting after an observation change. If training is slow, raise `--workers`. If a run stalls at a fixed number of misses, see the lessons above.

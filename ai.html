@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Skiddle AI · Teaching a skier to race with reinforcement learning</title>
+  <meta name="description" content="A PPO agent trained on a browser ski game's real physics, racing live in the browser. Environment design, reward hacking, curriculum and imitation learning, results." />
+  <link rel="stylesheet" href="src/showcase/showcase.css" />
+  <body>
+    <header class="top">
+      <a href="index.html" class="brand">SKIDDLE<span>.</span></a>
+      <nav><a href="index.html">Play</a><a href="https://github.com/slamduncaan747/Skidle/tree/main/rl">Code</a></nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="kicker">Reinforcement learning project</p>
+        <h1>Teaching a skier to race</h1>
+        <p class="lede">
+          A PPO agent that learned to race Skiddle's daily tracks from <b data-k="obs">98</b> numbers and nine buttons. It trains on the
+          game's own physics code, served from Node to a Python Gymnasium environment, and races live in your browser as the game's
+          "Race the AI" opponent.
+        </p>
+        <div class="stats" id="stats"></div>
+      </section>
+
+      <figure class="demo">
+        <iframe src="arena.html?course=daily&amp;bots=4&amp;policy=rl/policies/allround.json&amp;brain=1&amp;focus=rl&amp;cam=chase&amp;loop=1" title="The AI racing four scripted bots" loading="lazy"></iframe>
+        <figcaption>
+          Live, not a video: the trained policy (<b>RL allround</b>) racing four scripted bots on today's track, running in this page.
+          <em>Inside the AI</em> shows part of what it sees (the grid of rough snow ahead and where its lane goes) and its probability for
+          each action. <a href="arena.html?course=daily&amp;bots=7&amp;policy=rl/policies/allround.json&amp;brain=1&amp;focus=rl" target="_blank" rel="noopener">Open full screen ↗</a>
+        </figcaption>
+      </figure>
+
+      <section>
+        <h2><span>1</span>One physics, two languages</h2>
+        <p>
+          The usual way to train an agent for a game is to rewrite the game's physics in Python. Every difference between that copy and
+          the real thing then becomes a bug the agent can exploit or trip over. Here Python never gets a copy. A small Node process imports
+          the game's actual modules and steps 64 skiers in a batch; Python talks to it over a pipe. The trained network is exported as
+          JSON, and the browser runs it through the same observation code it was trained on.
+        </p>
+        <div class="pipeline">
+          <div><b>Game physics</b><small>JavaScript, 60 Hz<br />SkiController · Run · Track</small></div>
+          <i>→</i>
+          <div><b>Node bridge</b><small>batched envs, reward,<br />curriculum, bot demos</small></div>
+          <i>→</i>
+          <div><b>Gymnasium + PPO</b><small>Python · PyTorch<br />CleanRL-style, one file</small></div>
+          <i>→</i>
+          <div><b>policy.json</b><small>30k weights,<br />observation version</small></div>
+          <i>→</i>
+          <div class="hl"><b>Browser</b><small>same observation code,<br />races the player</small></div>
+        </div>
+        <p>
+          Tests hold the two ends together: PyTorch, NumPy and the browser's JavaScript forward pass must pick the same action on the same
+          input, a policy trained on an older observation layout is refused rather than silently misread, and the checked-in policy must
+          finish a reference course clean. The bridge runs about <b data-k="sps">10,000</b> decisions a second on a 4-core laptop CPU,
+          so a useful policy trains in minutes, not hours.
+        </p>
+      </section>
+
+      <section>
+        <h2><span>2</span>What it sees, what it can do</h2>
+        <div class="two">
+          <div>
+            <h3>Observation: 98 numbers, scaled to about ±1</h3>
+            <ul class="tight">
+              <li><b>Body:</b> speed, heading, slip angle, airborne, tuck/brake, edge pressure and carve energy (the physics rewards linked turns).</li>
+              <li><b>Lane:</b> offset from the centre line and width, where the centre goes 10, 25 and 45 m ahead, slope near and far, the next crest, ice or powder underfoot.</li>
+              <li><b>Features ahead:</b> branch lanes, jumps and gap widths, mogul fields, boost pads, and the next three gates on gated courses.</li>
+              <li><b>A 4 × 5 grid</b> of snow samples from 4 to 30 m downhill: rough snow, trees, ice.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Action: 9 choices, 20 times a second</h3>
+            <p>Steer left, straight or right, crossed with glide, tuck or brake: the same keys a player presses. Hop is left out; it rarely helps and makes learning noisier.</p>
+            <h3>Reward</h3>
+            <p class="formula">r = Δdistance / 25 m/s − Δtime − 2 × penalties + shaping</p>
+            <p>Every second costs as much as every second costs a player, and a fall or missed gate costs its +2 s game penalty. On gated courses a potential-based shaping term rewards closing in on the next gate's window, which steers exploration without changing the optimal policy.</p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2><span>3</span>It found a loophole first</h2>
+        <p>
+          With plain PPO on the slalom sprint, the agent learned to tuck straight down one edge of the course. That passes every gate on
+          that side, skips every gate on the other, and still finishes fast enough that the 2 s penalties look worth it. Switching to a real
+          slalom line would cost more in the short term than the agent could see, so it stayed there. This is textbook reward hacking, and
+          two fixes worked:
+        </p>
+        <ul class="tight">
+          <li><b>Curriculum ("strict mode"):</b> for the first quarter of training a missed gate ends the run, and the rest of the course is charged at reference pace, so skipping can never pay.</li>
+          <li><b>Imitation first:</b> behaviour-clone 200 runs from the scripted expert bots (supervised learning on their key presses), then let PPO improve on them.</li>
+        </ul>
+        <div class="chart" id="ablation"></div>
+        <p class="note" id="ablation-note"></p>
+      </section>
+
+      <section>
+        <h2><span>4</span>Results</h2>
+        <p id="results-lede"></p>
+        <div class="chart" id="results-chart"></div>
+        <table class="results" id="results"></table>
+      </section>
+
+      <section>
+        <h2><span>5</span>Tracks it has never seen</h2>
+        <p>
+          A policy that memorises one track is a lookup table. To make it read the hill instead, a share of every training batch is a
+          procedurally generated daily-style track: a new layout of curving lanes, glades, jumps and branches every run. Below, the
+          policy on <b data-k="unseen">30</b> generated tracks from a seed range it never trained on, against the scripted ace on the same tracks.
+        </p>
+        <div class="chart" id="unseen"></div>
+        <p class="note" id="unseen-note"></p>
+      </section>
+
+      <section>
+        <h2><span>6</span>Keeping up with a game that keeps changing</h2>
+        <p>
+          The game changed under the agent several times: gates were removed, walls became a rough verge that bleeds speed, and the track
+          list was replaced more than once. Rather than start over each time, each new policy is fine-tuned from the last: same network,
+          new tracks weighted up, a few million steps. Below are the last two: onto a brand-new list of nine tracks, then a second one when the
+          physics of the verge beside the piste changed halfway through the first.
+        </p>
+        <div class="chart" id="curves"></div>
+      </section>
+
+      <section>
+        <h2><span>7</span>Try it</h2>
+        <pre><code>pip install -r rl/requirements.txt          # numpy, gymnasium, torch (+ Node.js on PATH)
+python rl/train.py --name sprint --courses sprint --steps 2e6 --demos 200
+python rl/evaluate.py rl/runs/sprint/policy.json --courses sprint
+node rl/race.mjs --policy rl/runs/sprint/policy.json --course sprint --bots 20</code></pre>
+        <p>
+          Everything PPO does is in <a href="https://github.com/slamduncaan747/Skidle/blob/main/rl/train.py">rl/train.py</a>, in the order
+          it happens: rollout, generalised advantage estimation, clipped policy update. A Stable-Baselines3 version of the same task is
+          there for comparison. The <a href="https://github.com/slamduncaan747/Skidle/tree/main/rl">RL README</a> has the full recipes and
+          the experiments above as exercises.
+        </p>
+        <p class="next">
+          <b>Next experiments:</b> observation features for the nearest trees and exposed edges (the grid is coarse, and most remaining
+          time is lost there), frame stacking or a recurrent layer, and DAgger in place of one-shot behaviour cloning.
+        </p>
+      </section>
+    </main>
+    <footer>Built for <a href="index.html">Skiddle</a>, a daily ski race. <span id="generated"></span></footer>
+    <script type="module" src="src/showcase/showcase.mjs"></script>
+  </body>
+</html>
