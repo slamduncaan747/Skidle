@@ -105,7 +105,8 @@ export class Run {
           -oldZ < at &&
           d >= at &&
           p.grounded &&
-          (lip.half == null || Math.abs(p.x - lip.x) <= lip.half)
+          (lip.half == null || Math.abs(p.x - lip.x) <= lip.half) &&
+          !c.onBridge?.(lip, p.x, at)
         ) {
           p.grounded = false
           p.vy = (lip.pop ?? 2.5) + p.speed * 0.05
@@ -150,7 +151,8 @@ export class Run {
       const offMain = Math.abs(p.x - c.center(d)) > c.halfAt(c.lanes[0], d)
       if (offMain && here.id !== 'main' && !this.lanes.has(here.id)) {
         this.lanes.add(here.id)
-        events.message = here.name + '!'
+        if (here.secret) this.secrets = (this.secrets || 0) + 1
+        events.message = (here.secret ? 'Secret line  ·  ' : '') + here.name + '!'
       }
       // Bumps punish a stiff tuck.
       if (p.tucking && c.inMoguls(p.x, d)) {
@@ -161,7 +163,8 @@ export class Run {
         }
       }
       // A gap jump that comes up short drops the rider into deep snow.
-      if (!this.landed && this.jumps && p.surface === 'POWDER' && c.jumps.some((j) => j.gap && d > j.d && d < j.d + j.gap)) {
+      const inPit = c.inGap ? c.inGap(p.x, d) : this.jumps && p.surface === 'POWDER' && c.jumps.some((j) => j.gap && d > j.d && d < j.d + j.gap)
+      if (!this.landed && inPit) {
         this.landed = true
         this.short++
         events.message = 'Came up short'

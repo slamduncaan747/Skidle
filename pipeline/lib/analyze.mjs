@@ -64,7 +64,12 @@ export function* analyzeDaySteps({ day, runs, players = [], mode = 'daily', tota
     }
     // Trees and rocks this run hit (indices into course.trees), and walls.
     const obstacles = [...replay.hit].filter((t) => t.kind === 'tree' || t.kind === 'rock')
-    counted.push({ ...r, hits: obstacles.map((t) => course.trees.indexOf(t)), scrapes: replay.scrapes || 0 })
+    counted.push({
+      ...r,
+      hits: obstacles.map((t) => course.trees.indexOf(t)),
+      scrapes: replay.scrapes || 0,
+      short: replay.short || 0, // jumps that came up short, into a pit or crevasse
+    })
   }
   if (diverged) warnings.push(`${diverged} runs no longer replay to their stored result.`)
 
@@ -122,6 +127,7 @@ export function* analyzeDaySteps({ day, runs, players = [], mode = 'daily', tota
       medianMs: median(took),
       skippedMedianMs: median(skipped),
       winner: !!best[0] && (best[0].lanes || []).includes(l.id),
+      secret: !!l.secret,
     }
   })
   const stats = {
@@ -151,6 +157,10 @@ export function* analyzeDaySteps({ day, runs, players = [], mode = 'daily', tota
       : null,
     crashPct: pct(counted.filter((r) => r.hits.length > 0).length, counted.length),
     scrapePct: pct(counted.filter((r) => r.scrapes > 0).length, counted.length),
+    // Runs that fell into a crevasse, on tracks that have them.
+    crevassePct: course.jumps.some((j) => j.crevasse)
+      ? pct(counted.filter((r) => r.short > 0).length, counted.length)
+      : null,
     crashZones,
     hardestZone: crashZones[0] && crashZones[0].players > 1 ? crashZones[0] : null,
     bonusGates: (course.bonus || []).length,

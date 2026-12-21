@@ -69,6 +69,28 @@ test('captions only state real numbers', async () => {
   assert.doesNotMatch(empty, /NaN|undefined|null/)
 })
 
+test('crevasse days count falls and name the secret line once someone finds it', async () => {
+  const date = '2026-12-27'
+  const course = dailyCourse(date)
+  assert.ok(course.jumps.some((j) => j.crevasse), 'the test date is a crevasse track')
+  const store = fileStore()
+  const { day: n } = await simulateDay(store, { date, players: 20 })
+  const runs = await store.runsForDay(n)
+  const players = await store.playersByIds([...new Set(runs.map((r) => r.player_id))])
+  const { stats } = analyzeDay({ day: n, runs, players })
+  assert.ok(stats.crevassePct >= 0 && stats.crevassePct <= 100)
+  const secret = stats.lines.find((l) => l.secret)
+  assert.equal(secret?.name, course.lanes.find((l) => l.secret)?.name)
+  const text = caption(stats)
+  assert.match(text, secret.players ? new RegExp(`found the secret line, ${secret.name}`) : /Nobody found the secret line/)
+  assert.doesNotMatch(text, new RegExp(`% took ${secret.name}`), 'the secret line is never the "popular" line')
+  assert.equal(analyzeDay({ day: 1, runs: [], players: [] }).stats.crevassePct, dailyCourse(DATE).jumps.some((j) => j.crevasse) ? 0 : null)
+  // The fact only says what happened.
+  const none = caption({ ...stats, lines: stats.lines.map((l) => (l.secret ? { ...l, players: 0, pct: 0 } : l)), crevassePct: 0 })
+  assert.match(none, /Nobody found the secret line\. Yet\./)
+  assert.doesNotMatch(none, /crevasse/)
+})
+
 test('packages are published with an index, newest first', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skiddle-'))
   const bucket = folderBucket(dir)

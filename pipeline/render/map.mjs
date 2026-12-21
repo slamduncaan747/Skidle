@@ -15,7 +15,8 @@ const W = 1080,
   MARGIN = 3
 const NAVY = '#102d48',
   ORANGE = '#ff5425',
-  ROCK = '#7d8794'
+  ROCK = '#7d8794',
+  CREVASSE = '#2f6f9f'
 const MEDALS = ['#f5b301', '#9fb1c4', '#d27a3e']
 
 function draw(cfg) {
@@ -70,7 +71,20 @@ function draw(cfg) {
   rule(course.length - 0.5, ORANGE, 3)
   for (const j of course.jumps) {
     const lane = course.lanes.find((l) => l.id === j.lane)
-    if (j.gap) {
+    if (j.gap && course.inGap) {
+      // The pit to clear, cell by cell so snow bridges stay white. Crevasses
+      // are glacier blue.
+      for (let d = Math.floor(j.d); d < j.d + j.gap + 2; d += 1) {
+        const c0 = course.laneX(lane, d),
+          half = course.halfAt(lane, d) + 6
+        for (let x = Math.floor(c0 - half); x < c0 + half; x += 1) {
+          if (!course.inGap(x + 0.5, d + 0.5)) continue
+          const [sx, sy] = toScreen(x, d)
+          ctx.fillStyle = j.crevasse ? CREVASSE : '#8fa9c4'
+          ctx.fillRect(sx, sy, s + 0.6, s + 0.6)
+        }
+      }
+    } else if (j.gap) {
       // The gap to clear: dark across the lane from lip to landing.
       for (let d = j.d + 3; d < j.d + j.gap; d += 1) rule(d, '#8fa9c4', s + 0.6, lane)
     }
@@ -194,6 +208,7 @@ function draw(cfg) {
     course.trees.some((t) => t.kind === 'rock') && [ROCK, 'rock'],
     course.rollers.length && ['#1cc6ab', 'roller'],
     course.lanes.some((l) => l.ice?.length) && ['#a9e6fb', 'ice'],
+    course.jumps.some((j) => j.crevasse) && [CREVASSE, 'crevasse'],
   ].filter(Boolean)
   let lx = W / 2 - legend.length * 75
   for (const [color, label] of legend) {

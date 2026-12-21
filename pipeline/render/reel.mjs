@@ -4,6 +4,7 @@
 // screenshot. Everything is deterministic: same data, same video.
 import { buildLevel } from '../../src/gfx/Level.mjs'
 import { paintSky } from '../../src/gfx/Sky.mjs'
+import { createWeather } from '../../src/view/Weather.mjs'
 import { dailyCourse, GAME_NAME, hashText, dailyRandom } from '../../src/daily/Daily.mjs'
 import { Run } from '../../src/race/Run.mjs'
 import { inputCursor } from '../../src/race/Inputs.mjs'
@@ -46,7 +47,12 @@ function init(cfg) {
   sun.position.set(...light.sun.position)
   scene.add(sun, new THREE.HemisphereLight(light.sky.color, light.sky.ground, light.sky.intensity))
   paintSky($('sky'), theme.sky)
+  // Night skies get light titles. The class sits on #hud so the in-browser
+  // export, which copies #hud, keeps it.
+  $('hud').classList.toggle('dark', luminance(theme.sky.stops[0][1]) < 0.3)
   const crowd = createCrowd(scene, course, cast.length)
+  // Falling snow or a blizzard, if the track's theme has weather.
+  const weather = createWeather(scene, theme.weather)
 
   // Ski lines accumulate on the snow as the pack passes.
   const avgFrames = cast.reduce((s, c) => s + c.frames, 0) / Math.max(1, cast.length)
@@ -159,7 +165,7 @@ function init(cfg) {
   })
 
   S = {
-    cfg, course, fps, speed, scene, camera, renderer, cull, crowd, sims, rand, scenery,
+    cfg, course, fps, speed, scene, camera, renderer, cull, crowd, sims, rand, scenery, weather,
     raycaster: new THREE.Raycaster(), lift: 0,
     trailGeo, trailPos, trailEvery, trailCount: 0, trailUploaded: 0, budget,
     pPos, pCol, pVel, pLife, pGeo, pCursor: 0,
@@ -469,9 +475,15 @@ function frame(i) {
   S.trailGeo.setDrawRange(0, S.trailCount * 2)
   updateParticles(dt * S.speed)
   placeCamera(dt, tau / S.intro)
+  S.weather.update(S.camera, dt)
   S.renderer.render(S.scene, S.camera)
   updateHud(tau)
   return { done: i >= S.totalFrames - 1 }
+}
+
+function luminance(hex) {
+  const n = parseInt(String(hex).replace('#', ''), 16)
+  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255
 }
 
 window.reel = { init, frame }

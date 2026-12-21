@@ -5,9 +5,10 @@ export const seconds = (ms) => (ms / 1000).toFixed(2) + ' s'
 // The most interesting shortcut fact: whether the winner took it, and how
 // many others dared to.
 function popularLine(stats) {
-  if (!stats.lines?.length || stats.players < 2) return null
-  const top = stats.lines.reduce((a, b) => (b.pct > a.pct ? b : a))
-  if (!top.players) return `Nobody took ${stats.lines[0].name}.`
+  const open = (stats.lines || []).filter((l) => !l.secret)
+  if (!open.length || stats.players < 2) return null
+  const top = open.reduce((a, b) => (b.pct > a.pct ? b : a))
+  if (!top.players) return `Nobody took ${open[0].name}.`
   const won = stats.lines.filter((l) => l.winner).map((l) => l.name)
   const winner = top.winner
     ? won.length > 1
@@ -49,6 +50,16 @@ export function caption(stats, { cta = 'New mountain every day. Link in bio.', t
   const facts = []
   const line = popularLine(stats)
   if (line) facts.push(line)
+  // Secret lines: named once someone finds one, kept a mystery otherwise.
+  const secret = (stats.lines || []).find((l) => l.secret)
+  if (secret && stats.players > 1)
+    facts.push(
+      secret.players
+        ? `${secret.pct < 10 ? 'Only ' : ''}${Math.round(secret.pct) || '<1'}% found the secret line, ${secret.name}.`
+        : 'Nobody found the secret line. Yet.',
+    )
+  if (stats.crevassePct >= 1 && stats.players > 1)
+    facts.push(`${Math.round(stats.crevassePct)}% of runs fell into a crevasse.`)
   if (stats.hardestGate && stats.players > 1)
     facts.push(`Gate ${stats.hardestGate.gate} caught ${Math.round(stats.hardestGate.missPct)}% of runs.`)
   else if (stats.hardestZone && stats.players > 1)

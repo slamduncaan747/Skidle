@@ -375,7 +375,9 @@ export function renderVideos(pane) {
       ...stats.warnings.map(esc),
     ].filter(Boolean)
     pane.querySelector('.warn').innerHTML = warn.map((w) => `<p class="note">${w}</p>`).join('')
-    const busiest = stats.lines?.length ? stats.lines.reduce((a, b) => (b.pct > a.pct ? b : a)) : null
+    const open = (stats.lines || []).filter((l) => !l.secret)
+    const busiest = open.length ? open.reduce((a, b) => (b.pct > a.pct ? b : a)) : null
+    const secret = (stats.lines || []).find((l) => l.secret)
     pane.querySelector('.nums').innerHTML =
       stat('players', num(stats.players)) +
       stat('runs', num(stats.runs)) +
@@ -385,6 +387,8 @@ export function renderVideos(pane) {
       stat('no crashes', pctText(stats.cleanPct)) +
       (stats.hardestZone ? stat('crashed in ' + stats.hardestZone.zone, pctText(stats.hardestZone.pct)) : '') +
       (busiest ? stat('took ' + busiest.name, pctText(busiest.pct)) : '') +
+      (secret ? stat('found the secret ' + secret.name, pctText(secret.pct)) : '') +
+      (stats.crevassePct != null ? stat('runs fell in a crevasse', pctText(stats.crevassePct)) : '') +
       stat('top speed', stats.topSpeedMph ? stats.topSpeedMph + ' mph' : '—')
     pane.querySelector('.board').innerHTML = table(
       [

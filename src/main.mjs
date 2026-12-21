@@ -2,7 +2,7 @@ import { createEdgeAudio } from './view/EdgeAudio.mjs'
 import { cometPass } from './levels/Comet.mjs'
 import { sunridge } from './levels/Sunridge.mjs'
 import { trackById } from './tracks/Daily.mjs'
-import { tracks, difficulty } from './tracks/Tracks.mjs'
+import { tracks, difficulty, medalFor, medalNames } from './tracks/Tracks.mjs'
 import { dailyCourse } from './daily/Daily.mjs'
 import { shareText } from './daily/Share.mjs'
 import { createTelemetry } from './net/Telemetry.mjs'
@@ -42,16 +42,28 @@ const key = 'skiddle.v3.surf.' + (course.recordKey ?? course.name)
 const target = arcade ? ' arches' : ' gates'
 $('dailyName').textContent = 'Today  ·  ' + today.name
 $('dailyInfo').textContent = today.tagline
-// The five tracks, easiest first, each marked with its piste colour.
+// Every track, easiest first, marked with its piste colour and your best medal.
+function savedMedal(def) {
+  let medal = null
+  for (const side of ['', '.mirror'])
+    try {
+      const saved = JSON.parse(localStorage.getItem('skiddle.v3.surf.track.v4.' + def.id + side))
+      const m = saved && medalFor(def, saved.total)
+      if (m && (!medal || medalNames.indexOf(m) < medalNames.indexOf(medal))) medal = m
+    } catch {}
+  return medal
+}
 for (const def of tracks) {
   const b = document.createElement('button'),
-    [label, color] = difficulty[def.level - 1]
+    [label, color] = difficulty[def.rating]
   b.id = 't-' + def.id
   b.innerHTML = '<i></i><b></b><small></small>'
   b.querySelector('i').style.background = color
-  b.querySelector('i').className = ['circle', '', '', 'diamond', 'diamond double'][def.level - 1]
+  b.querySelector('i').className = ['circle', '', '', 'diamond', 'diamond double', 'diamond double extreme'][def.rating]
   b.querySelector('b').textContent = def.level + '  ' + def.name
-  b.querySelector('small').textContent = label + '  ·  ' + (def.length / 1000).toFixed(2).replace(/0$/, '') + ' km'
+  const medal = savedMedal(def)
+  b.querySelector('small').textContent = (medal ? medal + '  ·  ' : '') + label
+  if (medal) b.dataset.medal = medal.toLowerCase()
   b.onclick = () => (location.hash = 'track/' + def.id)
   $('routes').append(b)
 }
@@ -113,7 +125,8 @@ function menu() {
       ? 'Best  ' + best.total.toFixed(2) + ' s   ·   Ghost on'
       : course.gates.length
         ? course.gates.length + target + '   ·   +2 s per miss'
-        : 'Fastest line wins')
+        : 'Fastest line wins') +
+    (course.def?.medals ? '\nGold ' + course.def.medals[0] + ' s   ·   Silver ' + course.def.medals[1] + ' s   ·   Bronze ' + course.def.medals[2] + ' s' : '')
   view.snow.reset()
   view.follow.reset(run.player)
   view.draw(run, 0, true)
@@ -180,7 +193,8 @@ function finish() {
     } catch {}
   show('finished')
   $('resume').hidden = true
-  $('status').textContent = run.record ? 'NEW PERSONAL BEST' : 'FINISH'
+  const medal = medalFor(course.def, run.total)
+  $('status').textContent = (medal ? medal.toUpperCase() + ' MEDAL' : 'FINISH') + (run.record ? '  ·  PERSONAL BEST' : '')
   $('result').textContent = run.total.toFixed(2) + ' s'
   $('details').innerText =
     (course.gates.length
@@ -203,7 +217,8 @@ function finish() {
         run.lanes.size +
         '/' +
         (course.lanes.length - 1) +
-        ' shortcuts'
+        ' shortcuts' +
+        (run.secrets ? '  ·  secret line found' : '')
       : arcade
       ? '  ·  ' + run.boosts + ' boosts'
       : sprint

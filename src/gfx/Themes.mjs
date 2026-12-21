@@ -30,6 +30,7 @@ const naturalPalette = {
   laneLine: 0xcfdde9,
   lip: 0xe3edf8,
   bunting: [0xc04a3e, 0xd2a04a, 0xece2cc, 0x3f6c9e, 0x6f9c86],
+  larch: [0xd39a3a, 0xc6862e, 0xdcae4e, 0xb9772a],
 }
 
 export const themes = {
@@ -191,6 +192,128 @@ themes.night = {
   snow: { ...themes.alpineDay.snow, groomed: 0xdfe8fb, powder: 0xc7d3ee, offPiste: 0x8597c4, edgeLine: 0x7f93c9, ice: 0x6d9ccc },
   shadow: { color: 0x101a3a, opacity: 0.3 },
   palette: { ...alpinePalette, pine: [0x14243d, 0x1a2c48, 0x203452], pineSnow: 0xd6e2fb, rock: 0x47557a, lip: 0xcfdaf3 },
+}
+
+// Light snowfall in the storm.
+themes.storm.weather = { count: 1400, fall: 3.2, drift: 1.6, size: 0.08, opacity: 0.8 }
+
+// First light: the peaks glow pink while the valley is still blue.
+themes.sunrise = {
+  ...themes.alpineDay,
+  sky: {
+    stops: [
+      [0, '#6c86c4'],
+      [0.45, '#e9a6a0'],
+      [0.8, '#f7cfa4'],
+      [1, '#fbe6c8'],
+    ],
+    horizon: 0.5,
+    sun: { x: 0.2, y: 0.36, size: 0.04, color: '#fff4dc', glow: '#ffbe8a' },
+    clouds: { color: '#ffd9c4', count: 7, alpha: 0.6, band: [0.12, 0.3] },
+    ridges: [
+      { base: 0.27, amp: 0.16, freq: 4.8, seed: 61, lit: '#ffd6c4', mid: '#d8a6b2', shade: '#8e7aa6', snowline: 0.55, rock: '#8a6f86' },
+      { base: 0.35, amp: 0.11, freq: 3.9, seed: 14, lit: '#f1c2b8', mid: '#b28aa2', shade: '#6e6690', snowline: 0.34, rock: '#6d5a76', trees: '#4b4d6a' },
+      { base: 0.43, amp: 0.07, freq: 3, seed: 88, lit: '#cfb0b6', mid: '#86799a', shade: '#565878', snowline: 0.12, forest: '#3f4660', trees: '#363d56' },
+    ],
+    mist: { from: 0.3, to: 0.53, color: '#f3d6cc' },
+  },
+  light: {
+    sun: { color: 0xffd2b0, intensity: 0.55, position: [-9, 6, -6] },
+    sky: { color: 0xd9dcf4, ground: 0x8a86b0, intensity: 0.66 },
+  },
+  fog: { color: 0xf1d8d0, near: 65, far: 235 },
+  snow: { ...themes.alpineDay.snow, groomed: 0xfdf3ef, powder: 0xf6ebec, offPiste: 0xe6d9e4, edgeLine: 0xeedcdc, ice: 0xb9d3ea },
+  shadow: { color: 0x5b5a96, opacity: 0.26 },
+  palette: { ...alpinePalette, pineSnow: 0xfff1ec, rock: 0x7f6f80 },
+}
+
+// Bluebird: the morning after a storm, deep blue sky and fresh snow.
+themes.bluebird = {
+  ...themes.alpineDay,
+  sky: {
+    stops: [
+      [0, '#1f63b8'],
+      [0.5, '#5e9fe0'],
+      [0.85, '#c8e0f4'],
+      [1, '#eef5fb'],
+    ],
+    horizon: 0.5,
+    sun: { x: 0.72, y: 0.1, size: 0.03, color: '#ffffff', glow: '#fff8e6' },
+    ridges: [
+      { base: 0.26, amp: 0.18, freq: 5.6, seed: 404, lit: '#ffffff', mid: '#d9e6f2', shade: '#9fb6cf', snowline: 0.7, rock: '#7d8a9a' },
+      { base: 0.35, amp: 0.11, freq: 4.2, seed: 27, lit: '#f2f7fb', mid: '#b5c8da', shade: '#7f97ae', snowline: 0.45, rock: '#66727f', trees: '#3e5a5a' },
+      { base: 0.43, amp: 0.07, freq: 3.1, seed: 52, lit: '#d0dde3', mid: '#86a0a6', shade: '#556e70', snowline: 0.18, forest: '#3c5550', trees: '#30463f' },
+    ],
+    mist: { from: 0.32, to: 0.53, color: '#e9f1f7' },
+  },
+  light: {
+    sun: { color: 0xfffaf0, intensity: 0.62, position: [6, 11, -3] },
+    sky: { color: 0xdcebfb, ground: 0x8aa0c4, intensity: 0.64 },
+  },
+  fog: { color: 0xe9f1f7, near: 80, far: 260 },
+  snow: { ...themes.alpineDay.snow, groomed: 0xffffff, powder: 0xf7fafd, offPiste: 0xe6eef6, ice: 0xbcd8ec },
+  shadow: { color: 0x3f5f99, opacity: 0.26 },
+  palette: alpinePalette,
+}
+
+// Polar night under the northern lights.
+themes.aurora = {
+  ...themes.night,
+  sky: {
+    ...themes.night.sky,
+    stops: [
+      [0, '#050b1e'],
+      [0.55, '#0f2440'],
+      [1, '#24456a'],
+    ],
+    stars: { count: 340, color: '#ffffff', band: 0.45, seed: 23 },
+    sun: null,
+    aurora: {
+      seed: 9,
+      bands: [
+        { y: 0.2, amp: 0.04, waves: 1.6, tall: 0.16, alpha: 0.22, color: '#5cf2a6', top: '#7d6bff' },
+        { y: 0.27, amp: 0.03, waves: 2.3, tall: 0.11, alpha: 0.16, color: '#45e0c0', top: '#4a7dff' },
+      ],
+    },
+    ridges: [
+      { base: 0.29, amp: 0.14, freq: 4.5, seed: 70, lit: '#6f9ab4', mid: '#456e8e', shade: '#2b4866', snowline: 0.55 },
+      { base: 0.37, amp: 0.1, freq: 3.5, seed: 18, lit: '#4f7896', mid: '#345878', shade: '#223c5a', snowline: 0.3 },
+      { base: 0.44, amp: 0.07, freq: 2.6, seed: 63, lit: '#36597a', mid: '#264463', shade: '#182f4a', snowline: 0.1, forest: '#132840' },
+    ],
+    mist: { from: 0.33, to: 0.53, color: '#1d3a58' },
+  },
+  light: {
+    sun: { color: 0xb8f0dc, intensity: 0.42, position: [-4, 9, -5] },
+    sky: { color: 0x9cc8e0, ground: 0x24406a, intensity: 0.66 },
+  },
+  fog: { color: 0x1d3a58, near: 55, far: 210 },
+  snow: { ...themes.night.snow, groomed: 0xe2f2f6, powder: 0xcbe0ea, offPiste: 0x86a6c2, edgeLine: 0x7fa6c4, ice: 0x5fb7cc },
+  shadow: { color: 0x0b1f33, opacity: 0.3 },
+  palette: { ...themes.night.palette, pine: [0x11283a, 0x163044, 0x1c384c], pineSnow: 0xdcf0f4, ice: 0x8fd6e0 },
+  weather: { count: 700, fall: 0.9, drift: 0.3, size: 0.06, opacity: 0.7 },
+}
+
+// A full blizzard: flat light, thick snow and fog that hides the next turn.
+themes.blizzard = {
+  ...themes.storm,
+  sky: {
+    ...themes.storm.sky,
+    stops: [
+      [0, '#6c7a8c'],
+      [0.6, '#aab4c0'],
+      [1, '#d4d9e0'],
+    ],
+    clouds: { color: '#e4e8ee', count: 16, alpha: 0.85, band: [0.02, 0.4] },
+    mist: { from: 0.18, to: 0.46, color: '#cdd3db' },
+  },
+  light: {
+    sun: { color: 0xe9edf3, intensity: 0.26, position: [2, 10, -1] },
+    sky: { color: 0xe4e8ee, ground: 0x98a2b2, intensity: 0.9 },
+  },
+  fog: { color: 0xcdd3db, near: 16, far: 92 },
+  snow: { ...themes.storm.snow, groomed: 0xeef1f5, powder: 0xdde2e9, offPiste: 0xc2cad5, edgeLine: 0x8e9db2 },
+  shadow: { color: 0x67768c, opacity: 0.1 },
+  weather: { count: 2600, fall: 5, drift: 5.5, size: 0.1, opacity: 0.9 },
 }
 
 // Resolve a theme name or { base, ...overrides } into a full theme object.

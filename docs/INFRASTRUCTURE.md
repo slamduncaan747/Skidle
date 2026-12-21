@@ -46,13 +46,13 @@ Video export uses WebCodecs, which recent Chrome, Edge and Safari have (Firefox 
 
 ## Daily courses
 
-The game owns the rotation: [tracks/Daily.mjs](../src/tracks/Daily.mjs) cycles the tracks in [Tracks.mjs](../src/tracks/Tracks.mjs) (five at the moment, green to double black), mirrored on alternate laps, from puzzle #1 on 20 December 2026. Days roll over at each player's local midnight, like Wordle.
+The game owns the rotation: [tracks/Daily.mjs](../src/tracks/Daily.mjs) cycles the tracks in [Tracks.mjs](../src/tracks/Tracks.mjs) (ten at the moment, green to extreme), mirrored on alternate laps, from puzzle #1 on 20 December 2026. Days roll over at each player's local midnight, like Wordle.
 
 [daily/Daily.mjs](../src/daily/Daily.mjs) is the infrastructure's view of the same thing. `dailyCourse(dateKey)` builds the track for a calendar date and tags it with `day`, `courseId` (for example `fox-run/mirror@2026-12-27`), `dateKey` and `title`. The server, the pipeline and the client all go through it. A test checks it agrees with the game's own `dailyTrack()` for every date. `LAUNCH_DATE` there must match `FIRST_DAY` in the game.
 
 Only today's daily track is submitted and ranked. Practice routes (`#full`, `#sprint`, `#comet`, `#track/…`) stay on the device.
 
-The same layout comes back every two laps of the rotation (10 days with five tracks), so inputs saved from a run on its last appearance would verify again on the repeat. Doing that takes custom tooling and only replays a run that was once really skied; see hardening below.
+The same layout comes back every two laps of the rotation (20 days with ten tracks), so inputs saved from a run on its last appearance would verify again on the repeat. Doing that takes custom tooling and only replays a run that was once really skied; see hardening below.
 
 ## What is tracked
 
@@ -93,9 +93,9 @@ group by i order by i;
 
 | File | What |
 | --- | --- |
-| `reel.mp4` | 1080×1920, 30 fps, about 55–75 s. Every player's best run at once on the day's track, in its own light: a starting corral, a chase camera that follows the pack around the bends and rises overhead when trees or a cliff would block the view, bursts where skiers hit trees (green) and rocks (grey), live "% took it" over each shortcut (and "% missed" over gates, on gated tracks), podium as medalists finish, a results card. |
+| `reel.mp4` | 1080×1920, 30 fps, about 55–75 s. Every player's best run at once on the day's track, in its own light: a starting corral, a chase camera that follows the pack around the bends and rises overhead when trees or a cliff would block the view, the track's own sky and weather (snowfall, blizzards), bursts where skiers hit trees (green) and rocks (grey), live "% took it" over each shortcut (and "% missed" over gates, on gated tracks), podium as medalists finish, a results card. |
 | `cover.jpg` | The opening frame, for the reel cover. |
-| `lines.png` | 1080×1350 poster: the track from above in true geometry, cut into strips, with every line, the shortcuts, kickers and gaps, trees and rocks, a red mark wherever a run crashed (or missed a gate) and the podium's lines. Good as a carousel slide or story. |
+| `lines.png` | 1080×1350 poster: the track from above in true geometry, cut into strips, with every line, the shortcuts, kickers and gaps, trees and rocks, crevasses in glacier blue with their snow bridges left white, a red mark wherever a run crashed (or missed a gate) and the podium's lines. Good as a carousel slide or story. |
 | `caption.txt` | Caption with the podium and real stats. |
 | `stats.json` | Everything computed for the day, including `cleanPct` (best runs with no tree or rock hit), `crashZones` (players who crashed in each named section, such as "Boulder Field") and `scrapePct` (runs that scraped a side wall). |
 
