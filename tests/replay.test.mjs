@@ -73,6 +73,9 @@ test('verification accepts honest claims and flags forged ones', () => {
   // layout returns, so a date's courseId, not its layout, ties a run to a day.)
   for (const other of ['2026-12-21', '2026-12-27'])
     assert.notEqual(verifyRun(dailyCourse(other), inputs, claim).status, 'verified', other)
+  // Bonus gates count: claiming one the replay didn't hit is a mismatch.
+  assert.equal(verifyRun(course, inputs, { ...claim, bonus: run.bonus + 1 }).status, 'mismatch')
+  assert.equal(verifyRun(course, inputs, { ...claim, bonus: run.bonus }).status, 'verified')
   assert.equal(verifyRun(course, 'C60', claim).status, 'rejected')
   assert.equal(verifyRun(course, inputs + 'A60', claim).status, 'rejected')
   assert.equal(verifyRun(course, 'nonsense', claim).status, 'rejected')
@@ -81,6 +84,7 @@ test('verification accepts honest claims and flags forged ones', () => {
 test('run milliseconds are exact', () => {
   assert.equal(runMs(1058), 17633)
   assert.equal(runMs(60, 2), 3000)
+  assert.equal(runMs(60, 2, 3), 0)
 })
 
 test('puzzle numbers and date keys', () => {

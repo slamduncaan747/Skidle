@@ -59,6 +59,7 @@ export async function submitRun(store, body, ctx = {}) {
     throw new HttpError(400, 'Bad inputs')
   if (!claim || !Number.isInteger(claim.frames) || !Number.isInteger(claim.penalty))
     throw new HttpError(400, 'Bad claim')
+  if (claim.bonus != null && !Number.isInteger(claim.bonus)) throw new HttpError(400, 'Bad claim')
   const course = courseFor(dateKey)
   if (body.course && body.course !== course.courseId) throw new HttpError(400, 'Wrong course')
 
@@ -95,6 +96,7 @@ export async function submitRun(store, body, ctx = {}) {
     status,
     frames: r.frames,
     penalty: r.penalty,
+    bonus: r.bonus,
     total_ms: r.totalMs,
     passed: r.passed,
     gate_log: r.gateLog.map((clean) => (clean ? '1' : '0')).join(''),
@@ -103,7 +105,7 @@ export async function submitRun(store, body, ctx = {}) {
     peak_mph: r.peakMph,
     lanes: r.lanes,
     splits_ms: r.splitsMs,
-    claim: { frames: claim.frames, penalty: claim.penalty },
+    claim: { frames: claim.frames, penalty: claim.penalty, bonus: claim.bonus ?? null },
     inputs,
     fingerprint,
     device: text(client.device, 16),

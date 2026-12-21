@@ -3,7 +3,7 @@
 // trees in its lane. `brakeBefore` brakes for 40 m before that distance.
 import { Run } from '../src/race/Run.mjs'
 
-export function routeLine(level, take = []) {
+export function routeLine(level, take = [], bonus = false) {
   const chosen = level.lanes.filter((l) => l.id === 'main' || take.includes(l.id))
   const laneFor = (d) => {
     let pick = chosen[0]
@@ -22,6 +22,14 @@ export function routeLine(level, take = []) {
       g.rings.reduce((a, b) => (Math.abs(a.x - c) < Math.abs(b.x - c) ? a : b))
     pins.push([d, ring.x, 9])
   }
+  if (bonus)
+    for (const b of level.bonus) {
+      const l = laneFor(b.d)
+      if (b.lane !== l.id) continue
+      // Air gates sit past a kicker: line up with it from well before the lip.
+      if (b.air) for (const k of [-30, -18, -8]) pins.push([b.d + k, b.x, 5])
+      pins.push([b.d, b.x, 5])
+    }
   for (const t of level.trees) {
     const d = -t.z,
       l = laneFor(d)
@@ -45,9 +53,9 @@ export function routeLine(level, take = []) {
   }
 }
 
-export function drive(level, { take = [], brakeBefore = [], tuck = true } = {}) {
+export function drive(level, { take = [], brakeBefore = [], tuck = true, bonus = false } = {}) {
   const run = new Run(level)
-  const line = routeLine(level, take)
+  const line = routeLine(level, take, bonus)
   for (let n = 0; n < 9000 && !run.done; n++) {
     const p = run.player,
       d = -p.z,
@@ -55,7 +63,12 @@ export function drive(level, { take = [], brakeBefore = [], tuck = true } = {}) 
     const err = Math.atan2(line(d + look) - p.x, look) - p.heading
     const brake = brakeBefore.some((b) => d > b - 40 && d < b)
     run.advance({
-      tuck: tuck && Math.abs(err) < 0.1,
+      tuck:
+        tuck &&
+        Math.abs(err) < 0.1 &&
+        !level.inMoguls?.(p.x, d) &&
+        // Roller air needs a released tuck.
+        !(bonus && level.bonus?.some((b) => b.air && b.d - d > 0 && b.d - d < 30)),
       brake,
       left: err < -0.03,
       right: err > 0.03,

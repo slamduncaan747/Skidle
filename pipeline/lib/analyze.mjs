@@ -41,7 +41,12 @@ export function analyzeDay({ day, runs, players = [], mode = 'daily' }) {
   for (const r of runs) {
     if (!COUNTED.has(r.status)) continue
     const replay = replayRun(course, r.inputs)
-    if (!replay.done || replay.frames !== r.frames || replay.penalty !== r.penalty) {
+    if (
+      !replay.done ||
+      replay.frames !== r.frames ||
+      replay.penalty !== r.penalty ||
+      (replay.bonus || 0) !== (r.bonus || 0)
+    ) {
       diverged++
       continue
     }
@@ -118,6 +123,10 @@ export function analyzeDay({ day, runs, players = [], mode = 'daily' }) {
       ? pct(best.filter((r) => r.pumps === course.rollers.length).length, best.length)
       : null,
     grazePct: pct(counted.filter((r) => r.grazes > 0).length, counted.length),
+    bonusGates: (course.bonus || []).length,
+    allBonusPct: (course.bonus || []).length
+      ? pct(best.filter((r) => (r.bonus || 0) === course.bonus.length).length, best.length)
+      : null,
     topSpeedMph: counted.reduce((m, r) => Math.max(m, r.peak_mph), 0),
     lines,
     gates,

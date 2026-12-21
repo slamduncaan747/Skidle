@@ -130,6 +130,7 @@ export function createTelemetry() {
         claim: {
           frames: run.frames,
           penalty: run.penalty,
+          bonus: run.bonus,
           passed: run.passed,
           pumps: run.pumps,
         },

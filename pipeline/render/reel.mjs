@@ -229,6 +229,7 @@ function stepRace(target) {
       const ev = run.advance(keys)
       const p = run.player
       if (ev.graze) burst(p.x, p.y, p.z, [0.13, 0.55, 0.3], 10)
+      if (ev.message?.includes('Bonus')) burst(p.x, p.y, p.z, [1, 0.76, 0.1], 10)
       if (run.gateLog.length > sim.gatesSeen) {
         const gs = S.gateStats[sim.gatesSeen]
         if (run.gateLog[sim.gatesSeen]) gs.passed++

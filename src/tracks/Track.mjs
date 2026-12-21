@@ -77,34 +77,83 @@ export function buildTrack(source, mirrored = false) {
     return t * t * (3 - 2 * t)
   }
 
-  // Jumps: a kicker on one lane, optionally followed by a gap to clear.
+  // Jumps on one lane. kind 'kicker' (default) is a ramp with a landing;
+  // 'drop' is a cliff: a long gentle rise to a lip, then a sheer step down.
+  // offset and width make a side hit that covers only part of the lane.
+  // gap digs a pit after the lip that a slow rider falls into.
   const jumps = (def.jumps || []).map((j) => {
-    const l = at(j.lane)
+    const l = at(j.lane),
+      drop = j.kind === 'drop'
+    const width = j.width ?? null
     return {
       d: j.d,
+      kind: drop ? 'drop' : 'kicker',
       lane: l.id,
-      x: laneX(l, j.d),
-      half: halfAt(l, j.d) + BANK,
-      height: j.height ?? 3,
+      offset: j.offset ?? 0,
+      width,
+      x: laneX(l, j.d) + (j.offset ?? 0),
+      half: (width ?? halfAt(l, j.d)) + BANK,
+      height: j.height ?? (drop ? 4 : 3),
+      run: j.run ?? (drop ? 36 : 16),
+      land: j.land ?? (drop ? 1.5 : 8),
       gap: j.gap ?? 0,
       depth: j.depth ?? 6,
-      pop: j.pop ?? 2.5,
+      pop: j.pop ?? (drop ? 1.2 : 2.5),
     }
   })
   function jumpLift(x, d) {
     let h = 0
     for (const j of jumps) {
       const a = d - j.d
-      if (a < -16 || a > j.gap + 10) continue
+      if (a < -j.run || a > Math.max(j.gap, j.land) + 10) continue
       const l = lane[j.lane]
-      const side = 1 - ease(halfAt(l, d), halfAt(l, d) + 5, Math.abs(x - laneX(l, d)))
+      const w = j.width ?? halfAt(l, d)
+      const side = 1 - ease(w, w + (j.width ? 2.5 : 5), Math.abs(x - laneX(l, d) - j.offset))
       if (side <= 0) continue
-      if (a <= 0) h += side * j.height * ((16 + a) / 16) ** 2
-      else if (a < 8) h += side * j.height * (1 - a / 8)
+      if (a <= 0) h += side * j.height * ((j.run + a) / j.run) ** 2
+      else if (a < j.land) h += side * j.height * (1 - a / j.land)
       if (j.gap && a > 0) h -= side * j.depth * ease(1, 4, a) * (1 - ease(j.gap - 2, j.gap + 2, a))
     }
     return h
   }
+
+  // Mogul fields: a lane-wide egg-crate of bumps. Tucking through them is slow.
+  const moguls = (def.moguls || []).map(([from, to, id, amp = 0.75]) => ({ from, to, lane: at(id), amp }))
+  function mogulLift(x, d) {
+    let h = 0
+    for (const m of moguls) {
+      if (d < m.from || d > m.to) continue
+      const c = laneX(m.lane, d),
+        w = halfAt(m.lane, d)
+      const mask = ease(m.from, m.from + 8, d) * (1 - ease(m.to - 8, m.to, d)) * (1 - ease(w - 1, w + 2, Math.abs(x - c)))
+      h += mask * m.amp * Math.sin(d * 0.52) * Math.cos((x - c) * 0.95 + d * 0.11)
+    }
+    return h
+  }
+  const inMoguls = (x, d) =>
+    moguls.some((m) => d > m.from && d < m.to && Math.abs(x - laneX(m.lane, d)) < halfAt(m.lane, d) + 1)
+
+  // Banked berms: the main lane tilts into its bends, outside edge high.
+  const bermGain = def.berms ?? 7
+  function bermLift(x, d) {
+    if (!bermGain) return 0
+    const c = center(d),
+      u = x - c
+    const curve = (center(d + 8) - 2 * c + center(d - 8)) / 64
+    const tilt = Math.max(-0.2, Math.min(0.2, -curve * bermGain * 10))
+    const w = halfAt(main, d)
+    return tilt * u * (1 - ease(w, w + 14, Math.abs(u)))
+  }
+
+  // Bonus gates: optional. Pass between the wooden posts for a second off.
+  // Air bonus gates only count while airborne.
+  const bonus = (def.bonus || []).map(([d, offset = 0, id, r = 3, air]) => ({
+    d,
+    x: laneX(at(id), d) + offset,
+    r,
+    air: air === 'air',
+    lane: at(id).id,
+  }))
   const inGap = (x, d) =>
     jumps.some(
       (j) =>
@@ -139,7 +188,7 @@ export function buildTrack(source, mirrored = false) {
       const e = Math.min(out, 18)
       y += e * e * 0.05 + Math.max(0, out - 18) * 0.7
     }
-    return y + rollerLift(d) + jumpLift(x, d)
+    return y + rollerLift(d) + jumpLift(x, d) + mogulLift(x, d) + bermLift(x, d)
   }
   function getTerrainNormal(x, z, out) {
     const h = getTerrainHeight
@@ -186,17 +235,25 @@ export function buildTrack(source, mirrored = false) {
       rings,
       options: rings.slice(1).map((g) => g.x),
     }))
-  // Branches must leave from and rejoin the main lane.
+  // Branches must leave from and rejoin another lane (main or a branch).
   for (const l of lanes.slice(1))
-    for (const d of [l.from, l.to])
-      if (Math.abs(laneX(l, d) - center(d)) + halfAt(l, d) > halfAt(main, d) + 0.5)
-        throw new Error(`${def.id}: lane ${l.id} is outside the main lane at ${d} m`)
+    for (const d of [l.from, l.to]) {
+      const inside = lanes.some(
+        (o) =>
+          o !== l &&
+          d >= o.from &&
+          d <= o.to &&
+          Math.abs(laneX(l, d) - laneX(o, d)) + halfAt(l, d) <= halfAt(o, d) + 0.5,
+      )
+      if (!inside) throw new Error(`${def.id}: lane ${l.id} is outside the other lanes at ${d} m`)
+    }
   // Whichever lane a rider picks, every gate must be makeable from it.
   for (const g of gates) {
     const d = -g.z
     for (const l of active(d)) {
-      const apart = Math.abs(laneX(l, d) - center(d)) > main.half - 2
-      if ((l === main || apart) && !g.rings.some((r) => r.lane === l.id))
+      const c = laneX(l, d),
+        w = halfAt(l, d)
+      if (!g.rings.some((r) => r.lane === l.id || Math.abs(r.x - c) <= w + r.r - 3))
         throw new Error(`${def.id}: gate at ${d} m has no gate on lane ${l.id}`)
     }
   }
@@ -224,6 +281,8 @@ export function buildTrack(source, mirrored = false) {
     limit,
     pads,
     jumps,
+    bonus,
+    inMoguls,
     gates,
     trees,
     rollers,
@@ -233,7 +292,8 @@ export function buildTrack(source, mirrored = false) {
     getTerrainNormal,
     getSurfaceType,
     getZoneName: (z) => zones.find(([end]) => -z < end)[1],
-    canLaunch: (d) => (def.rollers || []).some((r) => d > r.from && d < r.to),
+    canLaunch: (d) =>
+      (def.rollers || []).some((r) => d > r.from && d < r.to) || moguls.some((m) => d > m.from && d < m.to),
     hint: (run) => trackHint(level, run),
   }
   level.art = trackArt(level)
@@ -248,6 +308,9 @@ export function mirrorTrack(def) {
     ...def,
     path: flipPath(def.path),
     lanes: (def.lanes || []).map((l) => ({ ...l, path: flipPath(l.path) })),
+    jumps: (def.jumps || []).map((j) => (j.offset ? { ...j, offset: 0 - j.offset } : j)),
+    bonus: (def.bonus || []).map(flipRow),
+    cabins: (def.cabins || []).map(flipRow),
     gates: (def.gates || []).map(flipRow),
     trees: (def.trees || []).map(flipRow),
   }
@@ -262,8 +325,15 @@ function trackHint(level, run) {
   const jump = level.jumps.find(
     (j) => j.d - d > 0 && j.d - d < 48 && (j.lane === 'main' || j.lane === here.id || j.d - d > 30),
   )
-  if (jump && (jump.lane === here.id || jump.lane === 'main'))
-    return jump.gap ? 'Gap jump  ·  Tuck for speed' : 'Jump ahead  ·  Line up'
+  if (jump && (jump.lane === here.id || jump.lane === 'main')) {
+    const side = jump.width ? (jump.x > p.x + 2 ? '  ›' : jump.x < p.x - 2 ? '  ‹' : '') : ''
+    if (jump.kind === 'drop') return 'Cliff drop  ·  Commit' + side
+    return (jump.gap ? 'Gap jump  ·  Tuck for speed' : jump.width ? 'Side hit' : 'Jump ahead  ·  Line up') + side
+  }
+  if (level.inMoguls(p.x, d)) return 'Moguls  ·  Stand up, no tuck'
+  const b = level.bonus.find((b) => b.d - d > 0 && b.d - d < 45 && !run.hit.has(b))
+  if (b && (b.lane === here.id || b.lane === 'main'))
+    return (b.air ? 'Air bonus  ·  ' : 'Bonus gate  ·  ') + (b.x > p.x + 2 ? '›' : b.x < p.x - 2 ? '‹' : '↓')
   const branch = level.lanes.find((l) => l.id !== 'main' && l.from - d > 0 && l.from - d < 75)
   if (branch) {
     const dir = level.laneX(branch, branch.from + 25) - level.center(branch.from + 25)

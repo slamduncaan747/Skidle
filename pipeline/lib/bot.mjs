@@ -5,13 +5,15 @@
 // The steering follows tests/bot.mjs (the game's own track bot): pick a route
 // through the main lane and any branch lanes, pin it through one ring of each
 // gate, step around trees, and steer toward a point ahead. Skill adds the
-// human part: aim error at gates, a wandering hand, late tucks, nervous brakes
-// and the nerve to take shortcuts.
+// human part: aim error at gates, a wandering hand, late tucks, nervous brakes,
+// the nerve to take shortcuts and go for bonus gates, and stiff legs in moguls.
 import { Run } from '../../src/race/Run.mjs'
 import { seededRandom } from '../../src/daily/Daily.mjs'
 
 export const PERFECT = Object.freeze({
   daring: 0, // chance of taking each branch lane
+  greed: 0, // chance of going for each bonus gate
+  stiff: 0, // chance per mogul tick of tucking anyway
   bias: 0, // metres right of the lane centre when cruising
   aimError: 0, // metres of aim error at each gate, either way
   look: 7,
@@ -28,6 +30,8 @@ export function randomSkill(rand, level = rand()) {
   const sloppy = 1 - level
   return {
     daring: Math.min(0.9, 0.1 + level * 0.55 + rand() * 0.3),
+    greed: Math.min(0.9, level * 0.7 + rand() * 0.2),
+    stiff: sloppy * 0.6 * rand(),
     bias: (rand() - 0.5) * 5,
     aimError: 0.3 + sloppy * (1 + rand() * 4),
     look: 5 + rand() * 4,
@@ -41,7 +45,7 @@ export function randomSkill(rand, level = rand()) {
 }
 
 // Lateral target by downhill distance for one route through the track.
-export function routeLine(level, { take = [], bias = 0, aimError = 0, rand = Math.random } = {}) {
+export function routeLine(level, { take = [], bonus = [], bias = 0, aimError = 0, rand = Math.random } = {}) {
   const chosen = level.lanes.filter((l) => l.id === 'main' || take.includes(l.id))
   const laneFor = (d) => {
     let pick = chosen[0]
@@ -64,6 +68,13 @@ export function routeLine(level, { take = [], bias = 0, aimError = 0, rand = Mat
       g.rings.find((r) => r.lane === l.id) ??
       g.rings.reduce((a, b) => (Math.abs(a.x - c) < Math.abs(b.x - c) ? a : b))
     pins.push([d, ring.x + (rand() * 2 - 1) * aimError, 9])
+  }
+  for (const b of bonus) {
+    if (b.lane !== laneFor(b.d).id) continue
+    const x = b.x + (rand() * 2 - 1) * aimError * 0.6
+    // Air gates sit past a kicker: line up with it from well before the lip.
+    if (b.air) for (const k of [-30, -18, -8]) pins.push([b.d + k, x, 5])
+    pins.push([b.d, x, 5])
   }
   for (const t of level.trees) {
     const d = -t.z,
@@ -94,7 +105,8 @@ export function routeLine(level, { take = [], bias = 0, aimError = 0, rand = Mat
 export function skiBot(course, skill = PERFECT, seed = 1, maxTicks = 60 * 240) {
   const rand = seededRandom(seed)
   const take = course.lanes.slice(1).filter(() => rand() < skill.daring).map((l) => l.id)
-  const line = routeLine(course, { take, bias: skill.bias, aimError: skill.aimError, rand })
+  const bonus = (course.bonus || []).filter(() => rand() < skill.greed)
+  const line = routeLine(course, { take, bonus, bias: skill.bias, aimError: skill.aimError, rand })
   const run = new Run(course)
   let noise = 0,
     held = null,
@@ -114,10 +126,13 @@ export function skiBot(course, skill = PERFECT, seed = 1, maxTicks = 60 * 240) {
     const err = Math.atan2(line(d + look) + noise - p.x, look) - p.heading
     if (braking > 0) braking--
     else if (rand() < skill.brakeChance) braking = 20 + Math.floor(rand() * 40)
+    // Moguls punish a tuck; air bonus gates need the tuck released to pop.
+    const bumps = course.inMoguls?.(p.x, d) && rand() >= skill.stiff
+    const air = bonus.some((b) => b.air && b.d - d > 0 && b.d - d < 30)
     const keys = {
       left: err < -skill.deadband,
       right: err > skill.deadband,
-      tuck: braking === 0 && Math.abs(err) < skill.tuckTol,
+      tuck: braking === 0 && Math.abs(err) < skill.tuckTol && !bumps && !air,
       brake: braking > 0,
       hop: false,
     }

@@ -5,9 +5,10 @@ import { tracks } from '../tracks/Tracks.mjs'
 
 export const MAX_RUN_TICKS = 60 * 600
 
-// Integer milliseconds so totals compare exactly: frames are 1/60 s.
-export function runMs(frames, penalty = 0) {
-  return Math.round((frames * 50) / 3) + penalty * 1000
+// Integer milliseconds so totals compare exactly: frames are 1/60 s,
+// penalties add whole seconds and bonus gates take whole seconds off.
+export function runMs(frames, penalty = 0, bonus = 0) {
+  return Math.round((frames * 50) / 3) + (penalty - bonus) * 1000
 }
 
 // Re-simulate a run from its inputs. onTick sees the run after each tick.
@@ -26,7 +27,8 @@ export function summarizeRun(run) {
   return {
     frames: run.frames,
     penalty: run.penalty,
-    totalMs: runMs(run.frames, run.penalty),
+    bonus: run.bonus || 0,
+    totalMs: runMs(run.frames, run.penalty, run.bonus || 0),
     passed: run.passed,
     gateLog: run.gateLog.slice(),
     pumps: run.pumps,
@@ -38,7 +40,7 @@ export function summarizeRun(run) {
 }
 
 // Replays a submission and compares it with what the client reported.
-//   verified  identical frame count and penalties
+//   verified  identical frame count, penalties and bonuses
 //   drift     penalties match, finish within 3 ticks (floating-point
 //             differences between JS engines); the replayed time is canonical
 //   mismatch  anything else; kept for analysis, excluded from leaderboards
@@ -59,13 +61,11 @@ export function verifyRun(course, inputs, claim = {}) {
     return { status: 'rejected', reason: 'inputs continue past finish' }
   const result = summarizeRun(run)
   let status = 'mismatch'
-  if (claim.frames === result.frames && claim.penalty === result.penalty)
-    status = 'verified'
-  else if (
-    claim.penalty === result.penalty &&
-    Math.abs(claim.frames - result.frames) <= 3
-  )
-    status = 'drift'
+  // Older clients do not send bonus; their claim is checked without it.
+  const scored =
+    claim.penalty === result.penalty && (claim.bonus == null || claim.bonus === result.bonus)
+  if (scored && claim.frames === result.frames) status = 'verified'
+  else if (scored && Math.abs(claim.frames - result.frames) <= 3) status = 'drift'
   return { status, result }
 }
 

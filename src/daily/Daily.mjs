@@ -1,5 +1,4 @@
-import { dailyPick } from '../tracks/Daily.mjs'
-import { buildTrack } from '../tracks/Track.mjs'
+import { dailyTrack } from '../tracks/Daily.mjs'
 
 // The daily puzzle as the infrastructure sees it: a calendar date key
 // (YYYY-MM-DD, the player's local date) mapped onto the game's track rotation
@@ -68,15 +67,13 @@ export function seededRandom(seed) {
 // was skied on.
 export function dailyCourse(dateKey = localDateKey()) {
   const [y, m, d] = dateKey.split('-').map(Number)
-  const pick = dailyPick(new Date(y, m - 1, d))
-  const level = buildTrack(pick.def, pick.mirrored)
+  // The game's own daily level (with its record key and puzzle number).
+  const level = dailyTrack(new Date(y, m - 1, d))
   return Object.assign(level, {
-    courseId: pick.def.id + (pick.mirrored ? '/mirror' : '') + '@' + dateKey,
+    courseId: level.def.id + (level.mirrored ? '/mirror' : '') + '@' + dateKey,
     mode: 'daily',
     dateKey,
-    day: pick.number,
-    daily: pick.number,
-    recordKey: 'daily.' + pick.number,
-    title: GAME_NAME + ' #' + pick.number,
+    day: level.daily,
+    title: GAME_NAME + ' #' + level.daily,
   })
 }
