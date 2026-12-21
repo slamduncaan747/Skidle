@@ -156,6 +156,33 @@ test('riders can run into the rough beside a lane but not through the trees beyo
   assert.notEqual(level.limit(trees, d), trees)
 })
 
+test('nobody gets stuck on a wall: holding into it keeps you moving, steering away frees you', () => {
+  for (const def of tracks) {
+    const level = buildTrack(def)
+    for (const side of [-1, 1]) {
+      // Hold straight into the trees for three seconds.
+      const r = new Run(level)
+      const d = 300
+      Object.assign(r.player, { z: -d, x: level.center(d), speed: 25, heading: side * 1.1, velAngle: side * 1.1 })
+      r.player.y = level.getTerrainHeight(r.player.x, -d)
+      let pinned = 0
+      for (let i = 0; i < 180; i++) {
+        r.advance(side > 0 ? { right: true } : { left: true })
+        if (r.player.speed < 6.9 && r.player.grounded && !r.falls) pinned++
+      }
+      assert.equal(pinned, 0, def.id + ' crawls against the wall')
+      assert.ok(-r.player.z > d + 15, def.id + ' still travels downhill')
+      // Then steer back: within three seconds you are on the piste again.
+      let back = false
+      for (let i = 0; i < 180 && !back; i++) {
+        r.advance(side > 0 ? { left: true } : { right: true })
+        back = level.offPiste(r.player.x, -r.player.z) < 0.5 || r.falls > 0
+      }
+      assert.ok(back, def.id + ' steers back out of the rough')
+    }
+  }
+})
+
 test('groomed strips give a burst of speed', () => {
   const level = buildTrack(tracks.find((t) => t.boosts))
   const pad = level.pads[0]
@@ -192,9 +219,9 @@ test('the rough slows you like grass on a kart track, without stopping you', () 
   }
   const piste = ride(edge - 4),
     rough = ride(edge + 3)
-  assert.ok(rough.player.speed < 15, 'the rough bleeds speed: ' + rough.player.speed)
+  assert.ok(rough.player.speed < 22, 'the rough bleeds speed: ' + rough.player.speed)
   assert.ok(rough.player.speed > 8, 'but never stops you dead')
-  assert.ok(piste.player.speed > rough.player.speed + 12)
+  assert.ok(piste.player.speed > rough.player.speed + 6, piste.player.speed + ' vs ' + rough.player.speed)
   assert.equal(rough.scrapes, 1)
   assert.ok(!rough.player.walled, 'no wall in the rough')
 })

@@ -11,8 +11,9 @@ export const powderSurf = Object.freeze({
 const MAX_HEADING = (70 * Math.PI) / 180
 const MAX_SLIP = (35 * Math.PI) / 180 // ±35° strict clamp
 const ROUGH_START = 1.0 // metres past the piste edge where the rough bites
-const ROUGH_CAP = 9 // m/s the rough drags you toward (about 20 MPH)
-const ROUGH_DRAG = 2.6 // per second: how fast speed above the cap bleeds off
+const ROUGH_CAP = 13 // m/s the rough drags you toward (about 29 MPH)
+const ROUGH_DRAG = 1.8 // per second: how fast speed above the cap bleeds off
+const ROUGH_FLOOR = 7 // m/s: the rough slows you but never leaves you stuck
 
 export function createSkier(terrain) {
   return {
@@ -128,6 +129,7 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
     if (skier.offPiste) {
       const bite = Math.min(1, (rough - ROUGH_START) / 1.5)
       if (skier.speed > ROUGH_CAP) skier.speed -= (skier.speed - ROUGH_CAP) * ROUGH_DRAG * bite * dt
+      else skier.speed = Math.max(skier.speed, ROUGH_FLOOR)
     }
     const link = finishEdge(skier, steer, rotation, dt)
     if (link) {
@@ -185,10 +187,20 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
   if (bound !== skier.x) {
     clearEdges(skier)
     skier.x = bound
-    if (side * skier.heading > 0) skier.heading = 0
-    if (terrain.center && skier.grounded) {
-      skier.velAngle = -side * 0.18
-      skier.speed = Math.max(5, skier.speed - 0.75 * skier.speed * dt)
+    if (terrain.limit) {
+      // Glance off the trees: turned back toward the piste, keeping most of
+      // your speed, so a wall never pins you.
+      if (side * skier.heading > -0.25) skier.heading = -side * 0.25
+      if (skier.grounded) {
+        skier.velAngle = skier.heading
+        skier.speed = Math.max(ROUGH_FLOOR, skier.speed - 0.5 * skier.speed * dt)
+      }
+    } else {
+      if (side * skier.heading > 0) skier.heading = 0
+      if (terrain.center && skier.grounded) {
+        skier.velAngle = -side * 0.18
+        skier.speed = Math.max(5, skier.speed - 0.75 * skier.speed * dt)
+      }
     }
   }
 
