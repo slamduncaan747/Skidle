@@ -1,11 +1,11 @@
 # Opponents
 
-Computer-controlled skiers for Skiddle. They fill a daily leaderboard, can ski next to you as live rivals, and race each other for videos. Players get the plain game: everything here is reached from [admin.html](../../admin.html). They press the same five keys as a player and run on the unchanged game physics, so they move like people. They ride every level the game has: the gate-free daily tracks (curving lanes, walls, branch lanes, tree glades, rock gardens, kickers, cliff drops and gap jumps), Comet Pass, Sunridge and the gated Sprint.
+Computer-controlled skiers for Skiddle. They fill a daily leaderboard, can ski next to you as live rivals, and race each other for videos. Players start with the plain game and turn rivals on with the menu's **Rivals** button; the tools are on [admin.html](../../admin.html). They press the same five keys as a player and run on the unchanged game physics, so they move like people. They ride every level the game has: the gate-free daily tracks (curving lanes, walls, branch lanes, tree glades, rock gardens, kickers, cliff drops and gap jumps), Comet Pass, Sunridge and the gated Sprint.
 
 | Module | Use it for |
 | --- | --- |
-| `Rivals.mjs` | The in-game feature, off unless asked for: today's board on the menu, live rivals in each race, rank at the finish |
-| `Settings.mjs` | Whether this browser shows rivals, and where boards are cached. No DOM, so admin.html and tests share it. |
+| `Rivals.mjs` | The in-game feature, off until the player asks: today's board on the menu, live rivals and the AI in each race, rank at the finish |
+| `Settings.mjs` | Whether this browser shows rivals and the AI, the menu button's modes, and where boards are cached. No DOM, so admin.html and tests share it. |
 | `Personas.mjs` | Names, regions, outfits and riding styles derived from a skill value in [0, 1] |
 | `BotDriver.mjs` | A scripted human-like driver: reaction lag, key-tap rhythm, a wandering line, linked or skidded turns, tucks wherever the line runs straight enough, stands up in moguls, nervous braking, and the occasional late, tight, frozen or blown gate (or, on tracks without gates, a clipped tree or rock) |
 | `RacingLine.mjs` | The line a bot aims for: route choice, corridor, gate windows, jumps, trees and rocks, pads, bonus gates, then projected smoothing |
@@ -18,14 +18,15 @@ Computer-controlled skiers for Skiddle. They fill a daily leaderboard, can ski n
 
 ## In the game
 
-Rivals are off for players. They show only in a browser that turns them on in admin.html (**This browser**, stored as `skiddle.admin.rivals`) or for a visit with `?rivals=N` in the URL (the URL wins, so `?rivals=0` turns them off again). Off, `createRivals` returns a stub that does nothing, so the game is exactly as it would be without this folder.
+Rivals start off. The menu's **Rivals** button cycles **Solo → 3 skiers → 3 + AI → AI only**, and the choice is kept in this browser (`skiddle.admin.rivals` for the count, `skiddle.admin.rivalsAI` for the AI). admin.html's **This browser** sets any count from 0 to 6, and `?rivals=N&ai=1` in the URL overrides both for one visit (`?rivals=0&ai=0` turns them off again). With nothing on, the board is never built and nothing is drawn.
 
-`main.mjs` calls `createRivals(course, view)` once and then `rivals.menu(best)`, `rivals.start(best)`, `rivals.tick()` after each physics tick, and `rivals.finish(run, best)` for a line on the result card. `World.mjs` runs a list of draw hooks just before it renders (`view.hooks`), which is where the rivals are posed and their name tags placed. That is the whole footprint in game files.
+`main.mjs` calls `createRivals(course, view)` once and then `rivals.menu(best)`, `rivals.start(best)`, `rivals.tick()` after each physics tick, `rivals.finish(run, best)` for a line on the result card, and `rivals.setMode({ count, ai })` when the Rivals button is pressed. `World.mjs` runs a list of draw hooks just before it renders (`view.hooks`), which is where the rivals are posed and their name tags placed. That is the whole footprint in game files.
 
 - **The board.** Thirty skiers per course per day, each with up to three real attempts (best counts). The first time a course opens each day the board is simulated in 12 ms slices (about half a second in total for a daily track), then cached in `localStorage`. A cached board is checked by re-skiing its leader; if the physics or the bots have changed, it is rebuilt. Runs "happen" through the day (morning, lunch and evening peaks), so the board fills up; it always shows at least five.
 - **The rivals.** Three entries near your level: one just ahead of your best, one just behind and one from the top three (a spread around the middle if you have no best yet). Each skis next to you live, in its own outfit, with its own carve trail and spray. Because a board entry stores the seed of its best attempt, the live rival skis that exact run again, frame for frame: the times you race are the times on the board. Rivals hide when you overlap them, like the ghost.
+- **The AI.** "Glider", tagged AI, skis with the trained RL policy `rl/policies/allround.json` (fetched only when the AI is on). It races live on the same physics; its time is worked out once, headless, when the policy loads, so the result card can say whether you beat it. If the file can't be fetched (say, Skiddle.html opened from disk) the race goes on without it.
 - **Options.** Up to 6 rivals. The admin page's **Daily boards** tab shows any day's board without opening the game, and the same date and course always give the same board.
-- **Labelling.** Every board entry keeps `bot: true`. Players never see the board today. If rivals are ever turned on for players, deciding whether and how to tell them is a product decision; the data always records it.
+- **Labelling.** Every board entry keeps `bot: true`, and the AI is tagged AI on the hill and in the standings. Whether and how to label the board's skiers as computer players is still a product decision; the data always records it.
 
 ## How bots compare
 
