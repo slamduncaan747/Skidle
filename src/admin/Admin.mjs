@@ -20,6 +20,7 @@ import { makePersona } from '../opponents/Personas.mjs'
 import { checkPolicy, loadPolicy, LOCAL_POLICY_PREFIX } from '../opponents/PolicyDriver.mjs'
 import { OBS_VERSION } from '../opponents/Observation.mjs'
 import { RIVALS_SETTING_KEY, rivalsWanted, rivalsCacheKey } from '../opponents/Settings.mjs'
+import { renderPlayers, renderVideos } from './Studio.mjs'
 
 // ---- small helpers ------------------------------------------------------------
 let storage = null
@@ -166,6 +167,8 @@ function policiesChanged() {
 // ---- tabs ---------------------------------------------------------------------
 const TABS = [
   ['today', 'Today', renderToday],
+  ['videos', 'Videos', renderVideos],
+  ['players', 'Players', renderPlayers],
   ['board', 'Daily boards', renderBoard],
   ['bots', 'Bot lab', renderBots],
   ['rl', 'RL policies', renderPolicies],

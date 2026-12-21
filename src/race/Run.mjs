@@ -1,4 +1,5 @@
 import { createSkier, stepSkier } from '../player/SkiController.mjs'
+import { inputMask, recordInput } from './Inputs.mjs'
 
 export const tick = 1 / 60
 export class Run {
@@ -20,6 +21,10 @@ export class Run {
     this.hit = new Set()
     this.lanes = new Set()
     this.jumps = this.short = this.bonus = this.crashes = this.scrapes = 0
+    // Run-length [mask, count] pairs of every tick's keys, for replays.
+    this.input = []
+    // One entry per gate reached: true when cleared, false when missed.
+    this.gateLog = []
     this.sample()
   }
   get time() {
@@ -45,6 +50,7 @@ export class Run {
   }
   advance(keys) {
     if (this.done) return {}
+    recordInput(this.input, inputMask(keys))
     const p = this.player,
       c = this.course,
       oldX = p.x,
@@ -183,8 +189,10 @@ export class Run {
             : x >= gate.x - 0.8
       ) {
         this.passed++
+        this.gateLog.push(true)
         events.message = c.pads ? 'Arch cleared' : 'Clean gate'
       } else {
+        this.gateLog.push(false)
         this.penalty += 2
         events.message = 'Miss +2 s'
       }

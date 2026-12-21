@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Skiddle reel</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #ccedff;
+      color: #102d48;
+      font: 700 16px Arial, 'Liberation Sans', sans-serif;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+    canvas, #hud { position: fixed; inset: 0; width: 100%; height: 100%; }
+    #hud { pointer-events: none; }
+    .abs { position: absolute; }
+    .title {
+      font: italic 900 46px Arial, 'Liberation Sans', sans-serif;
+      letter-spacing: -0.03em;
+      -webkit-text-stroke: 0.6px;
+      text-shadow: 0 2px #ffffffd0;
+      line-height: 1;
+    }
+    .title span { color: #ff5425; }
+    .caps { text-transform: uppercase; letter-spacing: 0.14em; font-size: 11px; }
+    #brand { top: 104px; left: 0; right: 0; }
+    #brand .caps { margin-top: 8px; color: #163a5e; text-shadow: 0 1px #fff; }
+    .dark #brand .title, .dark #intro .title { color: #fff; text-shadow: 0 2px 6px #04102aa0; }
+    .dark #brand .caps { color: #d7e6ff; text-shadow: 0 1px 3px #04102a; }
+    #clock {
+      top: 186px; left: 50%; transform: translateX(-50%);
+      background: #102d48; color: #fff; border-radius: 14px;
+      padding: 6px 16px; font: italic 900 30px Arial, 'Liberation Sans', sans-serif;
+      box-shadow: 0 4px 14px #0825443a;
+    }
+    #podium { top: 246px; left: 18px; text-align: left; }
+    .row {
+      display: flex; align-items: center; gap: 8px;
+      background: #f4fbffe8; border-radius: 12px; padding: 5px 12px 5px 6px;
+      margin-bottom: 6px; font-size: 14px; box-shadow: 0 3px 10px #08254422;
+    }
+    .row b { margin-left: 6px; color: #ff5425; }
+    .medal {
+      width: 22px; height: 22px; border-radius: 50%;
+      display: grid; place-items: center; font-size: 12px; color: #102d48;
+      box-shadow: inset 0 -2px #0002;
+    }
+    .m1 { background: #ffc21a; } .m2 { background: #d9e2ec; } .m3 { background: #e08a4f; }
+    #ticker {
+      bottom: 214px; left: 50%; transform: translateX(-50%); color: #fff; white-space: nowrap;
+      background: #102d48d9; border-radius: 999px; padding: 6px 14px;
+    }
+    .gate, .tag {
+      transform: translate(-50%, -100%); white-space: nowrap;
+      border-radius: 8px; padding: 2px 7px; font-size: 11px; color: #fff;
+    }
+    .gate.red { background: #ff303ce6; }
+    .gate.blue { background: #1261fae6; }
+    .lane {
+      transform: translate(-50%, -100%); white-space: nowrap; border-radius: 8px;
+      padding: 3px 9px; font-size: 12px; color: #102d48; background: #ffc21ae6;
+    }
+    .tag { background: #102d48e6; display: flex; gap: 5px; align-items: center; font-size: 11px; }
+    .tag .medal { width: 15px; height: 15px; font-size: 9px; }
+    #intro { inset: 0; display: grid; place-content: center; gap: 6px; }
+    #intro .title { font-size: 54px; }
+    #go { font: italic 900 96px Arial, 'Liberation Sans', sans-serif; color: #ff5425;
+      -webkit-text-stroke: 2px #fff; }
+    #outro { inset: 0; display: grid; place-items: center; background: #09244366; }
+    #outro article {
+      background: #f4fbff; border-radius: 26px; width: 440px; padding: 26px 26px 22px;
+      box-shadow: 0 18px 50px #08254455;
+    }
+    #outro .title { font-size: 38px; margin: 6px 0 14px; }
+    #results .row { font-size: 17px; padding: 7px 14px 7px 8px; box-shadow: none; background: #fff; }
+    #results .row .alias { flex: 1; text-align: left; }
+    #results .row b { color: #102d48; }
+    #facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
+    #facts div { background: #e3f3ff; border-radius: 12px; padding: 8px 4px; font-size: 18px; }
+    #facts .caps { font-size: 9px; margin-bottom: 3px; color: #46698d; }
+    #cta {
+      background: #ff5425; color: #fff; border-radius: 12px; padding: 12px;
+      font-weight: 900; letter-spacing: 1.2px; box-shadow: 0 4px #c93a12;
+    }
+    #outro small { display: block; margin-top: 10px; color: #46698d; font-size: 12px; }
+    #synthetic {
+      top: 64px; left: 0; right: 0; color: #fff; background: #e11d48d0;
+      padding: 4px; font-size: 11px; letter-spacing: 0.2em;
+    }
+    [hidden] { display: none !important; }
+  </style>
+  <canvas id="sky"></canvas><canvas id="game"></canvas>
+  <div id="hud">
+    <div id="labels"></div>
+    <div id="brand" class="abs"><div class="title" id="brandTitle"></div><div class="caps" id="brandSub"></div></div>
+    <div id="clock" class="abs" hidden></div>
+    <div id="podium" class="abs"></div>
+    <div id="ticker" class="abs caps"></div>
+    <div id="intro" class="abs"><div class="title" id="introA"></div><div class="title" id="introB"></div><div id="go">GO</div></div>
+    <div id="outro" class="abs" hidden>
+      <article>
+        <div class="caps" id="outroSub"></div>
+        <div class="title" id="outroTitle"></div>
+        <div id="results"></div>
+        <div id="facts"></div>
+        <div id="cta"></div>
+        <small id="outroFoot"></small>
+      </article>
+    </div>
+    <div id="synthetic" class="abs caps" hidden>Rehearsal · synthetic players · do not post</div>
+  </div>
+  <script src="/vendor/three.min.js"></script>
+  <script type="module" src="./reel.mjs"></script>
+</html>

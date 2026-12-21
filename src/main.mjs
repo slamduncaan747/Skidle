@@ -1,8 +1,11 @@
 import { createEdgeAudio } from './view/EdgeAudio.mjs'
 import { cometPass } from './levels/Comet.mjs'
 import { sunridge } from './levels/Sunridge.mjs'
-import { dailyTrack, trackById } from './tracks/Daily.mjs'
+import { trackById } from './tracks/Daily.mjs'
 import { tracks, difficulty, medalFor, medalNames } from './tracks/Tracks.mjs'
+import { dailyCourse } from './daily/Daily.mjs'
+import { shareText } from './daily/Share.mjs'
+import { createTelemetry } from './net/Telemetry.mjs'
 import { Run, tick } from './race/Run.mjs'
 import { input } from './player/Input.mjs'
 import { world } from './view/World.mjs'
@@ -19,7 +22,8 @@ const [route = 'daily', trackId, flip] = location.hash
   .map((v) => v || undefined)
 const sprint = route === 'sprint',
   arcade = route === 'comet'
-const today = dailyTrack()
+// Today's track from the rotation, tagged with its date for the leaderboard.
+const today = dailyCourse()
 const course =
   route === 'track'
     ? trackById(trackId, flip === 'mirror') ?? today
@@ -29,6 +33,11 @@ const course =
         ? sunridge(sprint)
         : today
 const track = !!course.lanes
+// Only today's daily track is submitted, ranked and shared; practice routes
+// stay on the device.
+const ranked = course === today
+const telemetry = createTelemetry()
+let standing
 const key = 'skiddle.v3.surf.' + (course.recordKey ?? course.name)
 const target = arcade ? ' arches' : ' gates'
 $('dailyName').textContent = 'Today  ·  ' + today.name
@@ -102,6 +111,7 @@ function show(next) {
   last = performance.now()
 }
 function menu() {
+  abandon()
   show('menu')
   locker(false)
   run = new Run(course, best)
@@ -121,9 +131,33 @@ function menu() {
   view.follow.reset(run.player)
   view.draw(run, 0, true)
 }
+// Players restart a lot; where they bail out is worth knowing.
+function abandon() {
+  if (!ranked || state === 'menu' || !run.frames || run.done) return
+  telemetry.track('abandon', {
+    course: course.courseId,
+    frames: run.frames,
+    distance: Math.round(-run.player.z),
+    penalty: run.penalty,
+  })
+}
+function attempt() {
+  const name = 'skiddle.attempts.' + course.courseId
+  let n = 0
+  try {
+    n = +localStorage.getItem(name) || 0
+    localStorage.setItem(name, n + 1)
+  } catch {}
+  return n + 1
+}
 function start() {
+  abandon()
   run = new Run(course, best)
   rivals.start(best)
+  if (ranked) {
+    run.attempt = attempt()
+    telemetry.track('start', { course: course.courseId, attempt: run.attempt })
+  }
   until = 0
   acc = 0
   show('running')
@@ -135,6 +169,7 @@ function start() {
 function pause() {
   if (state !== 'running') return
   show('paused')
+  $('share').hidden = $('standing').hidden = true
   $('status').textContent = course.name.toUpperCase()
   $('result').textContent = 'Paused'
   $('details').textContent =
@@ -196,6 +231,18 @@ function finish() {
     ' s'
   const today = rivals.finish(run, best)
   if (today) $('details').innerText += '\n' + today
+  $('share').hidden = !ranked
+  $('standing').hidden = true
+  standing = null
+  if (!ranked) return
+  const finished = run
+  telemetry.submit(course, finished, finished.attempt).then((res) => {
+    if (!res?.rank || run !== finished || state !== 'finished') return
+    standing = res
+    $('standing').hidden = false
+    $('standing').textContent =
+      telemetry.alias + '  ·  #' + res.rank + ' of ' + res.players.toLocaleString('en-US') + ' today'
+  })
 }
 function hud() {
   const p = run.player,
@@ -330,6 +377,19 @@ createLocker($('locker'), loadout, (next) => {
   view.draw(run, 0, true)
 })
 $('rider').onclick = () => locker($('locker').hidden)
+$('share').onclick = async () => {
+  const url = location.protocol.startsWith('http') ? location.origin + location.pathname : ''
+  const text = shareText(course, run, standing, url)
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text })
+    else {
+      await navigator.clipboard.writeText(text)
+      $('share').textContent = 'Copied'
+      setTimeout(() => ($('share').textContent = 'Share'), 1500)
+    }
+    telemetry.track('share', { course: course.courseId })
+  } catch {}
+}
 $('home').onclick = menu
 $('pause').onclick = pause
 $('retry').onclick = $('start').onclick = start
@@ -342,5 +402,6 @@ window.onresize = () => {
   view.resize()
   view.draw(run, run.done ? 1 : acc / tick, state === 'menu')
 }
+telemetry.session()
 menu()
 requestAnimationFrame(frame)

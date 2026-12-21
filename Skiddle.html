@@ -266,6 +266,11 @@ article button {
 article .go {
   margin: 0 0 12px;
 }
+#standing {
+  font-weight: 700;
+  color: #ff5425;
+  margin-top: -6px;
+}
 @media (pointer: coarse), (max-width: 760px) {
   footer {
     display: none;
@@ -753,8 +758,9 @@ em {
       <div class="label" id="status"></div>
       <h2 id="result"></h2>
       <p id="details"></p>
+      <p id="standing" hidden></p>
       <button class="go" id="resume">Resume</button><button id="retry">Restart</button
-      ><button id="home">Courses</button>
+      ><button id="home">Courses</button><button id="share" hidden>Share</button>
     </article>
   </aside>
   <button id="sound" aria-label="Sound" aria-pressed="true">
@@ -2340,6 +2346,192 @@ function trackById(id, mirrored = false) {
 }
 
 
+
+
+// The daily puzzle as the infrastructure sees it: a calendar date key
+// (YYYY-MM-DD, the player's local date) mapped onto the game's track rotation
+// in tracks/Daily.mjs. Days roll over at local midnight, like Wordle, so the
+// same date always gives every player the same course and puzzle number.
+const GAME_NAME = 'Skiddle'
+// Puzzle #1. Must match FIRST_DAY in tracks/Daily.mjs (a test checks it).
+const LAUNCH_DATE = '2026-12-20'
+const DAY_MS = 86400000
+
+function localDateKey(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0')
+  return (
+    date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+  )
+}
+
+function dateKeyMs(dateKey) {
+  const [y, m, d] = dateKey.split('-').map(Number)
+  return Date.UTC(y, m - 1, d)
+}
+
+function isDateKey(value) {
+  return (
+    typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    new Date(dateKeyMs(value)).toISOString().slice(0, 10) === value
+  )
+}
+
+function puzzleNumber(dateKey) {
+  return Math.round((dateKeyMs(dateKey) - dateKeyMs(LAUNCH_DATE)) / DAY_MS) + 1
+}
+
+function dateKeyForPuzzle(day) {
+  return new Date(dateKeyMs(LAUNCH_DATE) + (day - 1) * DAY_MS)
+    .toISOString()
+    .slice(0, 10)
+}
+
+// FNV-1a, shared by aliases, colours and fingerprints.
+function hashText(text) {
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i)
+    h = Math.imul(h, 0x01000193) >>> 0
+  }
+  return h
+}
+
+// Mulberry32: small, fast and identical on every JS engine.
+function dailyRandom(seed) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+// Today's level from the track rotation, tagged with what the server, the
+// leaderboard and the video pipeline need. courseId names the exact layout
+// (track, mirror, date), so a run can only be submitted for the course it
+// was skied on.
+function dailyCourse(dateKey = localDateKey()) {
+  const [y, m, d] = dateKey.split('-').map(Number)
+  // The game's own daily level (with its record key and puzzle number).
+  const level = dailyTrack(new Date(y, m - 1, d))
+  return Object.assign(level, {
+    courseId: level.def.id + (level.mirrored ? '/mirror' : '') + '@' + dateKey,
+    mode: 'daily',
+    dateKey,
+    day: level.daily,
+    title: GAME_NAME + ' #' + level.daily,
+  })
+}
+
+
+
+
+// Spoiler-free result text for pasting into chats and stories:
+//   Skiddle #12 · Fox Run ⛷️ 47.32 s
+//   🌲🪨           (one per tree or rock hit; ✨ No crashes when clean)
+//   Shortcuts 1/2 · ⭐2 · #14 of 1,203
+// Tracks with gates get a 🟩/🟥 row per gate instead.
+function shareText(course, run, standing, url) {
+  const gates = run.gateLog.map((clean) => (clean ? '🟩' : '🟥')).join('')
+  const obstacles = [...run.hit].filter((t) => t.kind === 'tree' || t.kind === 'rock')
+  const crashes = obstacles.length
+    ? obstacles.slice(0, 8).map((t) => (t.kind === 'rock' ? '🪨' : '🌲')).join('')
+    : '✨ No crashes'
+  const extras = []
+  const branches = course.lanes ? course.lanes.length - 1 : 0
+  if (branches) extras.push('Shortcuts ' + run.lanes.size + '/' + branches)
+  else if (course.rollers.length) extras.push('Pumps ' + run.pumps + '/' + course.rollers.length)
+  if (run.bonus) extras.push('⭐' + run.bonus)
+  if (gates && run.crashes) extras.push('🌲'.repeat(Math.min(3, run.crashes)))
+  if (standing?.rank)
+    extras.push('#' + standing.rank + ' of ' + standing.players.toLocaleString('en-US'))
+  return [
+    GAME_NAME + ' #' + course.day + ' · ' + course.name + ' ⛷️ ' + run.total.toFixed(2) + ' s',
+    course.gates.length ? gates : crashes,
+    extras.join(' · '),
+    url,
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+
+// A run is fully described by the keys held on each 60 Hz tick, because
+// stepSkier is deterministic. Runs are stored as run-length encoded bitmasks:
+// one letter for the mask (A-Z then a-f covers 0..31) followed by a decimal
+// repeat count, e.g. "E120A3C45". A 70 s human run is typically 1-3 KB.
+
+const INPUT_BITS = ['left', 'right', 'tuck', 'brake', 'hop']
+const MASK_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef'
+
+function inputMask(keys) {
+  let mask = 0
+  for (let i = 0; i < INPUT_BITS.length; i++)
+    if (keys[INPUT_BITS[i]]) mask |= 1 << i
+  return mask
+}
+
+function maskKeys(mask) {
+  const keys = {}
+  for (let i = 0; i < INPUT_BITS.length; i++)
+    keys[INPUT_BITS[i]] = (mask & (1 << i)) !== 0
+  return keys
+}
+
+// Append one tick to a run-length list of [mask, count] pairs.
+function recordInput(pairs, mask) {
+  const last = pairs[pairs.length - 1]
+  if (last && last[0] === mask) last[1]++
+  else pairs.push([mask, 1])
+}
+
+function encodeInputs(pairs) {
+  let out = ''
+  for (const [mask, count] of pairs) out += MASK_LETTERS[mask] + count
+  return out
+}
+
+function decodeInputs(text) {
+  if (typeof text !== 'string' || !/^([A-Za-f]\d+)*$/.test(text))
+    throw new Error('Malformed input stream')
+  const pairs = []
+  for (const [, letter, count] of text.matchAll(/([A-Za-f])(\d+)/g))
+    pairs.push([MASK_LETTERS.indexOf(letter), Number(count)])
+  return pairs
+}
+
+function inputTicks(pairs) {
+  let n = 0
+  for (const [, count] of pairs) n += count
+  return n
+}
+
+// Walk an encoded stream one tick at a time without expanding it.
+function inputCursor(text) {
+  const pairs = typeof text === 'string' ? decodeInputs(text) : text
+  let i = 0,
+    used = 0
+  const cache = new Map()
+  return {
+    next() {
+      while (i < pairs.length && used >= pairs[i][1]) {
+        i++
+        used = 0
+      }
+      if (i >= pairs.length) return null
+      used++
+      const mask = pairs[i][0]
+      if (!cache.has(mask)) cache.set(mask, maskKeys(mask))
+      // Fresh copy so callers may not mutate the shared cached object.
+      return { ...cache.get(mask) }
+    },
+  }
+}
+
+
 // Steering is digital. Use the time spent turning and the distance the skis
 // actually rotate to distinguish small corrections from loaded edges.
 const releaseMin = 0.05
@@ -2650,6 +2842,7 @@ function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
 
 
 
+
 const tick = 1 / 60
 class Run {
   constructor(course, best) {
@@ -2670,6 +2863,10 @@ class Run {
     this.hit = new Set()
     this.lanes = new Set()
     this.jumps = this.short = this.bonus = this.crashes = this.scrapes = 0
+    // Run-length [mask, count] pairs of every tick's keys, for replays.
+    this.input = []
+    // One entry per gate reached: true when cleared, false when missed.
+    this.gateLog = []
     this.sample()
   }
   get time() {
@@ -2695,6 +2892,7 @@ class Run {
   }
   advance(keys) {
     if (this.done) return {}
+    recordInput(this.input, inputMask(keys))
     const p = this.player,
       c = this.course,
       oldX = p.x,
@@ -2833,8 +3031,10 @@ class Run {
             : x >= gate.x - 0.8
       ) {
         this.passed++
+        this.gateLog.push(true)
         events.message = c.pads ? 'Arch cleared' : 'Clean gate'
       } else {
+        this.gateLog.push(false)
         this.penalty += 2
         events.message = 'Miss +2 s'
       }
@@ -2855,6 +3055,285 @@ class Run {
         }
     }
     return events
+  }
+}
+
+
+
+
+
+
+
+const MAX_RUN_TICKS = 60 * 600
+
+// Integer milliseconds so totals compare exactly: frames are 1/60 s,
+// penalties add whole seconds and bonus gates take whole seconds off.
+function runMs(frames, penalty = 0, bonus = 0) {
+  return Math.round((frames * 50) / 3) + (penalty - bonus) * 1000
+}
+
+// Re-simulate a run from its inputs. onTick sees the run after each tick.
+function replayRun(course, inputs, onTick) {
+  const run = new Run(course)
+  const cursor = inputCursor(inputs)
+  let keys
+  while (!run.done && (keys = cursor.next())) {
+    const events = run.advance(keys)
+    if (onTick) onTick(run, events)
+  }
+  return run
+}
+
+function summarizeRun(run) {
+  return {
+    frames: run.frames,
+    penalty: run.penalty,
+    bonus: run.bonus || 0,
+    totalMs: runMs(run.frames, run.penalty, run.bonus || 0),
+    passed: run.passed,
+    gateLog: run.gateLog.slice(),
+    pumps: run.pumps,
+    // Tree and rock hits (stored as grazes), and new contacts with the side wall.
+    grazes: run.crashes,
+    scrapes: run.scrapes,
+    peakMph: Math.round(run.peak),
+    lanes: [...(run.lanes || [])],
+    splitsMs: run.splits.map((s) => Math.round(s * 1000)),
+  }
+}
+
+// Replays a submission and compares it with what the client reported.
+//   verified  identical frame count, penalties and bonuses
+//   drift     penalties match, finish within 3 ticks (floating-point
+//             differences between JS engines); the replayed time is canonical
+//   mismatch  anything else; kept for analysis, excluded from leaderboards
+//   rejected  malformed, too long, or never reaches the finish
+function verifyRun(course, inputs, claim = {}) {
+  let pairs
+  try {
+    pairs = decodeInputs(inputs)
+  } catch {
+    return { status: 'rejected', reason: 'malformed inputs' }
+  }
+  const ticks = inputTicks(pairs)
+  if (!ticks) return { status: 'rejected', reason: 'empty inputs' }
+  if (ticks > MAX_RUN_TICKS) return { status: 'rejected', reason: 'too long' }
+  const run = replayRun(course, pairs)
+  if (!run.done) return { status: 'rejected', reason: 'did not finish' }
+  if (run.frames !== ticks)
+    return { status: 'rejected', reason: 'inputs continue past finish' }
+  const result = summarizeRun(run)
+  let status = 'mismatch'
+  // Older clients do not send bonus; their claim is checked without it.
+  const scored =
+    claim.penalty === result.penalty && (claim.bonus == null || claim.bonus === result.bonus)
+  if (scored && claim.frames === result.frames) status = 'verified'
+  else if (scored && Math.abs(claim.frames - result.frames) <= 3) status = 'drift'
+  return { status, result }
+}
+
+let fingerprint
+// A short hash of the simulation and track code. It changes whenever physics,
+// terrain or a track's layout change, so the server can tell a
+// stale cached client from a cheat, and the video pipeline can refuse to
+// replay runs recorded with different rules. Values are rounded to 10
+// significant digits so last-bit differences between engines do not count.
+function simFingerprint() {
+  if (fingerprint) return fingerprint
+  // Physics on the launch-day course plus the data of every track in the
+  // rotation, so the hash only moves when code or tracks change, never
+  // because the date did.
+  const run = new Run(dailyCourse(LAUNCH_DATE))
+  for (let i = 0; i < 6000 && !run.done; i++) {
+    const phase = Math.floor(i / 37) % 6
+    run.advance({
+      left: phase === 1 || phase === 4,
+      right: phase === 2 || phase === 5,
+      tuck: phase === 0 || phase === 3,
+      brake: i % 500 === 250,
+      hop: i % 700 === 350,
+    })
+  }
+  const p = run.player
+  const state = [run.frames, run.penalty, run.passed, run.pumps, run.crashes, run.scrapes]
+    .concat([p.x, p.y, p.z, p.speed, p.heading].map((v) => v.toPrecision(10)))
+    .concat(JSON.stringify(tracks))
+    .join('|')
+  return (fingerprint = hashText(state).toString(16).padStart(8, '0'))
+}
+
+
+
+
+// Every player gets a stable, friendly handle derived from their anonymous id.
+// Handles are safe to show in public videos without moderation.
+const ALIAS_ADJECTIVES = [
+  'Swift', 'Bold', 'Frosty', 'Sunny', 'Brave', 'Nimble', 'Lucky', 'Breezy',
+  'Snowy', 'Zippy', 'Daring', 'Plucky', 'Mellow', 'Sparky', 'Rapid', 'Chilly',
+  'Gentle', 'Wild', 'Clever', 'Jolly', 'Quiet', 'Peppy', 'Steady', 'Merry',
+  'Polar', 'Golden', 'Silver', 'Crimson', 'Azure', 'Misty', 'Alpine', 'Glacial',
+  'Powder', 'Velvet', 'Comet', 'Thunder', 'Lunar', 'Solar', 'Cosmic', 'Turbo',
+]
+const ALIAS_ANIMALS = [
+  'Marmot', 'Ibex', 'Chamois', 'Lynx', 'Ermine', 'Hare', 'Fox', 'Owl', 'Raven',
+  'Eagle', 'Falcon', 'Pika', 'Yak', 'Moose', 'Elk', 'Badger', 'Otter', 'Wolf',
+  'Bear', 'Puffin', 'Penguin', 'Seal', 'Walrus', 'Husky', 'Goat', 'Llama',
+  'Alpaca', 'Bison', 'Caribou', 'Ptarmigan', 'Wren', 'Kestrel', 'Beaver',
+  'Squirrel', 'Chipmunk', 'Stoat', 'Lemming', 'Snowcat', 'Yeti', 'Sasquatch',
+]
+
+function playerAlias(playerId) {
+  const h = hashText(String(playerId))
+  return (
+    ALIAS_ADJECTIVES[h % ALIAS_ADJECTIVES.length] +
+    ' ' +
+    ALIAS_ANIMALS[Math.floor(h / ALIAS_ADJECTIVES.length) % ALIAS_ANIMALS.length]
+  )
+}
+
+
+
+
+
+
+
+// Anonymous play tracking. No accounts and no personal data: a random player
+// id in local storage, first-touch attribution (utm_source / ref / referrer
+// host) and coarse device info. Finished runs are sent with their inputs so
+// the server can verify them and the daily video can replay them.
+// Set window.SKIDDLE_API before main.mjs loads to point at another host, or to
+// null to turn tracking off. Without http(s) (file://) it is off.
+function createTelemetry() {
+  const api =
+    window.SKIDDLE_API !== undefined
+      ? window.SKIDDLE_API
+      : location.protocol.startsWith('http')
+        ? '/api'
+        : null
+  const storage = {
+    get(name) {
+      try {
+        return JSON.parse(localStorage.getItem('skiddle.' + name))
+      } catch {
+        return null
+      }
+    },
+    set(name, value) {
+      try {
+        localStorage.setItem('skiddle.' + name, JSON.stringify(value))
+      } catch {}
+    },
+  }
+  let playerId = storage.get('player')
+  if (!/^[0-9a-f-]{36}$/.test(playerId || '')) {
+    // randomUUID needs a secure context; plain-http LAN testing falls back.
+    const hex = [...crypto.getRandomValues(new Uint8Array(16))].map((b) =>
+      b.toString(16).padStart(2, '0'),
+    )
+    hex[6] = '4' + hex[6][1]
+    hex[8] = ((parseInt(hex[8], 16) & 0x3f) | 0x80).toString(16)
+    playerId = crypto.randomUUID
+      ? crypto.randomUUID()
+      : [0, 4, 6, 8, 10].map((i, k, a) => hex.slice(i, a[k + 1]).join('')).join('-')
+    storage.set('player', playerId)
+  }
+  let origin = storage.get('origin')
+  if (!origin) {
+    const params = new URLSearchParams(location.search)
+    let referrer = ''
+    try {
+      referrer = document.referrer ? new URL(document.referrer).hostname : ''
+    } catch {}
+    origin = {
+      source: (params.get('utm_source') || params.get('ref') || referrer || 'direct').slice(0, 60),
+      medium: (params.get('utm_medium') || '').slice(0, 60),
+      campaign: (params.get('utm_campaign') || '').slice(0, 60),
+      referrer: referrer.slice(0, 120),
+      firstSeen: localDateKey(),
+    }
+    storage.set('origin', origin)
+  }
+  const client = {
+    device: matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard',
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+    w: innerWidth,
+    h: innerHeight,
+    ua: navigator.userAgent.slice(0, 200),
+  }
+  let queue = []
+  function post(path, body) {
+    return fetch(api + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      keepalive: true,
+    }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+  }
+  function flush() {
+    if (!api || !queue.length) return
+    const body = JSON.stringify({ playerId, events: queue.splice(0, 50) })
+    if (!navigator.sendBeacon?.(api + '/events', body))
+      fetch(api + '/events', { method: 'POST', body, keepalive: true }).catch(() => {})
+  }
+  // Runs that failed to send are retried on the next visit for two days.
+  function retryOutbox() {
+    const pending = storage.get('outbox') || []
+    storage.set('outbox', [])
+    for (const item of pending)
+      if (Date.now() - item.sentAt < 2 * 864e5) send(item)
+  }
+  function send(payload) {
+    return post('/runs', payload).catch((err) => {
+      // 4xx means the server read and refused it: do not retry.
+      if (!(err >= 400 && err < 500)) {
+        const pending = storage.get('outbox') || []
+        storage.set('outbox', pending.concat(payload).slice(-10))
+      }
+      return null
+    })
+  }
+  addEventListener('pagehide', flush)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flush()
+  })
+  if (api) setTimeout(retryOutbox, 3000)
+  return {
+    playerId,
+    alias: playerAlias(playerId),
+    enabled: !!api,
+    track(kind, data = {}) {
+      if (!api) return
+      queue.push({ kind, at: Date.now(), dateKey: localDateKey(), ...data })
+      if (queue.length >= 20) flush()
+    },
+    session() {
+      this.track('session', { origin, client })
+    },
+    // Resolves to { status, rank, players, bestMs } or null when offline.
+    submit(course, run, attempt) {
+      if (!api) return Promise.resolve(null)
+      return send({
+        v: 1,
+        playerId,
+        dateKey: course.dateKey,
+        day: course.day,
+        mode: course.mode,
+        course: course.courseId,
+        fingerprint: simFingerprint(),
+        attempt,
+        claim: {
+          frames: run.frames,
+          penalty: run.penalty,
+          bonus: run.bonus,
+          passed: run.passed,
+          pumps: run.pumps,
+        },
+        inputs: encodeInputs(run.input),
+        client,
+        origin,
+        sentAt: Date.now(),
+      })
+    },
   }
 }
 
@@ -7260,6 +7739,9 @@ function createRivals(course, view, options = {}) {
 
 
 
+
+
+
 const $ = (id) => document.getElementById(id)
 const edgeAudio = createEdgeAudio($('sound'))
 // #daily (default), #comet, #full, #sprint, or #track/<id>[/mirror] to practise.
@@ -7269,7 +7751,8 @@ const [route = 'daily', trackId, flip] = location.hash
   .map((v) => v || undefined)
 const sprint = route === 'sprint',
   arcade = route === 'comet'
-const today = dailyTrack()
+// Today's track from the rotation, tagged with its date for the leaderboard.
+const today = dailyCourse()
 const course =
   route === 'track'
     ? trackById(trackId, flip === 'mirror') ?? today
@@ -7279,6 +7762,11 @@ const course =
         ? sunridge(sprint)
         : today
 const track = !!course.lanes
+// Only today's daily track is submitted, ranked and shared; practice routes
+// stay on the device.
+const ranked = course === today
+const telemetry = createTelemetry()
+let standing
 const key = 'skiddle.v3.surf.' + (course.recordKey ?? course.name)
 const target = arcade ? ' arches' : ' gates'
 $('dailyName').textContent = 'Today  ·  ' + today.name
@@ -7352,6 +7840,7 @@ function show(next) {
   last = performance.now()
 }
 function menu() {
+  abandon()
   show('menu')
   locker(false)
   run = new Run(course, best)
@@ -7371,9 +7860,33 @@ function menu() {
   view.follow.reset(run.player)
   view.draw(run, 0, true)
 }
+// Players restart a lot; where they bail out is worth knowing.
+function abandon() {
+  if (!ranked || state === 'menu' || !run.frames || run.done) return
+  telemetry.track('abandon', {
+    course: course.courseId,
+    frames: run.frames,
+    distance: Math.round(-run.player.z),
+    penalty: run.penalty,
+  })
+}
+function attempt() {
+  const name = 'skiddle.attempts.' + course.courseId
+  let n = 0
+  try {
+    n = +localStorage.getItem(name) || 0
+    localStorage.setItem(name, n + 1)
+  } catch {}
+  return n + 1
+}
 function start() {
+  abandon()
   run = new Run(course, best)
   rivals.start(best)
+  if (ranked) {
+    run.attempt = attempt()
+    telemetry.track('start', { course: course.courseId, attempt: run.attempt })
+  }
   until = 0
   acc = 0
   show('running')
@@ -7385,6 +7898,7 @@ function start() {
 function pause() {
   if (state !== 'running') return
   show('paused')
+  $('share').hidden = $('standing').hidden = true
   $('status').textContent = course.name.toUpperCase()
   $('result').textContent = 'Paused'
   $('details').textContent =
@@ -7446,6 +7960,18 @@ function finish() {
     ' s'
   const today = rivals.finish(run, best)
   if (today) $('details').innerText += '\n' + today
+  $('share').hidden = !ranked
+  $('standing').hidden = true
+  standing = null
+  if (!ranked) return
+  const finished = run
+  telemetry.submit(course, finished, finished.attempt).then((res) => {
+    if (!res?.rank || run !== finished || state !== 'finished') return
+    standing = res
+    $('standing').hidden = false
+    $('standing').textContent =
+      telemetry.alias + '  ·  #' + res.rank + ' of ' + res.players.toLocaleString('en-US') + ' today'
+  })
 }
 function hud() {
   const p = run.player,
@@ -7580,6 +8106,19 @@ createLocker($('locker'), loadout, (next) => {
   view.draw(run, 0, true)
 })
 $('rider').onclick = () => locker($('locker').hidden)
+$('share').onclick = async () => {
+  const url = location.protocol.startsWith('http') ? location.origin + location.pathname : ''
+  const text = shareText(course, run, standing, url)
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text })
+    else {
+      await navigator.clipboard.writeText(text)
+      $('share').textContent = 'Copied'
+      setTimeout(() => ($('share').textContent = 'Share'), 1500)
+    }
+    telemetry.track('share', { course: course.courseId })
+  } catch {}
+}
 $('home').onclick = menu
 $('pause').onclick = pause
 $('retry').onclick = $('start').onclick = start
@@ -7592,6 +8131,7 @@ window.onresize = () => {
   view.resize()
   view.draw(run, run.done ? 1 : acc / tick, state === 'menu')
 }
+telemetry.session()
 menu()
 requestAnimationFrame(frame)
 
