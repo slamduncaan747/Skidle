@@ -121,11 +121,14 @@ export function world(course, loadout) {
     shadow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal)
     shadow.rotateZ(-0.68)
     if (intro) {
-      camera.position.set(p.x, p.y + 3.5, p.z + (innerHeight < 730 ? 8.4 : 7.3))
-      camera.rotation.set(innerHeight < 730 ? -0.316 : -0.292, 0, 0)
+      // cues.orbit (seconds) sways the menu camera slowly round the rider.
+      const o = cues.orbit ?? 0,
+        sway = Math.sin(o * 0.21)
+      camera.position.set(p.x + sway * 1.8, p.y + 3.5 + Math.sin(o * 0.13) * 0.25, p.z + (innerHeight < 730 ? 8.4 : 7.3))
+      camera.rotation.set(innerHeight < 730 ? -0.316 : -0.292, sway * 0.2, 0, 'YXZ')
     } else {
       camera.position.set(p.cameraX, p.cameraY, p.cameraZ)
-      camera.rotation.set(racePitch, 0, 0)
+      camera.rotation.set(racePitch, 0, 0, 'XYZ')
     }
     cull(-p.z, range)
     weather.update(camera, dt)

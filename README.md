@@ -23,9 +23,10 @@ Serve the repository root (`python3 -m http.server 8000`) and open [localhost:80
 
 - [Main](src/main.mjs) is the whole player experience: the menu with the day's three tracks, the race, the result card and sharing. [index.html](index.html) and [style.css](style.css) are its page.
 - [Tracks](src/tracks) holds the tracks as plain data, the builder that turns one into a level, and [Daily](src/tracks/Daily.mjs), which picks each day's easy, medium and hard track. Day 1 is 20 December 2026.
+- [Percentile](src/daily/Percentile.mjs) says how a finish compares with the day's field. Until there are enough real runs it uses a modelled field anchored to each track's medals; pass real times to switch.
 - [Daily](src/daily/Daily.mjs) gives each course a date key and id for the server. Each tier has its own board; a run's `mode` is its tier.
 - [Run](src/race/Run.mjs) steps the race at 60 Hz. [Ski controller](src/player/SkiController.mjs) and [Edges](src/player/Edges.mjs) are the physics. Finished runs record their inputs, and the server replays them ([Replay](src/race/Replay.mjs)) before they count.
-- [View](src/view) draws the race; [gfx](src/gfx) draws every level's scenery from data (see [level art](#level-art)). [Character](src/character) builds the skier you dress with the Skier button.
+- [View](src/view) draws the race; [gfx](src/gfx) draws every level's scenery from data (see [level art](#level-art)). [Character](src/character) builds the skier.
 - [Opponents](src/opponents) has the AI rival, the bots and the policy runner. [rl/](rl/README.md) is the reinforcement-learning gym and training code.
 - [api](api), [server](server), [supabase](supabase) and [pipeline](pipeline) are the run API, the database and the daily video. See [Infrastructure](docs/INFRASTRUCTURE.md).
 - [admin.html](admin.html) is the unlisted admin console (schedule, player data, videos, bots and RL tools). [arena.html](arena.html) is a spectator mode for recording races.

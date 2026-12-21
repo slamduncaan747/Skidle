@@ -9,19 +9,19 @@
   <canvas id="sky"></canvas
   ><canvas id="game"></canvas>
   <main id="menu">
+    <div class="veil"></div>
     <header>
-      <div class="label">DAILY SKI RACE</div>
-      <h1>SKIDDLE<span>.</span></h1>
-      <div class="label" id="day"></div>
+      <div class="kicker">THE DAILY SKI RACE</div>
+      <h1 aria-label="Skiddle"><span>S</span><span>K</span><span>I</span><span>D</span><span>D</span><span>L</span><span>E</span><em>.</em></h1>
+      <div class="tag">Three new runs every day. Same snow for everyone.</div>
+      <div class="chip" id="day"></div>
     </header>
     <section>
       <div id="tiers"></div>
-      <div id="locker" hidden></div>
       <p id="about"></p>
       <div id="launch">
-        <button id="rider" aria-pressed="false">Skier</button
-        ><button id="ai" aria-pressed="false"><small>Race the AI</small><b>Off</b></button
-        ><button class="go" id="start">Race <b>→</b></button>
+        <button id="ai" aria-pressed="false"><small>Race the AI</small><b>Off</b></button
+        ><button class="go" id="start">Drop in <b>→</b></button>
       </div>
     </section>
     <footer id="help">
@@ -56,6 +56,11 @@
       <div class="label" id="status"></div>
       <h2 id="result"></h2>
       <p id="details"></p>
+      <div id="field" hidden>
+        <div class="pct"><span>Faster than</span><strong id="pct"></strong><span id="pct-label"></span></div>
+        <svg id="curve" viewBox="0 0 300 60" preserveAspectRatio="none"></svg>
+        <div class="axis"><span>Faster</span><span>Slower</span></div>
+      </div>
       <p id="standing" hidden></p>
       <button class="go" id="resume">Resume</button
       ><button class="go" id="next-tier" hidden></button>
