@@ -24,7 +24,7 @@ import {
 import { dailyTrack } from '../src/tracks/Daily.mjs'
 import { tracks } from '../src/tracks/Tracks.mjs'
 import { PERFECT, randomSkill, skiBot } from '../pipeline/lib/bot.mjs'
-import { seededRandom } from '../src/daily/Daily.mjs'
+import { dailyRandom } from '../src/daily/Daily.mjs'
 
 test('input masks and run-length encoding round trip', () => {
   const keys = { left: true, right: false, tuck: true, brake: false, hop: true }
@@ -47,7 +47,7 @@ test('input masks and run-length encoding round trip', () => {
 test('a recorded run replays to the identical result', () => {
   const course = dailyCourse('2026-12-21')
   assert.ok(course.lanes.length > 1, 'a track with a shortcut')
-  const live = skiBot(course, randomSkill(seededRandom(9), 0.4), 9)
+  const live = skiBot(course, randomSkill(dailyRandom(9), 0.4), 9)
   assert.ok(live.done)
   const replay = replayRun(course, encodeInputs(live.input))
   assert.deepEqual(summarizeRun(replay), summarizeRun(live))
@@ -114,16 +114,20 @@ test('date keys give the same course and number as the game', () => {
   assert.equal(mirror.courseId, tracks[0].id + '/mirror@' + mirror.dateKey)
 })
 
-test('every daily course can be skied clean by the bot', () => {
+test('an ace finishes every daily course both ways, and its run verifies', () => {
   for (let day = 1; day <= tracks.length * 2; day++) {
-    const run = skiBot(dailyCourse(dateKeyForPuzzle(day)), PERFECT, day)
-    assert.ok(run.done, 'day ' + day)
-    assert.equal(run.penalty, 0, 'day ' + day)
+    const course = dailyCourse(dateKeyForPuzzle(day))
+    const run = skiBot(course, PERFECT, day)
+    assert.ok(run.done, course.courseId)
+    assert.equal(run.penalty, 0, course.courseId)
+    assert.ok(run.crashes <= 2, course.courseId + ' crashes ' + run.crashes)
+    const claim = { frames: run.frames, penalty: run.penalty, bonus: run.bonus }
+    assert.equal(verifyRun(course, encodeInputs(run.input), claim).status, 'verified', course.courseId)
   }
 })
 
 test('random bots finish every track and take its shortcuts', () => {
-  const rand = seededRandom(5)
+  const rand = dailyRandom(5)
   for (let day = 1; day <= tracks.length; day++) {
     const course = dailyCourse(dateKeyForPuzzle(day))
     const taken = new Set()

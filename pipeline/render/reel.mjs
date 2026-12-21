@@ -4,7 +4,7 @@
 // screenshot. Everything is deterministic: same data, same video.
 import { buildLevel } from '../../src/gfx/Level.mjs'
 import { paintSky } from '../../src/gfx/Sky.mjs'
-import { dailyCourse, GAME_NAME, hashText, seededRandom } from '../../src/daily/Daily.mjs'
+import { dailyCourse, GAME_NAME, hashText, dailyRandom } from '../../src/daily/Daily.mjs'
 import { Run } from '../../src/race/Run.mjs'
 import { inputCursor } from '../../src/race/Inputs.mjs'
 import { createCrowd, JACKET_COLORS, MEDAL_COLORS } from './crowd.mjs'
@@ -35,7 +35,10 @@ function init(cfg) {
   renderer.setSize(innerWidth, innerHeight, false)
   // The track's own look: sky, light and fog. The reel camera sits higher
   // and further back than the game's, so the fog starts a little later.
+  const before = new Set(scene.children)
   const { theme, cull } = buildLevel(scene, course, course.art)
+  // The scenery chunks, for checking the camera can see the pack.
+  const scenery = scene.children.filter((c) => !before.has(c))
   const { fog, light } = theme
   scene.fog = new THREE.Fog(fog.color, fog.near * 1.4, fog.far * 1.35)
   const sun = new THREE.DirectionalLight(light.sun.color, light.sun.intensity)
@@ -67,7 +70,7 @@ function init(cfg) {
   trails.frustumCulled = false
   scene.add(trails)
 
-  // Bursts for missed gates (red) and tree grazes (green).
+  // Bursts for missed gates (red), tree hits (green) and rock strikes (grey).
   const MAX_P = 2400
   const pPos = new Float32Array(MAX_P * 3).fill(-9999),
     pCol = new Float32Array(MAX_P * 3),
@@ -83,7 +86,7 @@ function init(cfg) {
   particles.frustumCulled = false
   scene.add(particles)
 
-  const rand = seededRandom(hashText(cfg.dateKey + ':reel'))
+  const rand = dailyRandom(hashText(cfg.dateKey + ':reel'))
   // Every run starts on the same spot. For the opening shot the field lines
   // up in a corral behind the gate, fastest at the front, and funnels into
   // its real lines over the first seconds of the race.
@@ -155,7 +158,8 @@ function init(cfg) {
   })
 
   S = {
-    cfg, course, fps, speed, scene, camera, renderer, cull, crowd, sims, rand,
+    cfg, course, fps, speed, scene, camera, renderer, cull, crowd, sims, rand, scenery,
+    raycaster: new THREE.Raycaster(), lift: 0,
     trailGeo, trailPos, trailEvery, trailCount: 0, trailUploaded: 0, budget,
     pPos, pCol, pVel, pLife, pGeo, pCursor: 0,
     raceTicks, intro, outro, raceSeconds, totalFrames, gateStats, laneStats, tags,
@@ -179,12 +183,14 @@ function buildOutro(cfg, course, cast) {
     : '<div class="row">Fresh powder. Be the first down.</div>'
   const facts = []
   if (stats.medianMs) facts.push(['Median', secs(stats.medianMs)])
-  if (stats.cleanPct != null && cast.length) facts.push(['Clean runs', Math.round(stats.cleanPct) + '%'])
-  // Third card: the busiest shortcut, else the hardest gate, else top speed.
+  if (stats.cleanPct != null && cast.length)
+    facts.push([course.gates.length ? 'Clean runs' : 'No crashes', Math.round(stats.cleanPct) + '%'])
+  // Third card: the busiest shortcut, else the hardest gate or section, else top speed.
   const line = stats.lines?.length ? stats.lines.reduce((a, b) => (b.pct > a.pct ? b : a)) : null
   if (line?.players && cast.length > 1) facts.push([`Took ${line.name}`, Math.round(line.pct) + '%'])
   else if (stats.hardestGate)
     facts.push([`Gate ${stats.hardestGate.gate} missed`, Math.round(stats.hardestGate.missPct) + '%'])
+  else if (stats.hardestZone) facts.push([`Crashed in ${stats.hardestZone.zone}`, Math.round(stats.hardestZone.pct) + '%'])
   else if (stats.topSpeedMph) facts.push(['Top speed', stats.topSpeedMph + ' mph'])
   $('facts').innerHTML = facts.map(([k, v]) => `<div><div class="caps">${k}</div>${v}</div>`).join('')
   $('facts').hidden = !facts.length
@@ -228,7 +234,8 @@ function stepRace(target) {
       }
       const ev = run.advance(keys)
       const p = run.player
-      if (ev.graze) burst(p.x, p.y, p.z, [0.13, 0.55, 0.3], 10)
+      if (ev.graze)
+        burst(p.x, p.y, p.z, ev.message === 'Rock strike' ? [0.62, 0.64, 0.68] : [0.13, 0.55, 0.3], 10)
       if (ev.message?.includes('Bonus')) burst(p.x, p.y, p.z, [1, 0.76, 0.1], 10)
       if (run.gateLog.length > sim.gatesSeen) {
         const gs = S.gateStats[sim.gatesSeen]
@@ -316,22 +323,53 @@ function placeCamera(dt, introT) {
   S.slope += (slope - S.slope) * (1 - Math.exp(-dt * 1.5))
   // Intro: a high establishing shot that settles into the chase position.
   const e = smooth(clamp01(introT))
+  // On hairpins the lane runs across the hill; swinging the camera fully
+  // sideways would put it in the forest.
+  const side = Math.max(-0.6, Math.min(0.6, S.slope))
   const back = 44 - 18 * e,
     up = 30 - 14 * e,
     ahead = 14 + 10 * e
   const fd = S.focusD,
     fx = S.focusX
   const camZ = -(fd - back),
-    camX = fx - S.slope * back
-  const lookX = fx + S.slope * ahead,
+    camX = fx - side * back
+  const lookX = fx + side * ahead,
     lookZ = -(fd + ahead)
   // Stay above any ridge between the camera and the pack.
   let ground = -Infinity
   for (const t of [0, 0.25, 0.5, 0.75])
     ground = Math.max(ground, course.getTerrainHeight(camX + (fx - camX) * t, camZ + (-fd - camZ) * t))
-  camera.position.set(camX, ground + up, camZ)
-  camera.lookAt(lookX, course.getTerrainHeight(lookX, lookZ) + 1, lookZ)
+  // If trees or a cliff stand between the chase position and the pack, ease
+  // up towards an overhead shot until the view is clear: up fast, down slowly.
   S.cull(fd, 340)
+  const chase = new THREE.Vector3(camX, ground + up, camZ)
+  const focus = new THREE.Vector3(fx, course.getTerrainHeight(fx, -fd) + 1.2, -fd)
+  const above = new THREE.Vector3(fx - side * 8, focus.y + 62, -(fd - 9))
+  let want = 1
+  for (const k of [0, 0.25, 0.5, 0.75])
+    if (clearView(chase.clone().lerp(above, k), focus)) {
+      want = k
+      break
+    }
+  S.lift += (want - S.lift) * (1 - Math.exp(-dt * (want > S.lift ? 5 : 0.7)))
+  camera.position.copy(chase).lerp(above, S.lift)
+  camera.lookAt(lookX, course.getTerrainHeight(lookX, lookZ) + 1, lookZ)
+}
+
+// True when nothing in the scenery blocks the lines from the camera to the
+// focus and to points either side of it. Hits close to the pack (its own
+// trees and rocks) do not count.
+function clearView(from, focus) {
+  const visible = S.scenery.filter((g) => g.visible)
+  for (const dx of [0, -5, 5]) {
+    const to = new THREE.Vector3(focus.x + dx, focus.y, focus.z)
+    const dir = to.sub(from)
+    const length = dir.length()
+    S.raycaster.set(from, dir.normalize())
+    S.raycaster.far = length * 0.8
+    if (S.raycaster.intersectObjects(visible, true).length) return false
+  }
+  return true
 }
 
 function project(x, y, z, el) {

@@ -45,7 +45,7 @@ All anonymous: a random player id in local storage, no accounts, no personal dat
 
 | Data | Where | Used for |
 | --- | --- | --- |
-| Every finished run: inputs, time, penalties, gates missed, shortcut lanes taken, pumps, grazes (trees, short landings), top speed in mph, attempt number | `runs` | Leaderboards, the reel, gate difficulty, which lines pay off |
+| Every finished run: inputs, time, penalties and gates missed (gated tracks only), shortcut lanes taken, pumps, grazes (trees and rocks hit), top speed in mph, attempt number | `runs` | Leaderboards, the reel, where people crash, which lines pay off |
 | Player: friendly alias, first and last day, days played, streak, device, country (from Vercel's IP header), timezone | `players` | Retention, streaks, audience |
 | First-touch attribution: `utm_source`, `utm_medium`, `utm_campaign`, `?ref=` or referrer host | `players.source…` | Is Instagram bringing players? |
 | Events: session, start, abandon (with distance reached), share | `events` | Funnel: visit → start → finish → share |
@@ -64,7 +64,7 @@ select * from daily_lines order by day desc;     -- % of players whose best run 
 select * from daily_funnel order by day desc;    -- visitors, starters, abandons, sharers
 select * from retention order by cohort_day;     -- D1 / D7 / D30 return rates
 select * from acquisition order by day desc, new_players desc;
--- Hardest gate yesterday, from first attempts:
+-- Hardest gate yesterday, from first attempts (gated tracks; today's daily tracks have none):
 select i + 1 as gate, round(100.0 * avg((substr(gate_log, i + 1, 1) = '0')::int), 1) as miss_pct
 from runs, generate_series(0, 30) i
 where day = (select max(day) - 1 from runs) and mode = 'daily' and attempt = 1
@@ -78,11 +78,11 @@ group by i order by i;
 
 | File | What |
 | --- | --- |
-| `reel.mp4` | 1080×1920, 30 fps, about 55–75 s. Every player's best run at once on the day's track, in its own light: a starting corral, a chase camera that follows the pack around the bends, live "% missed" over each gate and "% took it" over each shortcut, podium as medalists finish, a results card. |
+| `reel.mp4` | 1080×1920, 30 fps, about 55–75 s. Every player's best run at once on the day's track, in its own light: a starting corral, a chase camera that follows the pack around the bends and rises overhead when trees or a cliff would block the view, bursts where skiers hit trees (green) and rocks (grey), live "% took it" over each shortcut (and "% missed" over gates, on gated tracks), podium as medalists finish, a results card. |
 | `cover.jpg` | The opening frame, for the reel cover. |
-| `lines.png` | 1080×1350 poster: the track from above in true geometry, cut into strips, with every line, the shortcuts, kickers and gaps, missed gates in red and the podium's lines. Good as a carousel slide or story. |
+| `lines.png` | 1080×1350 poster: the track from above in true geometry, cut into strips, with every line, the shortcuts, kickers and gaps, trees and rocks, a red mark wherever a run crashed (or missed a gate) and the podium's lines. Good as a carousel slide or story. |
 | `caption.txt` | Caption with the podium and real stats. |
-| `stats.json` | Everything computed for the day. |
+| `stats.json` | Everything computed for the day, including `cleanPct` (best runs with no tree or rock hit), `crashZones` (players who crashed in each named section, such as "Boulder Field") and `scrapePct` (runs that scraped a side wall). |
 
 Rendering steps headless Chromium frame by frame (WebGL on the CPU) and pipes frames to ffmpeg, so output is identical on any machine. Expect about 8 minutes per reel on a CI runner. Size stays under about 40 MB, inside Supabase's 50 MB free-tier upload limit.
 
@@ -94,7 +94,7 @@ Instagram's licensed music can't be added through the API. Posting by hand from 
 
 ```bash
 npm run dev                                   # game + API on :8000, runs saved to .data/
-node pipeline/simulate.mjs --date 2026-12-20 --players 300   # rehearsal players
+node pipeline/simulate.mjs --date 2026-12-20 --players 300   # rehearsal players (the src/opponents bots)
 node pipeline/daily.mjs --day 1 --data .data --upload        # render into out/
 ```
 

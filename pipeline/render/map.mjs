@@ -14,7 +14,8 @@ const W = 1080,
   GAP = 26,
   MARGIN = 3
 const NAVY = '#102d48',
-  ORANGE = '#ff5425'
+  ORANGE = '#ff5425',
+  ROCK = '#7d8794'
 const MEDALS = ['#f5b301', '#9fb1c4', '#d27a3e']
 
 function draw(cfg) {
@@ -74,27 +75,33 @@ function draw(cfg) {
     }
     rule(j.d, '#ff9f1c', 4, lane)
   }
-  // Trees in the shortcut lanes.
-  ctx.fillStyle = '#205369'
+  // Trees and rocks, at their real size where the map is large enough.
   for (const t of course.trees) {
     const [x, y] = toScreen(t.x, -t.z)
+    ctx.fillStyle = t.kind === 'rock' ? ROCK : '#205369'
     ctx.beginPath()
-    ctx.arc(x, y, 3.2, 0, Math.PI * 2)
+    ctx.arc(x, y, t.kind === 'rock' ? Math.max(3.4, t.r * s) : 3.2, 0, Math.PI * 2)
     ctx.fill()
   }
 
   // Every line. Lines build up where players agree.
   const alpha = Math.max(0.035, Math.min(0.5, 2.2 / Math.sqrt(cast.length || 1)))
+  // Red marks: missed gates, and where runs hit a tree or rock.
   const misses = []
   const paths = cast.map((c) => {
     const pts = []
-    let seen = 0
+    let seen = 0,
+      crashes = 0
     replayRun(course, c.inputs, (run) => {
       const p = run.player
       if (run.frames % 3 === 0 || run.done) pts.push([p.x, -p.z])
       if (run.gateLog.length > seen) {
         if (!run.gateLog[seen]) misses.push([p.x, -p.z])
         seen = run.gateLog.length
+      }
+      if (run.crashes > crashes) {
+        misses.push([p.x, -p.z])
+        crashes = run.crashes
       }
     })
     return pts
@@ -121,7 +128,7 @@ function draw(cfg) {
   for (const [x, d] of misses) {
     const [sx, sy] = toScreen(x, d)
     ctx.beginPath()
-    ctx.arc(sx, sy, 2.4, 0, Math.PI * 2)
+    ctx.arc(sx, sy, 3.2, 0, Math.PI * 2)
     ctx.fill()
   }
   ctx.globalAlpha = 1
@@ -180,13 +187,14 @@ function draw(cfg) {
   ctx.font = '700 16px Arial, "Liberation Sans", sans-serif'
   ctx.fillStyle = '#46698d'
   const legend = [
-    ['#e11d48', 'missed gate'],
+    ['#e11d48', course.gates.length ? 'missed gate' : 'crash'],
     [MEDALS[0], 'fastest line'],
     ['#ff9f1c', 'kicker'],
-    ['#1cc6ab', 'roller'],
-    ['#a9e6fb', 'ice'],
-  ]
-  let lx = W / 2 - 375
+    course.trees.some((t) => t.kind === 'rock') && [ROCK, 'rock'],
+    course.rollers.length && ['#1cc6ab', 'roller'],
+    course.lanes.some((l) => l.ice?.length) && ['#a9e6fb', 'ice'],
+  ].filter(Boolean)
+  let lx = W / 2 - legend.length * 75
   for (const [color, label] of legend) {
     ctx.fillStyle = color
     ctx.fillRect(lx, H - 44, 16, 16)

@@ -11,6 +11,7 @@ import { input } from './player/Input.mjs'
 import { world } from './view/World.mjs'
 import { readLoadout, writeLoadout } from './character/Loadout.mjs'
 import { createLocker } from './view/Locker.mjs'
+import { createRivals } from './opponents/Rivals.mjs'
 
 const $ = (id) => document.getElementById(id)
 const edgeAudio = createEdgeAudio($('sound'))
@@ -77,6 +78,7 @@ try {
     'Unable to load the slope. Open in a browser with WebGL enabled.'
   throw err
 }
+const rivals = createRivals(course, view)
 const controls = input((code) => {
   if (code === 'KeyR') start()
   if (code === 'Enter' && state !== 'running')
@@ -101,6 +103,7 @@ function menu() {
   show('menu')
   locker(false)
   run = new Run(course, best)
+  rivals.menu(best)
   for (const def of tracks)
     $('t-' + def.id).setAttribute('aria-pressed', route === 'track' && course.id === def.id)
   $('daily').setAttribute('aria-pressed', course === today)
@@ -108,7 +111,9 @@ function menu() {
     (track && course !== today ? course.name + '   ·   ' : '') +
     (best
       ? 'Best  ' + best.total.toFixed(2) + ' s   ·   Ghost on'
-      : course.gates.length + target + '   ·   +2 s per miss')
+      : course.gates.length
+        ? course.gates.length + target + '   ·   +2 s per miss'
+        : 'Fastest line wins')
   view.snow.reset()
   view.follow.reset(run.player)
   view.draw(run, 0, true)
@@ -135,6 +140,7 @@ function attempt() {
 function start() {
   abandon()
   run = new Run(course, best)
+  rivals.start(best)
   if (ranked) {
     run.attempt = attempt()
     telemetry.track('start', { course: course.courseId, attempt: run.attempt })
@@ -155,7 +161,7 @@ function pause() {
   $('result').textContent = 'Paused'
   $('details').textContent =
     (track
-      ? 'Pass between each pair of flags. ' + course.tip
+      ? (course.gates.length ? 'Pass between each pair of flags. ' : 'No gates: any line inside the piste counts. ') + course.tip
       : arcade
         ? 'Ski through the flag arches. Groomed lanes add speed.'
         : 'Left of red, right of blue.') +
@@ -177,17 +183,19 @@ function finish() {
   $('status').textContent = run.record ? 'NEW PERSONAL BEST' : 'FINISH'
   $('result').textContent = run.total.toFixed(2) + ' s'
   $('details').innerText =
-    run.time.toFixed(2) +
-    ' s + ' +
-    run.penalty +
-    ' s penalties' +
-    (run.bonus ? '  −  ' + run.bonus + ' s bonus' : '') +
-    '\n' +
-    run.passed +
-    '/' +
-    course.gates.length +
-    target +
-    '  ·  ' +
+    (course.gates.length
+      ? run.time.toFixed(2) +
+        ' s + ' +
+        run.penalty +
+        ' s penalties' +
+        (run.bonus ? '  −  ' + run.bonus + ' s bonus' : '') +
+        '\n' +
+        run.passed +
+        '/' +
+        course.gates.length +
+        target +
+        '  ·  '
+      : run.crashes + ' crashes  ·  ' + run.scrapes + ' wall scrapes  ·  ' + run.jumps + ' airs\n') +
     Math.round(run.peak) +
     ' MPH' +
     (track
@@ -206,6 +214,8 @@ function finish() {
     ' linked carves  ·  Best  ' +
     best.total.toFixed(2) +
     ' s'
+  const today = rivals.finish(run, best)
+  if (today) $('details').innerText += '\n' + today
   $('share').hidden = !ranked
   $('standing').hidden = true
   standing = null
@@ -225,14 +235,16 @@ function hud() {
     g = course.gates[run.next]
   $('time').textContent = run.total.toFixed(2) + ' s'
   $('stats').textContent =
-    run.passed +
-    '/' +
-    course.gates.length +
-    target +
-    '  ·  +' +
-    run.penalty +
-    ' s' +
-    (run.bonus ? '  −' + run.bonus + ' s' : '') +
+    (course.gates.length
+      ? run.passed +
+        '/' +
+        course.gates.length +
+        target +
+        '  ·  +' +
+        run.penalty +
+        ' s' +
+        (run.bonus ? '  −' + run.bonus + ' s' : '')
+      : Math.max(0, Math.ceil(course.length + p.z)) + ' m to go') +
     (run.delta == null
       ? ''
       : '  /  ' + (run.delta > 0 ? '+' : '') + run.delta.toFixed(2))
@@ -294,6 +306,7 @@ function frame(now) {
     acc -= tick
     const ev = run.advance(controls.read(now - acc * 1000)),
       p = run.player
+    rivals.tick()
     view.follow.advance(p, tick)
     cues.rebound ||= ev.rebound
     cues.boost ||= ev.boost

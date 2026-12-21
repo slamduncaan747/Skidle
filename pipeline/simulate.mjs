@@ -6,7 +6,7 @@
 import { parseArgs } from 'node:util'
 import { submitRun } from '../server/handlers.mjs'
 import { fileStore } from '../server/stores/file.mjs'
-import { dailyCourse, hashText, localDateKey, seededRandom } from '../src/daily/Daily.mjs'
+import { dailyCourse, hashText, localDateKey, dailyRandom } from '../src/daily/Daily.mjs'
 import { encodeInputs } from '../src/race/Inputs.mjs'
 import { simFingerprint } from '../src/race/Replay.mjs'
 import { randomSkill, skiBot } from './lib/bot.mjs'
@@ -16,13 +16,13 @@ const COUNTRIES = ['US', 'US', 'US', 'CA', 'GB', 'DE', 'FR', 'NO', 'CH', 'AT', '
 
 export async function simulateDay(store, { date, players, seed = 1 }) {
   const course = dailyCourse(date)
-  const rand = seededRandom(hashText(date) ^ seed)
+  const rand = dailyRandom(hashText(date) ^ seed)
   const now = Date.parse(date + 'T12:00:00Z')
   const hex = (n) => n.toString(16).padStart(12, '0')
   let runs = 0
   for (let i = 0; i < players; i++) {
     const playerId = `5e000000-0000-4000-8000-${hex(hashText('bot' + seed + ':' + i))}`
-    const skill = randomSkill(rand, Math.pow(rand(), 0.8))
+    const skill = randomSkill(rand)
     const attempts = 1 + Math.floor(Math.pow(rand(), 2) * 5)
     const country = COUNTRIES[Math.floor(rand() * COUNTRIES.length)]
     for (let a = 1; a <= attempts; a++) {
@@ -37,7 +37,7 @@ export async function simulateDay(store, { date, players, seed = 1 }) {
           course: course.courseId,
           fingerprint: simFingerprint(),
           attempt: a,
-          claim: { frames: run.frames, penalty: run.penalty },
+          claim: { frames: run.frames, penalty: run.penalty, bonus: run.bonus || 0 },
           inputs: encodeInputs(run.input),
           client: { device: rand() < 0.7 ? 'touch' : 'keyboard', tz: 'UTC' },
           origin: { source: SOURCES[Math.floor(rand() * SOURCES.length)], campaign: 'synthetic' },

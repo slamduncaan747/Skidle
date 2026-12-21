@@ -32,7 +32,9 @@ export function summarizeRun(run) {
     passed: run.passed,
     gateLog: run.gateLog.slice(),
     pumps: run.pumps,
-    grazes: run.grazes,
+    // Tree and rock hits (stored as grazes), and new contacts with the side wall.
+    grazes: run.crashes,
+    scrapes: run.scrapes,
     peakMph: Math.round(run.peak),
     lanes: [...(run.lanes || [])],
     splitsMs: run.splits.map((s) => Math.round(s * 1000)),
@@ -92,7 +94,7 @@ export function simFingerprint() {
     })
   }
   const p = run.player
-  const state = [run.frames, run.penalty, run.passed, run.pumps, run.grazes]
+  const state = [run.frames, run.penalty, run.passed, run.pumps, run.crashes, run.scrapes]
     .concat([p.x, p.y, p.z, p.speed, p.heading].map((v) => v.toPrecision(10)))
     .concat(JSON.stringify(tracks))
     .join('|')

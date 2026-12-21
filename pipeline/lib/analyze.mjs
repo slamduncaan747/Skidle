@@ -50,7 +50,9 @@ export function analyzeDay({ day, runs, players = [], mode = 'daily' }) {
       diverged++
       continue
     }
-    counted.push(r)
+    // Trees and rocks this run hit (indices into course.trees), and walls.
+    const obstacles = [...replay.hit].filter((t) => t.kind === 'tree' || t.kind === 'rock')
+    counted.push({ ...r, hits: obstacles.map((t) => course.trees.indexOf(t)), scrapes: replay.scrapes || 0 })
   }
   if (diverged) warnings.push(`${diverged} runs no longer replay to their stored result.`)
 
@@ -75,6 +77,15 @@ export function analyzeDay({ day, runs, players = [], mode = 'daily' }) {
     }
   })
   const hardest = gates.reduce((a, b) => (b.missPct > a.missPct ? b : a), gates[0])
+  // Where best runs hit trees and rocks, by the course's named sections.
+  const zoneHits = new Map()
+  for (const r of best) {
+    const zones = new Set(r.hits.map((i) => course.getZoneName(course.trees[i].z)))
+    for (const zone of zones) zoneHits.set(zone, (zoneHits.get(zone) || 0) + 1)
+  }
+  const crashZones = [...zoneHits]
+    .map(([zone, n]) => ({ zone, players: n, pct: pct(n, best.length) }))
+    .sort((a, b) => b.players - a.players)
   const times = best.map((r) => r.total_ms)
   const histogram = []
   if (times.length) {
@@ -118,11 +129,18 @@ export function analyzeDay({ day, runs, players = [], mode = 'daily' }) {
     medianMs: quantile(times, 0.5),
     p90Ms: quantile(times, 0.9),
     histogram: { fromMs: times.length ? Math.floor(times[0] / 2000) * 2000 : 0, binMs: 2000, counts: histogram },
-    cleanPct: pct(best.filter((r) => r.penalty === 0).length, best.length),
+    // Clean: no missed gates on gated tracks; no tree or rock hits on races.
+    cleanPct: pct(
+      best.filter((r) => (course.gates.length ? r.penalty === 0 : r.hits.length === 0)).length,
+      best.length,
+    ),
     allPumpsPct: course.rollers.length
       ? pct(best.filter((r) => r.pumps === course.rollers.length).length, best.length)
       : null,
-    grazePct: pct(counted.filter((r) => r.grazes > 0).length, counted.length),
+    crashPct: pct(counted.filter((r) => r.hits.length > 0).length, counted.length),
+    scrapePct: pct(counted.filter((r) => r.scrapes > 0).length, counted.length),
+    crashZones,
+    hardestZone: crashZones[0] && crashZones[0].players > 1 ? crashZones[0] : null,
     bonusGates: (course.bonus || []).length,
     allBonusPct: (course.bonus || []).length
       ? pct(best.filter((r) => (r.bonus || 0) === course.bonus.length).length, best.length)

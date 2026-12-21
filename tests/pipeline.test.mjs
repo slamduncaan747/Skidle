@@ -39,6 +39,11 @@ test('a day is analysed from replays into stats and a cast', async () => {
   assert.ok(stats.lines.some((l) => l.players > 0), 'some bots take a shortcut')
   assert.ok(stats.topSpeedMph > 30 && stats.topSpeedMph < 120)
   assert.equal(stats.histogram.counts.reduce((a, b) => a + b, 0), 30)
+  // Crashes are counted by the course's named sections.
+  const zones = new Set(course.def.zones.map(([, name]) => name).concat('Finish'))
+  assert.ok(stats.crashZones.every((z) => zones.has(z.zone) && z.players <= 30), 'crash zones')
+  assert.ok(stats.cleanPct >= 0 && stats.cleanPct <= 100)
+  assert.ok(stats.crashPct >= 0 && stats.scrapePct >= 0)
   assert.equal(stats.newPlayers, 30)
   assert.deepEqual(stats.warnings, [])
 })

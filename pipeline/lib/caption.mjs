@@ -8,11 +8,15 @@ function popularLine(stats) {
   if (!stats.lines?.length || stats.players < 2) return null
   const top = stats.lines.reduce((a, b) => (b.pct > a.pct ? b : a))
   if (!top.players) return `Nobody took ${stats.lines[0].name}.`
-  const won = stats.lines.find((l) => l.winner)
-  return (
-    `${Math.round(top.pct)}% took ${top.name}.` +
-    (won ? ` The winner went through ${won.name}.` : ' The winner stayed on the main line.')
-  )
+  const won = stats.lines.filter((l) => l.winner).map((l) => l.name)
+  const winner = top.winner
+    ? won.length > 1
+      ? ` The winner took ${won.join(' and ')}.`
+      : ' So did the winner.'
+    : won.length
+      ? ` The winner went through ${won.join(' and ')} instead.`
+      : ' The winner stayed on the main line.'
+  return `${Math.round(top.pct)}% took ${top.name}.` + winner
 }
 const count = (n) => n.toLocaleString('en-US')
 const MEDALS = ['🥇', '🥈', '🥉']
@@ -47,11 +51,13 @@ export function caption(stats, { cta = 'New mountain every day. Link in bio.', t
   if (line) facts.push(line)
   if (stats.hardestGate && stats.players > 1)
     facts.push(`Gate ${stats.hardestGate.gate} caught ${Math.round(stats.hardestGate.missPct)}% of runs.`)
+  else if (stats.hardestZone && stats.players > 1)
+    facts.push(`${stats.hardestZone.zone} caught ${Math.round(stats.hardestZone.pct)}% of skiers.`)
   if (stats.players > 1) {
     facts.push(
       stats.cleanPct >= 50
-        ? `${Math.round(stats.cleanPct)}% of skiers ran clean.`
-        : `Only ${Math.round(stats.cleanPct)}% of skiers ran clean.`,
+        ? `${Math.round(stats.cleanPct)}% of skiers ${stats.gates?.length ? 'ran clean' : 'never hit a tree or rock'}.`
+        : `Only ${Math.round(stats.cleanPct)}% of skiers ${stats.gates?.length ? 'ran clean' : 'never hit a tree or rock'}.`,
     )
     facts.push(`Median time ${seconds(stats.medianMs)}.`)
   }

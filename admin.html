@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>Skiddle • Admin</title>
+  <link rel="stylesheet" href="src/admin/admin.css" />
+  <!--
+    Admin console: the daily schedule, simulated boards, a bot lab, RL policies
+    (evaluate, race, training curves, training commands), the arena and this
+    browser's settings. Nothing here changes the game for players: it runs in
+    your browser and saves only to your browser. Serve the repo root
+    (python3 -m http.server 8000) and open /admin.html.
+  -->
+  <header>
+    <h1>Skiddle <span>Admin</span></h1>
+    <nav id="tabs"></nav>
+    <a class="play" href="index.html" target="_blank" rel="noopener">Open game ↗</a>
+  </header>
+  <main id="page"></main>
+  <datalist id="course-list"></datalist>
+  <script type="module" src="src/admin/Admin.mjs"></script>
+</html>

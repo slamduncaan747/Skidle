@@ -3,59 +3,70 @@
 // trees in its lane. `brakeBefore` brakes for 40 m before that distance.
 import { Run } from '../src/race/Run.mjs'
 
-export function routeLine(level, take = [], bonus = false) {
-  const chosen = level.lanes.filter((l) => l.id === 'main' || take.includes(l.id))
-  const laneFor = (d) => {
-    let pick = chosen[0]
-    for (const l of chosen) if (l.id !== 'main' && d >= l.from && d <= l.to) pick = l
-    return pick
+// Plan a line down the chosen route with dynamic programming: stay inside the
+// lanes, keep clear of every tree and rock, and change direction gently.
+export function routeLine(level, take = []) {
+  const chosen = level.lanes.filter((l) => l.id !== 'main' && take.includes(l.id))
+  const main = level.lanes[0]
+  const span = (l, d) => [level.laneX(l, d) - level.halfAt(l, d) + 1.4, level.laneX(l, d) + level.halfAt(l, d) - 1.4]
+  function corridor(d) {
+    const branch = chosen.find((l) => d >= l.from && d <= l.to)
+    if (!branch) return [span(main, d)]
+    if (d < branch.from + 18 || d > branch.to - 18) return [span(main, d), span(branch, d)]
+    return [span(branch, d)]
+  }
+  const step = 3,
+    grid = 0.5,
+    reach = step * 0.9
+  const obstacles = level.trees.map((t) => ({ d: -t.z, x: t.x, r: t.r + 1.8 }))
+  const blocked = (x, d) => obstacles.some((o) => Math.abs(o.d - d) < o.r + 2.5 && Math.abs(o.x - x) < o.r)
+  const rows = []
+  for (let d = 0; d <= level.length + 30; d += step) {
+    const xs = []
+    for (const [lo, hi] of corridor(d)) for (let x = lo; x <= hi; x += grid) if (!blocked(x, d)) xs.push(x)
+    const mid = corridor(d).map(([lo, hi]) => (lo + hi) / 2)
+    rows.push({ d, xs, mid })
+  }
+  let prev = rows[0].xs.map((x) => ({ x, cost: Math.abs(x - level.center(0)) * 10, from: -1 }))
+  const table = [prev]
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i],
+      out = []
+    for (const x of row.xs) {
+      let best = null
+      for (let j = 0; j < prev.length; j++) {
+        const dx = x - prev[j].x
+        if (Math.abs(dx) > reach) continue
+        const c = prev[j].cost + dx * dx * 0.6
+        if (!best || c < best.cost) best = { x, cost: c, from: j }
+      }
+      if (!best) continue
+      const centre = Math.min(...row.mid.map((m) => Math.abs(x - m)))
+      best.cost += 0.015 * centre * centre
+      out.push(best)
+    }
+    if (!out.length) throw new Error('no line at ' + row.d + ' on ' + level.id + ' ' + take)
+    table.push(out)
+    prev = out
   }
   const knots = []
-  for (let d = -20; d <= level.length + 60; d += 6) knots.push([d, level.laneX(laneFor(d), d)])
-  const pins = []
-  for (const g of level.gates) {
-    const d = -g.z
-    const l = laneFor(d),
-      c = level.laneX(l, d)
-    const ring =
-      g.rings.find((r) => r.lane === l.id) ??
-      g.rings.reduce((a, b) => (Math.abs(a.x - c) < Math.abs(b.x - c) ? a : b))
-    pins.push([d, ring.x, 9])
+  let k = prev.reduce((a, b, i) => (b.cost < prev[a].cost ? i : a), 0)
+  for (let i = table.length - 1; i >= 0; i--) {
+    knots.unshift([rows[i].d, table[i][k].x])
+    k = table[i][k].from
   }
-  if (bonus)
-    for (const b of level.bonus) {
-      const l = laneFor(b.d)
-      if (b.lane !== l.id) continue
-      // Air gates sit past a kicker: line up with it from well before the lip.
-      if (b.air) for (const k of [-30, -18, -8]) pins.push([b.d + k, b.x, 5])
-      pins.push([b.d, b.x, 5])
-    }
-  for (const t of level.trees) {
-    const d = -t.z,
-      l = laneFor(d)
-    if (level.laneAt(t.x, d).lane !== l) continue
-    const c = level.laneX(l, d),
-      half = level.halfAt(l, d)
-    const side = t.x > c ? -1 : 1
-    let x = t.x + side * 2.6
-    if (Math.abs(x - c) > half - 0.8) x = t.x - side * 2.6
-    for (const k of [-5, 0, 3]) pins.push([d + k, x, 4])
-  }
-  const all = knots.filter(([d]) => !pins.some(([p, , w]) => Math.abs(p - d) < w)).concat(pins.map(([d, x]) => [d, x]))
-  all.sort((a, b) => a[0] - b[0])
   return (d) => {
-    let i = 1
-    while (i < all.length - 1 && all[i][0] < d) i++
-    const [d0, x0] = all[i - 1],
-      [d1, x1] = all[i]
-    const t = Math.max(0, Math.min(1, (d - d0) / (d1 - d0 || 1)))
+    const i = Math.max(0, Math.min(knots.length - 2, Math.floor(d / step)))
+    const [d0, x0] = knots[i],
+      [d1, x1] = knots[i + 1]
+    const t = Math.max(0, Math.min(1, (d - d0) / (d1 - d0)))
     return x0 + (x1 - x0) * t
   }
 }
 
 export function drive(level, { take = [], brakeBefore = [], tuck = true, bonus = false } = {}) {
   const run = new Run(level)
-  const line = routeLine(level, take, bonus)
+  const line = routeLine(level, take)
   for (let n = 0; n < 9000 && !run.done; n++) {
     const p = run.player,
       d = -p.z,

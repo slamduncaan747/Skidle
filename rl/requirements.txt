@@ -1,0 +1,7 @@
+# Skidle RL gym. Also needs Node.js 18+ on PATH (macOS: brew install node).
+numpy>=1.26
+gymnasium>=1.0
+torch>=2.2            # Apple Silicon wheels install straight from PyPI
+tensorboard>=2.15     # optional: live training curves (tensorboard --logdir rl/runs)
+stable-baselines3>=2.3  # optional: rl/train_sb3.py
+pytest>=8             # optional: python -m pytest rl/tests

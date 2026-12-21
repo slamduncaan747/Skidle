@@ -13,7 +13,7 @@ import { dailyCourse } from '../src/daily/Daily.mjs'
 import { encodeInputs } from '../src/race/Inputs.mjs'
 import { simFingerprint } from '../src/race/Replay.mjs'
 import { PERFECT, randomSkill, skiBot } from '../pipeline/lib/bot.mjs'
-import { seededRandom } from '../src/daily/Daily.mjs'
+import { dailyRandom } from '../src/daily/Daily.mjs'
 
 const DATE = '2026-12-20'
 const NOW = Date.parse('2026-12-20T15:00:00Z')
@@ -41,7 +41,7 @@ test('submitted runs are verified, stored and ranked', async () => {
   const store = fileStore()
   const course = dailyCourse(DATE)
   const fast = skiBot(course, PERFECT, 1)
-  const slow = skiBot(course, randomSkill(seededRandom(3), 0.1), 3)
+  const slow = skiBot(course, randomSkill(dailyRandom(3), 0.1), 3)
   assert.ok(slow.total > fast.total)
   const a = await submitRun(store, submission(id(1), slow), { now: NOW, country: 'NO' })
   assert.equal(a.status, 'verified')
