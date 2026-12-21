@@ -18,6 +18,9 @@ import { trackArt } from './TrackArt.mjs'
 //   gates: [[d, offset, lane, r]] (pass within r of the centre),
 //   jumps: [{ d, lane, height, gap, depth, pop }],
 //   rollers: [{ from, to, wave, amp }], trees: [[d, offset, lane]],
+//   rocks: [[d, offset, lane, r]], moguls: [[from, to, lane]], berms: gain,
+//   bonus: [[d, offset, lane, r, 'air']], tunnels, cabins,
+//   gates are optional: a track without them is a pure race.
 //   zones: [[end, name]], splits: [d, ...], forest: 0..1, seed,
 // }
 const BANK = 1.6 // metres a rider can climb the bank before the wall holds them
@@ -258,11 +261,12 @@ export function buildTrack(source, mirrored = false) {
     }
   }
   const pads = [] // backcountry tracks have no boost strips
-  const trees = (def.trees || []).map(([d, offset = 0, id]) => ({
-    z: -d,
-    x: laneX(at(id), d) + offset,
-    r: 0.85,
-  }))
+  // Obstacles: trees and boulders. Grazing a tree costs a third of your speed;
+  // a boulder stops you almost dead.
+  const trees = [
+    ...(def.trees || []).map(([d, offset = 0, id]) => ({ z: -d, x: laneX(at(id), d) + offset, r: 0.85, kind: 'tree' })),
+    ...(def.rocks || []).map(([d, offset = 0, id, r = 1.1]) => ({ z: -d, x: laneX(at(id), d) + offset, r, kind: 'rock' })),
+  ]
   const zones = [...(def.zones || []), [Infinity, 'Finish']]
   const level = {
     id: def.id,
@@ -313,6 +317,7 @@ export function mirrorTrack(def) {
     cabins: (def.cabins || []).map(flipRow),
     gates: (def.gates || []).map(flipRow),
     trees: (def.trees || []).map(flipRow),
+    rocks: (def.rocks || []).map(flipRow),
   }
 }
 
@@ -320,7 +325,7 @@ function trackHint(level, run) {
   const p = run.player,
     d = -p.z
   if (!p.grounded) return 'Airborne'
-  if (d < 40) return 'Pass between the flags'
+  if (d < 40) return level.gates.length ? 'Pass between the flags' : 'Race  ·  Find the fastest line'
   const here = level.laneAt(p.x, d).lane
   const jump = level.jumps.find(
     (j) => j.d - d > 0 && j.d - d < 48 && (j.lane === 'main' || j.lane === here.id || j.d - d > 30),
@@ -331,6 +336,8 @@ function trackHint(level, run) {
     return (jump.gap ? 'Gap jump  ·  Tuck for speed' : jump.width ? 'Side hit' : 'Jump ahead  ·  Line up') + side
   }
   if (level.inMoguls(p.x, d)) return 'Moguls  ·  Stand up, no tuck'
+  const near = level.trees.filter((t) => -t.z - d > 0 && -t.z - d < 40 && Math.abs(t.x - p.x) < 4)
+  if (near.length) return near.some((t) => t.kind === 'rock') ? 'Rocks  ·  Pick a gap' : 'Trees  ·  Pick a gap'
   const b = level.bonus.find((b) => b.d - d > 0 && b.d - d < 45 && !run.hit.has(b))
   if (b && (b.lane === here.id || b.lane === 'main'))
     return (b.air ? 'Air bonus  ·  ' : 'Bonus gate  ·  ') + (b.x > p.x + 2 ? '›' : b.x < p.x - 2 ? '‹' : '↓')

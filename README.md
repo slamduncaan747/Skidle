@@ -21,17 +21,19 @@ On touchscreens hold a turn and tuck together. Release the turn to hold your hea
 
 Five tracks, ordered easiest to hardest. The menu lists all five and features one as today's track. The five rotate one per day from 20 December 2026, and every other lap runs mirrored. Today's track keeps its own best time and ghost, as does each track in practice. Old courses are still reachable at `#comet`, `#full` and `#sprint`.
 
-| Level | Track | Look | Signature |
+There are no gates. Each track is a race to the bottom, and anywhere inside the piste counts, so the course itself is the challenge: find the fastest line. Riding into the wall scrubs speed, grazing a tree costs a third of it, a boulder stops you almost dead, and a gap jump taken too slowly drops you into the pit.
+
+| Level | Track | Look | Idea |
 | --- | --- | --- | --- |
-| 1 Green | Fox Run | Sunny day | Wide lanes and big gates, gentle esses, two side hits, the Fox Hole cut, a small kicker |
-| 2 Blue | Larch Labyrinth | Dusk | Three lines through the forest (Needle Line, Larch Gully, the long way round), hip jumps, bumps by a cabin village |
-| 3 Red | Whiteout | Storm fog | Ten tight flags in a row, the Powder Stash, blind bumps, rollers with an air bonus, the Fog Chute |
-| 4 Black | Moonlight Couloir | Night | A 10 m icy couloir with tiny gates, the Ice Cave, a gap jump, the Moon Spine tree line, a big Moon Jump |
-| 5 Double black | Widowmaker | Golden hour | Steep and 18 m wide: cornice drop, hairpins or the icy Goat Path, the Widow Gap, the Step cliff with a pit, knife-edge esses, bumps, then a crevasse |
+| 1 Green | Fox Run | Sunny day | A wide valley of big sweeping turns. Cut the inside without touching the wall. The Fox Hole skips the big bend. Rollers and a last kicker. |
+| 2 Blue | Larch Glade | Dusk | Tree skiing. Larch glades fill the piste, so you pick gaps. The Needle is a short, tight tree line; the Cat Track goes round the deep glade. Hip jump and bumps. |
+| 3 Red | Kicker Canyon | Golden hour | A jump line. Three rhythm kickers, a step-down cliff, a gap you must clear at speed, then Big Line (a 30 m gap) or Chicken Run (bumps and boulders). |
+| 4 Black | Moonlight Gully | Night | A 12 m bobsled gully with banked turns and black ice. Boulders guard the apexes, so you can't just cut every corner. The Ice Cave is a slick straight shortcut. Night gap, then the Moon Jump. |
+| 5 Double black | Widowmaker | Storm | Steep and narrow. Cornice drop, hairpins or the rocky Goat Path, an icy boulder field, a tree choke, the Widow Gap, the Step cliff with a pit, knife esses, bumps, then the crevasse. |
 
-Each level narrows the lanes, shrinks the gates, steepens the pitch and adds hazards. Gates are pairs of flags (red flags are tight). Wooden posts with bunting are optional bonus gates worth one second off. The ones past a kicker only count in the air. Tucking through moguls bleeds speed, so stand up. Main-lane bends are banked.
+Each level narrows the piste and steepens the pitch, and the hazards get denser. Tucking through moguls bleeds speed, so stand up. Bends are banked.
 
-Tracks are plain data in [Tracks](src/tracks/Tracks.mjs). [Track](src/tracks/Track.mjs) turns a definition into a level: a main lane plus branch lanes that leave and rejoin it, with ridges between them, gates (pass between the flags, any lane's gate counts), bonus gates, kickers, side hits, cliff drops, gap jumps that drop a slow rider into deep snow, mogul fields, banked berms, ice caves, rollers, ice, powder and trees. It throws on authoring mistakes such as a gate a branch can't reach. [TrackArt](src/tracks/TrackArt.mjs) generates the scenery, and [Daily](src/tracks/Daily.mjs) picks the day's track. [tests/tracks.test.mjs](tests/tracks.test.mjs) drives a scripted racer down every line of every track in both directions.
+Tracks are plain data in [Tracks](src/tracks/Tracks.mjs), which also has `scatterRows`, a seeded generator for tree glades and boulder fields that always leaves a way through. [Track](src/tracks/Track.mjs) turns a definition into a level: a main lane plus branch lanes that leave and rejoin it, with ridges between them, trees and rocks, kickers, side hits, cliff drops, gap jumps, mogul fields, banked berms, ice caves, rollers, ice and powder. Gates and bonus gates are still supported for older courses but the daily tracks don't use them. It throws on authoring mistakes such as a branch that doesn't start inside another lane. [TrackArt](src/tracks/TrackArt.mjs) generates the scenery, and [Daily](src/tracks/Daily.mjs) picks the day's track. [tests/tracks.test.mjs](tests/tracks.test.mjs) has a racer plan its own line around every obstacle down every route of every track in both directions, and checks it can ride clean.
 
 ## Other skiers
 
