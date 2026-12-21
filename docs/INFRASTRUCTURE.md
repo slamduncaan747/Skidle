@@ -102,6 +102,15 @@ Then open `localhost:8000/studio.html`. `--frames 150` renders a five-second pre
 
 ## Production setup
 
+Already provisioned:
+
+- **Supabase** project `Skidle` (`https://hzzzwefftulmcxcuoxpr.supabase.co`) with both migrations applied. Schema changes go in a new migration file.
+- **Vercel** project `skidle`, linked to this repository. Pushes deploy: `main` to production, other branches to previews. `SUPABASE_URL` is set.
+
+Still to do by hand: copy a secret key from Supabase and add it to Vercel and GitHub (steps 1–3), then step 4 if you want automatic posting. Until `SUPABASE_SECRET_KEY` is set on Vercel, `/api/runs` and `/api/leaderboard` answer 500 and the game keeps finished runs in its local outbox to retry.
+
+From scratch:
+
 1. **Supabase.** Create a project and apply `supabase/migrations/` (SQL editor or `supabase db push`). This makes the tables, views, functions and a public `reels` bucket. Copy the project URL and a secret key (Settings → API keys). Keep the secret key server-side only.
 2. **Vercel.** Import the repository with no build command. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as environment variables. The game, `studio.html` and `/api/*` deploy together.
 3. **GitHub Actions.** Add `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as repository secrets. `Daily reel` runs at 12:20 UTC, after the day has ended in every timezone, and can also be run by hand for any day.
