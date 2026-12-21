@@ -25,6 +25,33 @@ export function paintSky(canvas, sky) {
     }
   }
 
+  // Northern lights: soft curtains of light hanging from a wavering line.
+  const aurora = sky.aurora
+  if (aurora) {
+    const rand = randomStream(aurora.seed ?? 5)
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    for (const [k, band] of aurora.bands.entries()) {
+      const phase = rand() * 6,
+        base = h * band.y,
+        amp = h * band.amp
+      const step = Math.max(2, w / 360)
+      for (let x = 0; x < w; x += step) {
+        const t = x / w
+        const y = base + amp * Math.sin(t * band.waves * Math.PI * 2 + phase) + amp * 0.4 * Math.sin(t * 17 + k)
+        const tall = h * band.tall * (0.55 + 0.45 * Math.sin(t * 9 + phase * 2) ** 2)
+        const glow = band.alpha * (0.5 + 0.5 * Math.sin(t * 31 + phase) ** 2)
+        const g = ctx.createLinearGradient(0, y, 0, y - tall)
+        g.addColorStop(0, withAlpha(band.color, glow))
+        g.addColorStop(0.25, withAlpha(band.color, glow * 0.7))
+        g.addColorStop(1, withAlpha(band.top ?? band.color, 0))
+        ctx.fillStyle = g
+        ctx.fillRect(x, y - tall, step + 1, tall)
+      }
+    }
+    ctx.restore()
+  }
+
   const sun = sky.sun
   if (sun) {
     const x = w * sun.x,

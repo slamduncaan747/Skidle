@@ -114,7 +114,8 @@ defineProp(
     const stone = ctx.color('rock'),
       snow = new THREE.Color(ctx.color('pineSnow'))
     // A small cluster of granite boulders, dusted with snow on their tops.
-    const parts = 1 + Math.floor(ctx.rand() * 3)
+    // solo: a single boulder, sized to what the race collides with.
+    const parts = p.solo ? 1 : 1 + Math.floor(ctx.rand() * 3)
     for (let k = 0; k < parts; k++) {
       const r = s * (k ? 0.45 + ctx.rand() * 0.3 : 1)
       const ox = k ? (ctx.rand() - 0.5) * s * 2.2 : 0,
@@ -548,4 +549,167 @@ defineProp(
     }
   },
   { half: 17, color: 'sage' },
+)
+
+// A larch: a slim deciduous conifer whose needles turn gold before they fall.
+// Sparse, feathery tiers over a tall trunk read differently from the spruce.
+defineProp(
+  'larch',
+  (ctx, p) => {
+    const { x, d, h: size } = p
+    const y = (p.y ?? ctx.h(x, d)) - 0.15,
+      z = -d
+    const tones = ctx.color('larch')
+    const tone = new THREE.Color(tones[Math.floor(ctx.rand() * tones.length)])
+    const dark = tone.clone().multiplyScalar(0.55)
+    const spin = ctx.rand() * TAU
+    ctx.lit.shape('cyl:6', { x, y, z, sx: 0.05 * size, sy: 0.9 * size, sz: 0.05 * size }, ctx.color('bark'))
+    const tiers = 6
+    for (let k = 0; k < tiers; k++) {
+      const t = k / tiers
+      const radius = size * (0.24 - t * 0.17) * (0.85 + ctx.rand() * 0.3)
+      const pose = { x, y: y + size * (0.2 + t * 0.66), z, sx: radius, sy: size * 0.2, sz: radius, ry: spin + k * 1.1 }
+      ctx.lit.shape('cone:7', pose, tone, (v, c) => c.lerp(dark, (1 - v.y) * 0.6))
+    }
+    ctx.lit.shape('ball:6', { x, y: y + size * 0.02, z, sx: size * 0.1, sy: size * 0.04, sz: size * 0.1 }, ctx.color('pineSnow'))
+    if (p.y == null) ctx.blob(x - size * 0.2, d - size * 0.16, size * 0.12, size * 0.36)
+  },
+  { h: 9 },
+)
+
+// A cairn: flat stones stacked knee high. Old hands leave them at hidden lines.
+defineProp(
+  'cairn',
+  (ctx, p) => {
+    const { x, d, s } = p,
+      z = -d
+    let y = ctx.h(x, d)
+    const stone = new THREE.Color(ctx.color('rock'))
+    for (let k = 0; k < 5; k++) {
+      const r = s * (0.42 - k * 0.06),
+        tall = s * (0.2 - k * 0.015)
+      ctx.lit.shape('rock', { x: x + (ctx.rand() - 0.5) * 0.08, y: y + tall * 0.5, z, sx: r, sy: tall * 0.6, sz: r * 0.9, ry: ctx.rand() * TAU }, stone.clone().multiplyScalar(0.85 + ctx.rand() * 0.3))
+      y += tall * 0.9
+    }
+    ctx.lit.shape('ball:6', { x, y: y - 0.02, z, sx: s * 0.13, sy: s * 0.06, sz: s * 0.12 }, ctx.color('pineSnow'))
+    ctx.blob(x - s * 0.3, d - s * 0.3, s * 0.5, s * 0.7)
+  },
+  { s: 1.4 },
+)
+
+// A snow bridge spanning a crevasse: a crusted slab with icy, sagging sides
+// that drop into the blue of the pit. The rider skis the terrain on top.
+defineProp(
+  'snowBridge',
+  (ctx, p) => {
+    const { x, d, half, length, depth } = p
+    const ice = new THREE.Color(ctx.color('ice')),
+      deep = ice.clone().multiplyScalar(0.7),
+      snow = new THREE.Color(ctx.color('pineSnow'))
+    const steps = Math.max(2, Math.round(length / 2))
+    for (const side of [-1, 1]) {
+      const u = x + side * (half + 0.15)
+      for (let k = 0; k < steps; k++) {
+        const d0 = d + (length * k) / steps,
+          d1 = d + (length * (k + 1)) / steps
+        const top0 = ctx.h(u - side * 0.3, d0) + 0.12,
+          top1 = ctx.h(u - side * 0.3, d1) + 0.12
+        const sag0 = depth * (0.55 + 0.25 * Math.sin((Math.PI * k) / steps)),
+          sag1 = depth * (0.55 + 0.25 * Math.sin((Math.PI * (k + 1)) / steps))
+        // The crust: a lip of snow that overhangs the face.
+        ctx.lit.quad([u - side * 0.5, top0, -d0], [u - side * 0.5, top1, -d1], [u + side * 0.25, top1 - 0.25, -d1], [u + side * 0.25, top0 - 0.25, -d0], snow)
+        ctx.lit.quad([u + side * 0.25, top0 - 0.25, -d0], [u + side * 0.25, top1 - 0.25, -d1], [u, top1 - sag1, -d1], [u, top0 - sag0, -d0], side < 0 ? ice : deep)
+      }
+    }
+  },
+  { half: 2, length: 20, depth: 6 },
+)
+
+// A serac: a toppled tower of glacier ice beside a crevasse.
+defineProp(
+  'serac',
+  (ctx, p) => {
+    const { x, d, s } = p,
+      z = -d,
+      y = ctx.h(x, d)
+    const ice = new THREE.Color(ctx.color('ice')),
+      snow = new THREE.Color(ctx.color('pineSnow'))
+    const parts = p.solo ? 1 : 2 + Math.floor(ctx.rand() * 2)
+    for (let k = 0; k < parts; k++) {
+      const w = s * (k ? 0.55 + ctx.rand() * 0.3 : 1),
+        tall = s * (k ? 1 + ctx.rand() : 2.2)
+      ctx.lit.shape(
+        'box',
+        { x: x + (k ? (ctx.rand() - 0.5) * s * 2 : 0), y: y - 0.3, z: z + (k ? (ctx.rand() - 0.5) * s * 1.6 : 0), sx: w, sy: tall, sz: w * 0.8, ry: ctx.rand() * TAU, rz: (ctx.rand() - 0.5) * 0.3, rx: (ctx.rand() - 0.5) * 0.2 },
+        ice.clone().multiplyScalar(0.92 + ctx.rand() * 0.14),
+        (v, c) => {
+          if (v.y > 0.92) c.lerp(snow, 0.95)
+        },
+      )
+    }
+    ctx.blob(x - s * 0.8, d - s * 0.6, s * 1.6, s * 2)
+  },
+  { s: 2 },
+)
+
+// A frozen waterfall: blue ice columns pouring down a granite step, with a
+// snow cornice on top. It stands on the ground, so place it off the piste.
+defineProp(
+  'iceFall',
+  (ctx, p) => {
+    const { x, d, width, tall } = p,
+      z = -d
+    const y = Math.min(ctx.h(x - width / 2, d), ctx.h(x + width / 2, d), ctx.h(x, d)) - 0.3
+    const ice = new THREE.Color(ctx.color('ice')),
+      white = new THREE.Color(ctx.color('pineSnow'))
+    // The rock step behind the ice.
+    ctx.lit.shape('rock', { x, y: y + tall * 0.45, z: z - 1.6, sx: width * 0.62, sy: tall * 0.62, sz: 2, ry: (ctx.rand() - 0.5) * 0.4 }, ctx.color('rock'))
+    const n = Math.round(width * 1.8)
+    for (let k = 0; k < n; k++) {
+      const u = x + (k / (n - 1) - 0.5) * width * 0.9,
+        h = tall * (0.7 + ctx.rand() * 0.35),
+        r = 0.22 + ctx.rand() * 0.3
+      ctx.lit.shape('cyl:6', { x: u, y, z: z - 0.3 + ctx.rand() * 0.5, sx: r, sy: h, sz: r * 0.8 }, ice.clone().multiplyScalar(0.9 + ctx.rand() * 0.18), (v, c) => c.lerp(white, v.y * 0.45))
+      // Icicle tips hang from the lip.
+      ctx.lit.shape('cone:5', { x: u + 0.2, y: y + h * 0.55, z: z + 0.15, sx: r * 0.7, sy: h * 0.4, sz: r * 0.6, rx: Math.PI }, ice)
+    }
+    ctx.lit.shape('ball:8', { x, y: y + tall * 0.98, z: z - 1, sx: width * 0.6, sy: 0.7, sz: 1.8 }, white)
+    ctx.blob(x - width * 0.4, d - 1, width * 0.9, 2.4)
+  },
+  { width: 6, tall: 6 },
+)
+
+// An avalanche fence: a row of timber snow rakes on the slope above the run.
+defineProp(
+  'avalancheFence',
+  (ctx, p) => {
+    const { x, d, length, ry } = p
+    const wood = ctx.color('wood'),
+      dark = ctx.color('woodDark')
+    const c = Math.cos(ry),
+      sn = Math.sin(ry)
+    const n = Math.max(2, Math.round(length / 1.6))
+    for (let k = 0; k <= n; k++) {
+      const t = k / n - 0.5
+      const px = x + t * length * c,
+        pd = d + t * length * sn
+      const y = ctx.h(px, pd)
+      // Upright post and a leaning strut behind it.
+      log(ctx.lit, [px, y - 0.2, -pd], [px, y + 2.6, -pd - 0.6], 0.07, dark)
+      log(ctx.lit, [px, y - 0.2, -pd + 1.4], [px, y + 1.7, -pd - 0.3], 0.05, wood)
+    }
+    // Horizontal boards between the posts, with snow on the top board.
+    for (let row = 0; row < 4; row++) {
+      for (let k = 0; k < n; k++) {
+        const t0 = k / n - 0.5,
+          t1 = (k + 1) / n - 0.5
+        const a = [x + t0 * length * c, 0, d + t0 * length * sn],
+          b = [x + t1 * length * c, 0, d + t1 * length * sn]
+        const lift = 0.5 + row * 0.6
+        log(ctx.lit, [a[0], ctx.h(a[0], a[2]) + lift, -a[2] - 0.1 - row * 0.13], [b[0], ctx.h(b[0], b[2]) + lift, -b[2] - 0.1 - row * 0.13], 0.08, row % 2 ? wood : dark)
+        if (row === 3) log(ctx.lit, [a[0], ctx.h(a[0], a[2]) + lift + 0.12, -a[2] - 0.5], [b[0], ctx.h(b[0], b[2]) + lift + 0.12, -b[2] - 0.5], 0.1, ctx.color('pineSnow'))
+      }
+    }
+  },
+  { length: 10, ry: 0 },
 )

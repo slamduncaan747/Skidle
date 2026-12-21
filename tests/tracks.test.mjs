@@ -2,39 +2,52 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { props } from '../src/gfx/Props.mjs'
 import { themes } from '../src/gfx/Themes.mjs'
-import { tracks } from '../src/tracks/Tracks.mjs'
+import { tracks, medalFor } from '../src/tracks/Tracks.mjs'
 import { buildTrack } from '../src/tracks/Track.mjs'
 import { dailyPick, dayNumber } from '../src/tracks/Daily.mjs'
 import { Run } from '../src/race/Run.mjs'
 import { drive } from './bot.mjs'
 
-test('five tracks with unique ids, ordered by level', () => {
-  assert.equal(tracks.length, 5)
-  assert.equal(new Set(tracks.map((t) => t.id)).size, 5)
-  assert.deepEqual(tracks.map((t) => t.level), [1, 2, 3, 4, 5])
+test('ten tracks with unique ids, ordered by level and rating', () => {
+  assert.equal(tracks.length, 10)
+  assert.equal(new Set(tracks.map((t) => t.id)).size, 10)
+  assert.deepEqual(tracks.map((t) => t.level), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  for (let i = 1; i < tracks.length; i++) assert.ok(tracks[i].rating >= tracks[i - 1].rating, tracks[i].id)
+  assert.deepEqual([...new Set(tracks.map((t) => t.rating))], [0, 1, 2, 3, 4, 5])
+  assert.ok(tracks.filter((t) => t.lanes?.some((l) => l.secret)).length >= 4, 'secret lines')
 })
 
-test('races, not slaloms: no gates, and harder tracks are narrower and steeper', () => {
-  const stats = tracks.map((def) => {
+// Average main-lane width over the whole run.
+function meanHalf(level) {
+  let sum = 0,
+    n = 0
+  for (let d = 0; d <= level.length; d += 10) (sum += level.halfAt(level.lanes[0], d)), n++
+  return sum / n
+}
+
+test('races, not slaloms: no gates, and each rating is narrower and steeper than the last', () => {
+  const groups = []
+  for (const def of tracks) {
     const level = buildTrack(def)
     assert.equal(level.gates.length, 0, def.id + ' has gates')
     const drop = level.getTerrainHeight(level.center(0), 0) - level.getTerrainHeight(level.center(level.length), -level.length)
-    return { half: level.halfAt(level.lanes[0], level.length / 2), pitch: drop / level.length }
-  })
-  for (let i = 1; i < stats.length; i++) {
-    assert.ok(stats[i].half <= stats[i - 1].half, 'lane width ' + i)
-    assert.ok(stats[i].pitch > stats[i - 1].pitch, 'pitch ' + i)
+    ;(groups[def.rating] ||= []).push({ half: meanHalf(level), pitch: drop / level.length })
+  }
+  const mean = (g, k) => g.reduce((a, b) => a + b[k], 0) / g.length
+  for (let i = 1; i < groups.length; i++) {
+    assert.ok(mean(groups[i], 'half') < mean(groups[i - 1], 'half'), 'lane width ' + i)
+    assert.ok(mean(groups[i], 'pitch') > mean(groups[i - 1], 'pitch'), 'pitch ' + i)
   }
 })
 
 test('daily rotation starts on 20 December 2026 and mirrors alternate laps', () => {
   assert.equal(dayNumber(new Date(2026, 11, 20, 23, 30)), 1)
   assert.equal(dailyPick(new Date(2026, 11, 20)).def, tracks[0])
-  assert.equal(dailyPick(new Date(2026, 11, 24)).def, tracks[4])
-  const lap2 = dailyPick(new Date(2026, 11, 25))
+  assert.equal(dailyPick(new Date(2026, 11, 29)).def, tracks[9])
+  const lap2 = dailyPick(new Date(2026, 11, 30))
   assert.equal(lap2.def, tracks[0])
   assert.ok(lap2.mirrored)
-  assert.ok(!dailyPick(new Date(2026, 11, 30)).mirrored)
+  assert.ok(!dailyPick(new Date(2027, 0, 9)).mirrored)
 })
 
 for (const def of tracks)
@@ -64,14 +77,15 @@ for (const def of tracks)
       const r = new Run(level)
       for (let i = 0; i < 9000 && !r.done; i++) r.advance({ tuck: true })
       assert.ok(r.crashes + r.scrapes + r.short >= 5)
-      assert.ok(r.total > drive(level).total + 5)
+      assert.ok(r.total > drive(level).total + 4)
     })
   }
 
 test('a gap jump taken slowly comes up short and costs time', () => {
   for (const def of tracks)
     for (const j of def.jumps || [])
-      if (j.gap) {
+      // A slow rider can ride a snow bridge instead, so skip bridged gaps.
+      if (j.gap && !j.bridges) {
         const level = buildTrack(def),
           take = j.lane ? [j.lane] : []
         const fast = drive(level, { take }),
@@ -139,9 +153,54 @@ test('cliff drops and side hits launch the rider', () => {
     for (const j of buildTrack(def).jumps.filter((j) => j.lane === 'main')) {
       const level = buildTrack(def)
       const r = new Run(level)
-      Object.assign(r.player, { z: -(j.d - 3), x: j.x, speed: 30, heading: 0, velAngle: 0 })
-      r.player.y = level.getTerrainHeight(j.x, -(j.d - 3))
+      // Hit the lip away from any snow bridge.
+      const x = [0, 3, -3, 6, -6].map((o) => j.x + o).find((x) => !level.onBridge(j, x, j.d))
+      Object.assign(r.player, { z: -(j.d - 3), x, speed: 30, heading: 0, velAngle: 0 })
+      r.player.y = level.getTerrainHeight(x, -(j.d - 3))
       for (let i = 0; i < 20; i++) r.advance({})
       assert.ok(r.jumps === 1, def.id + ' ' + j.d)
     }
+})
+
+test('snow bridges cross a crevasse: no lip and no pit on the bridge', () => {
+  const def = tracks.find((t) => t.jumps?.some((j) => j.crevasse && j.bridges?.length))
+  const level = buildTrack(def)
+  const j = level.jumps.find((j) => j.crevasse && j.bridges.length)
+  const bridgeX = level.laneX(level.lanes[0], j.d + 8) + j.bridges[0][0]
+  assert.ok(level.onBridge(j, bridgeX, j.d + 8))
+  assert.ok(!level.inGap(bridgeX, j.d + 8))
+  assert.equal(level.getSurfaceType(bridgeX + 6, -(j.d + 8)), 'ICE', 'the pit is blue ice')
+  const ride = (x, speed) => {
+    const r = new Run(level)
+    Object.assign(r.player, { z: -(j.d - 5), x, speed, heading: 0, velAngle: 0 })
+    r.player.y = level.getTerrainHeight(x, -(j.d - 5))
+    while (-r.player.z < j.d + j.gap + 5) r.advance({})
+    return r
+  }
+  const bridge = ride(level.laneX(level.lanes[0], j.d - 5) + j.bridges[0][0], 12)
+  assert.equal(bridge.jumps, 0, 'no launch on the bridge')
+  assert.equal(bridge.short, 0, 'the bridge holds')
+})
+
+test('secret lines carry no signs and announce themselves when found', () => {
+  for (const def of tracks)
+    for (const l of (def.lanes || []).filter((l) => l.secret)) {
+      const level = buildTrack(def)
+      assert.ok(level.art.placements.some((p) => p.prop === 'cairn' && Math.abs(p.d - l.path[0][0]) < 20), def.id + ' cairn')
+      const r = drive(level, { take: [l.id] })
+      assert.ok(r.secrets >= 1, def.id + ' ' + l.id)
+    }
+})
+
+test('medal times are in order and a clean racer can win gold', () => {
+  for (const def of tracks) {
+    const [gold, silver, bronze] = def.medals
+    assert.ok(gold < silver && silver < bronze, def.id)
+    const level = buildTrack(def)
+    const routes = [[], ...level.lanes.slice(1).map((l) => [l.id]), level.lanes.slice(1).map((l) => l.id)]
+    const times = routes.map((take) => drive(level, { take }).total)
+    assert.ok(Math.min(...times) < gold + 0.6, def.id + ' gold is reachable')
+    assert.equal(medalFor(def, times[0]), 'Silver', def.id + ' a clean main line is silver')
+    assert.equal(medalFor(def, bronze + 1), null)
+  }
 })

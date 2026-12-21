@@ -3,6 +3,7 @@ import { buildLevel } from '../gfx/Level.mjs'
 import { paintSky } from '../gfx/Sky.mjs'
 import { createRider } from './Rider.mjs'
 import { createSnow } from './Snow.mjs'
+import { createWeather } from './Weather.mjs'
 
 export function world(course, loadout) {
   const scene = new THREE.Scene(),
@@ -24,6 +25,7 @@ export function world(course, loadout) {
     new THREE.HemisphereLight(light.sky.color, light.sky.ground, light.sky.intensity),
   )
   const snow = createSnow(scene, course)
+  const weather = createWeather(scene, theme.weather)
   const rider = createRider(scene, loadout),
     ghost = createRider(scene, loadout, true)
   const normal = new THREE.Vector3()
@@ -126,6 +128,7 @@ export function world(course, loadout) {
       camera.rotation.set(racePitch, 0, 0)
     }
     cull(-p.z, range)
+    weather.update(camera, dt)
     for (const hook of hooks) hook({ camera, run, alpha, intro, dt, pose })
     renderer.render(scene, camera)
   }
