@@ -808,7 +808,7 @@ const PRESETS = {
     strict: 0.15,
     seed: 2,
   },
-  finetune: { name: 'finetune', courses: { 'summit/mirror': 3, trail: 1 }, steps: '3e6', strict: 0.25, seed: 2, init: 'rl/policies/allround.pt' },
+  finetune: { name: 'finetune', courses: { 'widowmaker/mirror': 3, trail: 1 }, steps: '3e6', strict: 0.25, seed: 2, init: 'rl/policies/allround.pt' },
 }
 
 function renderTraining(pane) {

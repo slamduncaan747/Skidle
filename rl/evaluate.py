@@ -19,10 +19,12 @@ from pathlib import Path
 
 import numpy as np
 
-from skidle_gym import SkidleVecEnv
+from skidle_gym import SkidleVecEnv, list_courses
 
-TRACKS = ["fox-run", "widowmaker", "whiteout", "moonlight", "glacier", "larch", "summit"]
-DAILY = [t + m for t in TRACKS for m in ("", "/mirror")]
+
+def fixed_courses():
+    """Every fixed course the game has: each daily track both ways, Comet, Sunridge and Sprint."""
+    return [c for c in list_courses() if "<" not in c and c not in ("daily", "trail", "training")]
 
 
 def load_greedy(path):
@@ -57,13 +59,14 @@ def run_courses(act, frame_skip, names, workers=None):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("policy", help="checkpoint.pt or policy.json")
-    p.add_argument("--courses", default=",".join(DAILY + ["comet", "sunridge", "sprint"]))
+    p.add_argument("--courses", help="comma-separated course names (default: every fixed course)")
     p.add_argument("--unseen", type=int, default=0, help="also test on N procedural maps")
     p.add_argument("--unseen-kind", default="trail", choices=["trail", "training"], help="trail: daily-style tracks")
     p.add_argument("--json", action="store_true")
     args = p.parse_args(argv)
     act, frame_skip = load_greedy(args.policy)
-    named_count = len(names := [c for c in args.courses.split(",") if c])
+    names = [c for c in args.courses.split(",") if c] if args.courses else fixed_courses()
+    named_count = len(names)
     names += [f"{args.unseen_kind}:{4_000_000_000 + i}" for i in range(args.unseen)]
     results = run_courses(act, frame_skip, names)
     if args.json:

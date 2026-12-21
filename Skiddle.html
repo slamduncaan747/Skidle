@@ -5196,6 +5196,8 @@ function createLocker(panel, initial, onChange) {
 
 const LINE_STEP = 1 // metres between samples
 const BONUS_SLOPE = 0.22 // steepest traverse to or from a bonus gate worth riding
+const FLIGHT_REACH = 35 // a gate this close past a jump is lined up before the lip
+const FLIGHT_LEAD = 15 // metres of straight run-in before the lip
 const ROUTE_EDGE_CAP = 20.5 // widest corridor on courses without lanes
 
 // The clean window for one gate: any x in [lo, hi] counts as a pass.
@@ -5404,6 +5406,18 @@ function buildRacingLine(course, style = {}) {
     else for (let j = -1; j <= 1; j++) clampTo(index(p.d) + j, p.inner[0], p.inner[1])
   }
 
+  // Flights: nobody steers in the air, so a gate just past a jump has to be
+  // lined up before the lip. Ride straight at it from well before the jump.
+  for (const j of course.jumps ?? []) {
+    if (j.lane && j.lane !== frame.lane(j.d).id) continue
+    const p = passes.find((q) => q.d > j.d && q.d - j.d < FLIGHT_REACH)
+    if (!p) continue
+    const target = p.kind === 'flag' ? p.x : (p.inner[0] + p.inner[1]) / 2
+    if (Math.abs(target - j.x) > (j.width ?? j.half ?? Infinity)) continue
+    const tol = p.kind === 'flag' ? 0.3 : Math.min(0.5, (p.inner[1] - p.inner[0]) / 2)
+    for (let i = index(j.d - FLIGHT_LEAD); i <= index(p.d); i++) clampTo(i, target - tol, target + tol)
+  }
+
   // Obstacles on the route: pass on the side the first guess is already on.
   const clear = style.clearance ?? 1.4
   for (const o of courseObstacles(course)) {
@@ -5556,6 +5570,10 @@ const IDLE_KEYS = Object.freeze({ left: false, right: false, tuck: false, brake:
 const LINK_READY = 0.5
 // Line slope still ridden standing up through moguls.
 const MOGUL_STRAIGHT = 0.1
+// Squaring up for a jump: seconds before the lip, and how far past it the
+// skis aim (metres).
+const LIP_TIME = 0.55
+const LIP_AIM = 20
 
 class BotDriver {
   constructor(course, persona) {
@@ -5637,6 +5655,14 @@ class BotDriver {
     return { kind: 'freeze', ticks: Math.round(14 + this.rand() * 22), gate: gateIndex }
   }
 
+  // The next jump the skis will go over within `reach` metres, if any.
+  lipAhead(d, x, reach) {
+    for (const j of this.course.jumps ?? []) {
+      if (j.d > d && j.d - d < reach && Math.abs(x - j.x) < (j.width ?? j.half ?? Infinity)) return j
+    }
+    return null
+  }
+
   // Carried past a branch entrance, or into a branch by mistake: ride on down
   // the lane the skis are in, like a person would, instead of fighting the
   // wall between lanes.
@@ -5695,7 +5721,12 @@ class BotDriver {
     const slope = (this.line.at(turnIn + 2) - this.line.at(turnIn - 2)) / 4
     const predicted = p.x + Math.sin(p.velAngle) * lead
     const targetX = this.line.at(ahead) + this.drift + offset
-    const desired = Math.max(-1.15, Math.min(1.15, Math.atan(slope) + Math.atan2(targetX - predicted, look)))
+    let desired = Math.atan(slope) + Math.atan2(targetX - predicted, look)
+    // Square up for a lip: nobody steers in the air, so in the last half
+    // second the skis point at the line well past the jump, and hold it.
+    const lip = p.grounded && this.lipAhead(d, predicted, Math.max(8, Math.min(20, p.speed * LIP_TIME)))
+    if (lip) desired = Math.atan2(this.line.at(lip.d + LIP_AIM) + this.drift - predicted, lip.d + LIP_AIM - ahead)
+    desired = Math.max(-1.15, Math.min(1.15, desired))
     const err = desired - p.heading
 
     let steer = 0

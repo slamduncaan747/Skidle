@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { courseByName } from '../src/opponents/Courses.mjs'
 import { dailyTrack } from '../src/tracks/Daily.mjs'
+import { tracks } from '../src/tracks/Tracks.mjs'
 import { RIVALS_SETTING_KEY, rivalsCacheKey, rivalsWanted } from '../src/opponents/Settings.mjs'
 import { LOCAL_POLICY_PREFIX, loadPolicy } from '../src/opponents/PolicyDriver.mjs'
 import {
@@ -94,10 +95,11 @@ test('cached boards are keyed by track and day, and grouped on the admin page', 
 })
 
 test('the schedule follows the game rotation, mirrored on every other lap', () => {
-  const days = dailySchedule(parseDay('2026-12-20'), 15)
+  const lap = tracks.length,
+    days = dailySchedule(parseDay('2026-12-20'), lap * 2 + 1)
   assert.deepEqual(
     days.map((d) => d.number),
-    Array.from({ length: 15 }, (_, k) => k + 1),
+    Array.from({ length: days.length }, (_, k) => k + 1),
   )
   assert.equal(days[0].date, '2026-12-20')
   for (const [k, day] of days.entries()) {
@@ -106,17 +108,17 @@ test('the schedule follows the game rotation, mirrored on every other lap', () =
       course = courseByName(day.course)
     assert.equal(course.name, game.name, day.date)
     assert.deepEqual(course.gates.map((g) => g.x), game.gates.map((g) => g.x), day.date)
-    if (k + 7 < days.length) {
-      assert.equal(days[k + 7].id, day.id, 'a lap is seven days')
-      assert.notEqual(days[k + 7].mirrored, day.mirrored, 'and the next lap is mirrored')
+    if (k + lap < days.length) {
+      assert.equal(days[k + lap].id, day.id, 'a lap runs every track once')
+      assert.notEqual(days[k + lap].mirrored, day.mirrored, 'and the next lap is mirrored')
     }
   }
-  assert.equal(new Set(days.slice(0, 7).map((d) => d.id)).size, 7, 'every track once a lap')
+  assert.equal(new Set(days.slice(0, lap).map((d) => d.id)).size, lap, 'every track once a lap')
 })
 
 test('every course the admin page offers loads, with its contents counted', () => {
   assert.equal(new Set(COURSE_NAMES).size, COURSE_NAMES.length)
-  for (const day of dailySchedule(parseDay('2026-12-20'), 14)) assert.ok(COURSE_NAMES.includes(day.course), day.course)
+  for (const day of dailySchedule(parseDay('2026-12-20'), tracks.length * 2)) assert.ok(COURSE_NAMES.includes(day.course), day.course)
   for (const name of COURSE_NAMES) {
     const course = courseByName(name)
     const stats = courseStats(course)
@@ -176,7 +178,7 @@ test('follow-up commands and arena links use options their tools read', () => {
 
   assert.equal(arenaUrl({ course: 'daily', bots: 7, field: 'top', cam: 'auto', start: 'mass', hud: true, tags: true, slow: 1 }), 'arena.html')
   const url = arenaUrl({
-    course: 'summit/mirror',
+    course: 'widowmaker/mirror',
     bots: 4,
     field: 'spread',
     policies: ['rl/policies/allround.json', 'local:mine'],
@@ -185,7 +187,7 @@ test('follow-up commands and arena links use options their tools read', () => {
     hud: false,
     play: true,
   })
-  assert.equal(url, 'arena.html?course=summit/mirror&bots=4&field=spread&policy=rl/policies/allround.json,local:mine&seed=2026-12-21&cam=heli&hud=0&play=1')
+  assert.equal(url, 'arena.html?course=widowmaker/mirror&bots=4&field=spread&policy=rl/policies/allround.json,local:mine&seed=2026-12-21&cam=heli&hud=0&play=1')
   const arena = read('src/opponents/arena/Arena.mjs')
   for (const key of new URL(url, 'http://x/').searchParams.keys()) assert.ok(arena.includes(`params.get('${key}')`), key)
 })
@@ -223,7 +225,7 @@ test('the bot lab, evaluate and race tabs give the numbers the scripts do', () =
   assert.equal(summary.best, Math.min(...lab.map((r) => r.total)))
   assert.ok(summary.mph > 20 && summary.mph < 120, String(summary.mph))
 
-  const route = finish(botLabSteps(courseByName('summit'), { skill: 0.9, count: 2, seed: 3, take: [] }))
+  const route = finish(botLabSteps(courseByName('widowmaker'), { skill: 0.9, count: 2, seed: 3, take: [] }))
   assert.ok(route.every((r) => r.route.length === 0), 'a forced route sticks')
 
   const allround = policy('allround')

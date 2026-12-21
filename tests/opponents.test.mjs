@@ -87,14 +87,19 @@ test('bots who know the hill chase bonus gates and stand up in the moguls', () =
 })
 
 test('a bot carried past a branch rides on down the lane it is in', () => {
-  // Knock an ace off its plan just as the cave branch opens on Summit.
-  const summit = courseByName('summit')
-  const plan = ['cave']
-  const driver = new BotDriver(summit, makePersona(23, 1, { mistakeRate: 0, take: plan }))
-  const run = new Run(summit)
+  // Knock an ace planning the cave on Moonlight back onto the main run just
+  // after the cave branches off.
+  const course = courseByName('moonlight')
+  const cave = course.lanes.find((l) => l.id === 'cave'),
+    main = course.lanes.find((l) => l.id === 'main')
+  const plan = [cave.id],
+    at = cave.from + 40
+  const driver = new BotDriver(course, makePersona(23, 1, { mistakeRate: 0, take: plan }))
+  const run = new Run(course)
   driver.reset(run)
-  while (-run.player.z < 1012) run.advance(driver.keys(run))
-  run.player.x = summit.center(1012) + 9
+  while (-run.player.z < at) run.advance(driver.keys(run))
+  assert.ok(Math.abs(run.player.x - course.laneX(main, at)) > 8, 'the ace was on its way into the cave')
+  run.player.x = course.laneX(main, at)
   while (!run.done) run.advance(driver.keys(run))
   // The knock costs the gate right after it at most, not the rest of the run.
   assert.ok(run.done && run.penalty <= 2, run.penalty / 2 + ' gates lost after the knock')
@@ -181,13 +186,13 @@ test('procedural training tracks are valid daily-style tracks an ace rides clean
   assert.ok(misses <= 1, `an ace missed ${misses} gates on 40 trails`)
   for (const [k, n] of Object.entries(seen)) assert.ok(n >= 5, `trails need ${k}: ${n}`)
   assert.deepEqual(trainingTrack(7).def, courseByName('trail:7').def)
-  assert.ok(Object.keys(courseCatalog).includes('summit/mirror'))
+  for (const def of tracks) for (const name of [def.id, def.id + '/mirror']) assert.ok(name in courseCatalog, name)
 })
 
 test('observations are finite, bounded and the right size', () => {
   assert.equal(OBS_NAMES.length, OBS_SIZE)
   assert.equal(new Set(OBS_NAMES).size, OBS_SIZE)
-  for (const course of [sunridge, courseByName('comet'), courseByName('summit/mirror'), trainingTrack(3)]) {
+  for (const course of [sunridge, courseByName('comet'), courseByName('widowmaker/mirror'), trainingTrack(3)]) {
     const driver = new BotDriver(course, makePersona(3, 0.7))
     const run = new Run(course)
     while (!run.done) {

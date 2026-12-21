@@ -14,6 +14,8 @@
 
 const LINE_STEP = 1 // metres between samples
 const BONUS_SLOPE = 0.22 // steepest traverse to or from a bonus gate worth riding
+const FLIGHT_REACH = 35 // a gate this close past a jump is lined up before the lip
+const FLIGHT_LEAD = 15 // metres of straight run-in before the lip
 const ROUTE_EDGE_CAP = 20.5 // widest corridor on courses without lanes
 
 // The clean window for one gate: any x in [lo, hi] counts as a pass.
@@ -220,6 +222,18 @@ export function buildRacingLine(course, style = {}) {
         lo[i] = hi[i] = p.x
       }
     else for (let j = -1; j <= 1; j++) clampTo(index(p.d) + j, p.inner[0], p.inner[1])
+  }
+
+  // Flights: nobody steers in the air, so a gate just past a jump has to be
+  // lined up before the lip. Ride straight at it from well before the jump.
+  for (const j of course.jumps ?? []) {
+    if (j.lane && j.lane !== frame.lane(j.d).id) continue
+    const p = passes.find((q) => q.d > j.d && q.d - j.d < FLIGHT_REACH)
+    if (!p) continue
+    const target = p.kind === 'flag' ? p.x : (p.inner[0] + p.inner[1]) / 2
+    if (Math.abs(target - j.x) > (j.width ?? j.half ?? Infinity)) continue
+    const tol = p.kind === 'flag' ? 0.3 : Math.min(0.5, (p.inner[1] - p.inner[0]) / 2)
+    for (let i = index(j.d - FLIGHT_LEAD); i <= index(p.d); i++) clampTo(i, target - tol, target + tol)
   }
 
   // Obstacles on the route: pass on the side the first guess is already on.

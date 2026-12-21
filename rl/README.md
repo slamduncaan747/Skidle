@@ -1,6 +1,6 @@
 # Skidle RL gym
 
-Train reinforcement-learning skiers on Skidle's real physics, then race them in the browser. They ride everything the game has: the seven daily tracks in both directions (curving lanes, ring gates, branch lanes, tree runs, kickers, side hits, gap jumps, cliff drops, bonus gates and moguls), Comet Pass, Sunridge, the Sprint, and endless procedural tracks for practice.
+Train reinforcement-learning skiers on Skidle's real physics, then race them in the browser. They ride everything the game has: the five daily tracks, green to double black, in both directions (curving lanes, ring gates, branch lanes, tree runs, kickers, side hits, gap jumps, cliff drops, bonus gates and moguls), Comet Pass, Sunridge, the Sprint, and endless procedural tracks for practice.
 
 ```
  Python (you train here)                   Node (the game's own code)
@@ -55,7 +55,7 @@ python rl/train.py --name fox --courses "fox-run*2,trail" --steps 4e6 --demos 20
 Measure the greedy policy, which is what races in the game:
 
 ```bash
-python rl/evaluate.py rl/runs/fox/policy.json --courses fox-run,fox-run/mirror,summit --unseen 30
+python rl/evaluate.py rl/runs/fox/policy.json --courses fox-run,fox-run/mirror,widowmaker --unseen 30
 ```
 
 Race it against twenty bots through the browser's own code:
@@ -166,6 +166,6 @@ Ideas to try next: add a recurrent layer or frame stacking and compare; train a 
 | `../admin.html` | The same evaluate, race and arena steps in the browser, plus a training command builder and curves from `progress.csv` |
 | `policies/` | Trained policies kept in git |
 
-**Courses.** Every daily track by id, plain or mirrored (`fox-run`, `fox-run/mirror`, `widowmaker`, `whiteout`, `moonlight`, `glacier`, `larch`, `summit`), `daily` (today's) or `daily:2026-12-24`, `comet`, `sunridge`, `sprint`, any new level in `src/levels/` (found automatically when its exported function returns a course), `trail` (a fresh procedural daily-style track each run), `trail:<seed>` (one fixed one), and `training` / `training:<seed>` (the older slalom-style procedural maps). New tracks added to `src/tracks/Tracks.mjs` join the list on their own. Weight them with `*`, e.g. `"fox-run*2,trail"`. `node rl/bridge.mjs --selftest` lists nothing but benchmarks; Python's `skidle_gym.list_courses()` lists them all.
+**Courses.** Every daily track by id, plain or mirrored (`fox-run`, `fox-run/mirror`, `larch`, `whiteout`, `moonlight`, `widowmaker`), `daily` (today's) or `daily:2026-12-24`, `comet`, `sunridge`, `sprint`, any new level in `src/levels/` (found automatically when its exported function returns a course), `trail` (a fresh procedural daily-style track each run), `trail:<seed>` (one fixed one), and `training` / `training:<seed>` (the older slalom-style procedural maps). New tracks added to `src/tracks/Tracks.mjs` join the list on their own. Weight them with `*`, e.g. `"fox-run*2,trail"`. `node rl/bridge.mjs --selftest` lists nothing but benchmarks; Python's `skidle_gym.list_courses()` lists them all.
 
 **Troubleshooting.** "Node.js 18+ is required" means Node is missing or not on `PATH`: install it or set `SKIDLE_NODE=/path/to/node`. "Policy was trained on observation vN" means the policy needs retraining or re-exporting after an observation change. If training is slow, raise `--workers`. If a run stalls at a fixed number of misses, see the lessons above.

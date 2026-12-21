@@ -11,6 +11,10 @@ const IDLE_KEYS = Object.freeze({ left: false, right: false, tuck: false, brake:
 const LINK_READY = 0.5
 // Line slope still ridden standing up through moguls.
 const MOGUL_STRAIGHT = 0.1
+// Squaring up for a jump: seconds before the lip, and how far past it the
+// skis aim (metres).
+const LIP_TIME = 0.55
+const LIP_AIM = 20
 
 export class BotDriver {
   constructor(course, persona) {
@@ -92,6 +96,14 @@ export class BotDriver {
     return { kind: 'freeze', ticks: Math.round(14 + this.rand() * 22), gate: gateIndex }
   }
 
+  // The next jump the skis will go over within `reach` metres, if any.
+  lipAhead(d, x, reach) {
+    for (const j of this.course.jumps ?? []) {
+      if (j.d > d && j.d - d < reach && Math.abs(x - j.x) < (j.width ?? j.half ?? Infinity)) return j
+    }
+    return null
+  }
+
   // Carried past a branch entrance, or into a branch by mistake: ride on down
   // the lane the skis are in, like a person would, instead of fighting the
   // wall between lanes.
@@ -150,7 +162,12 @@ export class BotDriver {
     const slope = (this.line.at(turnIn + 2) - this.line.at(turnIn - 2)) / 4
     const predicted = p.x + Math.sin(p.velAngle) * lead
     const targetX = this.line.at(ahead) + this.drift + offset
-    const desired = Math.max(-1.15, Math.min(1.15, Math.atan(slope) + Math.atan2(targetX - predicted, look)))
+    let desired = Math.atan(slope) + Math.atan2(targetX - predicted, look)
+    // Square up for a lip: nobody steers in the air, so in the last half
+    // second the skis point at the line well past the jump, and hold it.
+    const lip = p.grounded && this.lipAhead(d, predicted, Math.max(8, Math.min(20, p.speed * LIP_TIME)))
+    if (lip) desired = Math.atan2(this.line.at(lip.d + LIP_AIM) + this.drift - predicted, lip.d + LIP_AIM - ahead)
+    desired = Math.max(-1.15, Math.min(1.15, desired))
     const err = desired - p.heading
 
     let steer = 0

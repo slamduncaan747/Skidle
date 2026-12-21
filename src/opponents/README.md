@@ -31,35 +31,36 @@ Rivals are off for players. They show only in a browser that turns them on in ad
 
 Twelve bots per skill level, median times, 60 Hz simulation:
 
-| Skill | Sprint (400 m) | Sunridge (1,120 m) | Fox Run (1,400 m) | Summit Sunday (1,820 m) | Gates missed |
+| Skill | Sprint (400 m) | Sunridge (1,120 m) | Fox Run (1,260 m, green) | Widowmaker (1,600 m, double black) | Gates missed |
 | --- | --- | --- | --- | --- | --- |
-| 1.0 (ace) | 17.2 s | 39.1 s | 43.5 s | 56.4 s | 0% |
-| 0.8 | 18.2 s | 40.3 s | 47.6 s | 60.5 s | 3.2% |
-| 0.6 | 20.9 s | 43.5 s | 52.4 s | 69.8 s | 7.6% |
-| 0.4 | 23.1 s | 49.5 s | 62.1 s | 78.8 s | 9.4% |
-| 0.2 | 27.0 s | 55.8 s | 74.6 s | 95.4 s | 11.7% |
-| 0 (first day) | 34.1 s | 67.7 s | 96.9 s | 123.0 s | 16.2% + lots of braking |
+| 1.0 (ace) | 17.2 s | 39.1 s | 40.5 s | 48.5 s | 0.8% |
+| 0.8 | 18.2 s | 40.3 s | 43.6 s | 52.3 s | 2.7% |
+| 0.6 | 20.9 s | 43.5 s | 49.8 s | 61.3 s | 8.4% |
+| 0.4 | 23.1 s | 49.5 s | 55.5 s | 76.2 s | 11.4% |
+| 0.2 | 27.0 s | 55.8 s | 68.3 s | 90.3 s | 14.5% |
+| 0 (first day) | 34.1 s | 67.7 s | 87.2 s | 114.9 s | 21.9% + lots of braking |
 
-Times are the clock the board shows: penalties added and bonus seconds taken off. The scripted test racer in `tests/bot.mjs`, which stays on the main lane and ignores bonus gates, does Fox Run in 44.4 s and Summit Sunday in 57.3 s. An ace with no mistakes rides every daily track clean in both directions on any route (`tests/opponents.test.mjs` checks this). Branch lanes save aces 1 to 3 s and bonus gates up to 4 s; better skiers take both more often, and few below 0.45 dare a gap jump. `sampleSkill` puts about 7% of a field at ace level, 38% in the middle and the rest casual. Change it once real player times exist.
+Times are the clock the board shows: penalties added and bonus seconds taken off. The scripted test racer in `tests/bot.mjs`, which stays on the main lane and ignores bonus gates, does Fox Run in 41.6 s and Widowmaker in 48.3 s. An ace with no mistakes rides every daily track clean in both directions on any route for the test seeds (`tests/opponents.test.mjs` checks this). Across many seeds about 1 run in 75 still clips a ring, mostly on Widowmaker at around 80 mph. A branch lane saves an ace up to 3 s, though Widowmaker's Stairs cost 1.9 s. Bonus gates on the main run are worth up to 1.8 s. Better skiers take both more often, and few below 0.45 dare a gap jump. `sampleSkill` puts about 7% of a field at ace level, 38% in the middle and the rest casual. Change it once real player times exist.
 
 ### How a bot drives
 
 1. **Route.** `pickRoute` decides which branch lanes to ride from the persona's skill and seed.
 2. **Corridor.** The lane edges at every metre (or, on older courses, the groomed snow found by probing), less a margin that shrinks with skill.
 3. **Gates.** Each gate becomes a window: a ring (pass within r of its centre), an arch, or the clean side of a flag. Rings and arches narrow the corridor; flags pin the line just outside the pole.
-4. **Obstacles.** Trees (and Comet's twin spire) narrow the corridor on the side the line is already on.
-5. **Bonus gates.** Bots that know the hill (most aces, few beginners) pin the line through each bonus gate on their route. For an air bonus they ride the jump's ramp straight at it. They skip any bonus that would leave the gate before or after it too far across to make.
-6. **Projected smoothing.** Smooth the line, clamp it back into the corridor, repeat. Aces run about 30 passes, which pulls the line tight through every bend; beginners run 2 and follow the lane centre.
-7. **Driving.** Each decision aims along the line's direction a little ahead, plus a pull back onto the line, from where the skis will be once the delayed keys take effect. Skilled bots let the skis run flat for 4–7 ticks between turns to link them (Edges.mjs); others reverse straight away and skid.
-8. **Moguls.** Bots that know the hill stand up through mogul fields where the line runs straight. Before a turn they absorb the bumps in a tuck instead, because standing up at speed pops a rider into the air, where nobody can steer. The others tuck straight through and lose speed ("Too stiff for the bumps").
-9. **Recovery.** A bot carried past a branch entrance, or into a branch it did not plan, rides on down the lane it is in. A new run starts from the original plan.
+4. **Jumps.** Nobody steers in the air. When a gate sits just past a jump, the line is on that gate from 15 m above the lip and runs straight to it.
+5. **Obstacles.** Trees (and Comet's twin spire) narrow the corridor on the side the line is already on.
+6. **Bonus gates.** Bots that know the hill (most aces, few beginners) pin the line through each bonus gate on their route. For an air bonus they ride the jump's ramp straight at it. They skip any bonus that would leave the gate before or after it too far across to make.
+7. **Projected smoothing.** Smooth the line, clamp it back into the corridor, repeat. Aces run about 30 passes, which pulls the line tight through every bend; beginners run 2 and follow the lane centre.
+8. **Driving.** Each decision aims along the line's direction a little ahead, plus a pull back onto the line, from where the skis will be once the delayed keys take effect. Skilled bots let the skis run flat for 4–7 ticks between turns to link them (Edges.mjs); others reverse straight away and skid. In the last half second before a lip every bot squares up, aiming at the line 20 m past it.
+9. **Moguls.** Bots that know the hill stand up through mogul fields where the line runs straight. Before a turn they absorb the bumps in a tuck instead, because standing up at speed pops a rider into the air, where nobody can steer. The others tuck straight through and lose speed ("Too stiff for the bumps").
+10. **Recovery.** A bot carried past a branch entrance, or into a branch it did not plan, rides on down the lane it is in. A new run starts from the original plan.
 
 ## Arena (for videos)
 
 Serve the repo root with `python3 -m http.server 8000` and open the links below, or build one on the admin page's **Arena** tab:
 
 - `arena.html` races the top 7 of today's board on today's track.
-- `arena.html?course=summit/mirror&bots=8&field=spread` picks eight riders from the whole board.
+- `arena.html?course=widowmaker/mirror&bots=8&field=spread` picks eight riders from the whole board.
 - `arena.html?course=fox-run&bots=5&policy=rl/policies/allround.json` adds an RL racer. `policy=local:<name>` races a policy added on the admin page in the same browser.
 - `arena.html?course=trail:42&bots=6` races a procedural track.
 - `arena.html?play=1&bots=5` puts you on the start line with the field.
