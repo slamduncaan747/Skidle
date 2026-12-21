@@ -1,6 +1,6 @@
 # Skidle RL gym
 
-Train reinforcement-learning skiers on Skidle's real physics, then race them in the browser. They ride everything the game has: the five daily tracks, green to double black, in both directions (curving lanes, ring gates, branch lanes, tree runs, kickers, side hits, gap jumps, cliff drops, bonus gates and moguls), Comet Pass, Sunridge, the Sprint, and endless procedural tracks for practice.
+Train reinforcement-learning skiers on Skidle's real physics, then race them in the browser. They ride everything the game has: the five gate-free daily tracks, green to double black, in both directions (curving lanes, walls, branch lanes, tree glades, rock gardens, kickers, side hits, gap jumps, cliff drops and moguls), Comet Pass, Sunridge and the Sprint with their gates, and endless procedural tracks for practice.
 
 ```
  Python (you train here)                   Node (the game's own code)
@@ -46,7 +46,7 @@ python rl/train.py --name sprint --courses sprint --steps 2e6 --demos 200 --seed
 
 It first copies elite scripted bots for a few seconds (`--demos 200`), then PPO takes over. Watch the `run` column (total seconds including penalties) fall and `misses` go to zero. RL depends on luck, and PyTorch on a Mac won't replay a Linux run exactly even with the same seed. Leave out `--demos 200` to see pure RL: with the current physics, seed 2 settles on skipping 3 gates every run (see "What we learned" below).
 
-Then one daily track, with practice on procedural tracks so it learns to read gates rather than memorise them:
+Then one daily track, with practice on procedural tracks so it learns to read the hill rather than memorise it:
 
 ```bash
 python rl/train.py --name fox --courses "fox-run*2,trail" --steps 4e6 --demos 200 --seed 2
@@ -84,7 +84,7 @@ With the server running, `http://localhost:8000/admin.html` covers the same loop
 | Goal | Command |
 | --- | --- |
 | Sprint specialist | `python rl/train.py --name sprint --courses sprint --steps 2e6 --demos 200 --seed 2` |
-| One policy for every map | see `meta.base.command` in `policies/allround.json`: every daily layout both ways, `trail*10`, Comet, Sunridge, Sprint, `training*2`; 15M steps, 600 demos. Then fine-tune it on new tracks (`meta.command`). |
+| One policy for every map | see `meta.base.command` in `policies/allround.json`: the daily layouts of the time both ways, `trail*10`, Comet, Sunridge, Sprint, `training*2`; 15M steps, 600 demos. Then fine-tune it on new tracks: `meta.base.stages` and `meta.command` are the two fine-tunes it has had. |
 | Tomorrow's tracks too | weight `trail` up: a fresh procedural daily-style track every run |
 | Fine-tune for a new level | `python rl/train.py --name newmap --courses "newmap*3,training" --init rl/policies/allround.pt --steps 3e6` |
 | Pure RL, no bot help | `--demos 0 --strict 0.25` (the default) |
@@ -96,11 +96,11 @@ Copy a policy you want to keep from `rl/runs/` (git-ignored) into `rl/policies/`
 | File | Trained with | Greedy result | Best scripted bot |
 | --- | --- | --- | --- |
 | `policies/sprint.json` | The sprint-specialist recipe: 2M steps, about 2 minutes on 4 cores | Sprint 15.95 s clean. Sunridge 64.4 s clean but slow. Misses 57% of gates on unseen tracks. | Sprint 17.1 s |
-| `policies/allround.json` | The every-map recipe (15M steps, about 25 minutes on 4 cores), then the best checkpoint of a 5M-step fine-tune on the five-track pack (about 9 minutes) | All 13 courses (the 10 daily layouts, Comet, Sunridge, Sprint) clean. Fox Run 39.6 s, Widowmaker 45.5 s. 30 unseen procedural tracks all finished, 2.9% of gates missed, 66.6 mph average. | Fox Run 40.8 s, Widowmaker 46.0 s |
+| `policies/allround.json` | The every-map recipe (15M steps, about 25 minutes on 4 cores), then two fine-tunes: 5M steps on the five-track pack, then 6M steps on the gate-free daily tracks (best checkpoint, about 12 minutes) | All 13 courses (the 10 daily layouts, Comet, Sunridge, Sprint) finished, no gates missed. Fox Run 45.2 s, Moonlight Gully 44.5 s, Widowmaker 47.2 s. 1.9 tree or rock strikes per daily run, most in Larch Glade. 30 unseen procedural tracks all finished, 2.9% of gates missed, 66.2 mph average. | Fox Run 45.1 s, Moonlight Gully 46.1 s, Widowmaker 47.2 s, about 0.3 strikes per run |
 
-Each `.json` has a matching `.pt` checkpoint for `--init` fine-tuning. The file's `meta` records the command that trained it and, for a fine-tune, the one that trained its base (`meta.base`).
+Each `.json` has a matching `.pt` checkpoint for `--init` fine-tuning. The file's `meta` records the command that trained it and, for a fine-tune, the one that trained its base (`meta.base`) and any fine-tunes in between (`meta.base.stages`). Older commands name tracks that have since been replaced.
 
-The all-round policy races at the front of the best bots. Against twenty of them it wins Fox Run by 1.2 s, Widowmaker by 0.5 s and Moonlight Couloir by 1.3 s, and it takes most of the bonus gates without being told where they are. Before the fine-tune it had never seen the new Widowmaker and missed 2 of its 21 gates (4 mirrored); 5M steps weighted towards it fixed that without losing the rest. That is the "Fine-tune for a new level" recipe above. The sprint specialist beats every bot on the sprint and nothing else, which is the point of the "generalise" lesson below. For believable leaderboards use the bots. For a "pro" rival in a video, use a policy, or sample it more loosely (`new PolicyDriver(course, policy, { greedy: false, temperature: 1.5 })`).
+The all-round policy races with the best bots. Against twenty of them it wins Moonlight Gully by 1.5 s, is 0.03 s and 0.08 s behind the fastest on Widowmaker and Fox Run, and comes 3rd on Larch Glade and 4th on Kicker Canyon. When the daily tracks lost their gates it had never seen them: it finished all ten layouts but took 47 to 71 s, hit a tree or rock 5 times a run and scraped the walls. 6M steps weighted towards them (`meta.command`) brought it to 44.5 to 52.2 s and 1.9 strikes a run without losing the gated courses. That is the "Fine-tune for a new level" recipe above. It still strikes more trees than an ace bot, because it sees them only through a coarse 4×5 grid; observation features for the nearest trees, and a retrain, are the next step. The sprint specialist beats every bot on the sprint and nothing else, which is the point of the "generalise" lesson below. For believable leaderboards use the bots. For a "pro" rival in a video, use a policy, or sample it more loosely (`new PolicyDriver(course, policy, { greedy: false, temperature: 1.5 })`).
 
 ## The environment
 
@@ -122,7 +122,7 @@ Each skier steps 3 game ticks per decision (20 decisions per second, `--frame-sk
 | Next bonus gate not yet passed: distance, offset, radius, air only | 4 |
 | Moguls: in a mogul field, distance to the next one on your lane, can standing up launch you here | 3 |
 | Next boost pad: distance, offset | 2 |
-| Snow grid 4 ahead × 5 across: is it ice, is it rough (powder, off the lane, trees) | 40 |
+| Snow grid 4 ahead × 5 across: is it ice, is it rough (powder, off the lane, trees and rocks) | 40 |
 
 The edge features let a policy time linked turns: hold a turn, let the skis run flat for 3–10 ticks, then turn the other way (see `src/player/Edges.mjs`).
 
@@ -166,6 +166,6 @@ Ideas to try next: add a recurrent layer or frame stacking and compare; train a 
 | `../admin.html` | The same evaluate, race and arena steps in the browser, plus a training command builder and curves from `progress.csv` |
 | `policies/` | Trained policies kept in git |
 
-**Courses.** Every daily track by id, plain or mirrored (`fox-run`, `fox-run/mirror`, `larch`, `whiteout`, `moonlight`, `widowmaker`), `daily` (today's) or `daily:2026-12-24`, `comet`, `sunridge`, `sprint`, any new level in `src/levels/` (found automatically when its exported function returns a course), `trail` (a fresh procedural daily-style track each run), `trail:<seed>` (one fixed one), and `training` / `training:<seed>` (the older slalom-style procedural maps). New tracks added to `src/tracks/Tracks.mjs` join the list on their own. Weight them with `*`, e.g. `"fox-run*2,trail"`. `node rl/bridge.mjs --selftest` lists nothing but benchmarks; Python's `skidle_gym.list_courses()` lists them all.
+**Courses.** Every daily track by id, plain or mirrored (`fox-run`, `fox-run/mirror`, `larch-glade`, `kicker-canyon`, `moonlight-gully`, `widowmaker`), `daily` (today's) or `daily:2026-12-24`, `comet`, `sunridge`, `sprint`, any new level in `src/levels/` (found automatically when its exported function returns a course), `trail` (a fresh procedural daily-style track each run), `trail:<seed>` (one fixed one), and `training` / `training:<seed>` (the older slalom-style procedural maps). New tracks added to `src/tracks/Tracks.mjs` join the list on their own. Weight them with `*`, e.g. `"fox-run*2,trail"`. `node rl/bridge.mjs --selftest` lists nothing but benchmarks; Python's `skidle_gym.list_courses()` lists them all.
 
 **Troubleshooting.** "Node.js 18+ is required" means Node is missing or not on `PATH`: install it or set `SKIDLE_NODE=/path/to/node`. "Policy was trained on observation vN" means the policy needs retraining or re-exporting after an observation change. If training is slow, raise `--workers`. If a run stalls at a fixed number of misses, see the lessons above.
