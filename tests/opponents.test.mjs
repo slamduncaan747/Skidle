@@ -229,6 +229,17 @@ test('a policy file drives a racer and stale policies are refused', () => {
   assert.ok(racer.player.z < -10)
 })
 
+test('the checked-in policies match the game and ride the sprint clean', () => {
+  // Change Observation.mjs and these must be retrained (see rl/README.md).
+  for (const name of ['sprint', 'allround']) {
+    const policy = JSON.parse(readFileSync(join(root, 'rl/policies', name + '.json'), 'utf8'))
+    checkPolicy(policy)
+    const r = simulateRun(sprint, new PolicyDriver(sprint, policy))
+    assert.ok(r.finished && r.penalty === 0, `${name}: ${r.penalty / 2} misses`)
+    assert.ok(r.total < 18, `${name}: ${r.total}`)
+  }
+})
+
 // build.py inlines modules and strips `export`, so top-level names must be
 // unique across everything bundled together. Check our modules can join the game.
 function bundleLike(entries) {

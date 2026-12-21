@@ -17,6 +17,7 @@ export function simulateRun(course, driver, maxSeconds = 600) {
     total: run.total,
     time: run.time,
     penalty: run.penalty,
+    bonus: run.bonus ?? 0,
     passed: run.passed,
     gates: course.gates.length,
     pumps: run.pumps,

@@ -49,11 +49,11 @@ if (args.json) {
   console.log(JSON.stringify(rows.map(({ ghost, splits, ...r }) => r)))
 } else {
   console.log(`${course.name}  ${course.length} m  ${course.gates.length} gates\n`)
-  console.log('  #  racer                         total    time  miss  pumps   top mph')
+  console.log('  #  racer                         total    time  miss  bonus  pumps   top mph')
   rows.forEach((r, i) => {
     const who = (r.kind === 'rl' ? '★ ' : '  ') + r.name + (r.kind === 'bot' ? ` (skill ${r.skill.toFixed(2)})` : '')
     console.log(
-      `${String(i + 1).padStart(3)}  ${who.padEnd(28).slice(0, 28)} ${r.total.toFixed(2).padStart(7)} ${r.time.toFixed(2).padStart(7)} ${String(r.penalty / 2).padStart(5)} ${String(r.pumps).padStart(6)} ${Math.round(r.peak).toString().padStart(9)}` +
+      `${String(i + 1).padStart(3)}  ${who.padEnd(28).slice(0, 28)} ${r.total.toFixed(2).padStart(7)} ${r.time.toFixed(2).padStart(7)} ${String(r.penalty / 2).padStart(5)} ${String(r.bonus).padStart(6)} ${String(r.pumps).padStart(6)} ${Math.round(r.peak).toString().padStart(9)}` +
         (r.finished ? '' : '  DNF'),
     )
   })

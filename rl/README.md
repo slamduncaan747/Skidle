@@ -41,10 +41,10 @@ The tests check that the gym's clock matches the game's to the frame, that PyTor
 Run these from the repository root. A sprint specialist takes about two minutes:
 
 ```bash
-python rl/train.py --name sprint --courses sprint --steps 2e6 --seed 2
+python rl/train.py --name sprint --courses sprint --steps 2e6 --demos 200 --seed 2
 ```
 
-Watch the `run` column (total seconds including penalties) fall and `misses` go to zero. RL depends on luck, and PyTorch on a Mac won't replay a Linux run exactly even with the same seed. If yours settles on skipping a gate every run, see "What we learned" below: try another `--seed`, or add `--demos 200`.
+It first copies elite scripted bots for a few seconds (`--demos 200`), then PPO takes over. Watch the `run` column (total seconds including penalties) fall and `misses` go to zero. RL depends on luck, and PyTorch on a Mac won't replay a Linux run exactly even with the same seed. Leave out `--demos 200` to see pure RL: with the current physics, seed 2 settles on skipping 3 gates every run (see "What we learned" below).
 
 Then one daily track, with practice on procedural tracks so it learns to read gates rather than memorise them:
 
@@ -73,7 +73,7 @@ Live curves: `tensorboard --logdir rl/runs`. Every run also writes `rl/runs/<nam
 
 | Goal | Command |
 | --- | --- |
-| Sprint specialist | `python rl/train.py --name sprint --courses sprint --steps 2e6 --seed 2` |
+| Sprint specialist | `python rl/train.py --name sprint --courses sprint --steps 2e6 --demos 200 --seed 2` |
 | One policy for every map | see `meta.command` in `policies/allround.json`: all 14 daily layouts, `trail*10`, Comet, Sunridge, Sprint, `training*2`; 15M steps, 600 demos |
 | Tomorrow's tracks too | weight `trail` up: a fresh procedural daily-style track every run |
 | Fine-tune for a new level | `python rl/train.py --name newmap --courses "newmap*3,training" --init rl/policies/allround.pt --steps 3e6` |
@@ -85,12 +85,12 @@ Copy a policy you want to keep from `rl/runs/` (git-ignored) into `rl/policies/`
 
 | File | Trained with | Greedy result | Best scripted bot |
 | --- | --- | --- | --- |
-| `policies/sprint.json` | The sprint-specialist recipe: 2M steps, about 2 minutes | Sprint 15.43 s clean. Sunridge 40.38 s clean. Misses 44% of gates on unseen maps. | Sprint 16.32 s |
-| `policies/allround.json` | The every-map recipe: 10M steps, about 6 minutes on 4 cores | Sprint 15.02 s clean. Sunridge 35.20 s clean with 3 pumps. 50 unseen maps all finished, 1.2% of gates missed. | Sunridge 37.5 s |
+| `policies/sprint.json` | The sprint-specialist recipe: 2M steps, about 2 minutes on 4 cores | Sprint 15.95 s clean. Sunridge 64.4 s clean but slow. Misses 57% of gates on unseen tracks. | Sprint 17.1 s |
+| `policies/allround.json` | The every-map recipe: the best checkpoint (12.5M steps) of a 15M-step run, about 25 minutes on 4 cores | 17 courses (all 14 daily layouts, Comet, Sunridge, Sprint) with one gate missed in total, on Glacier Tongue mirrored. Fox Run 43.0 s, Summit Sunday 52.4 s. 30 unseen procedural tracks all finished, 4.3% of gates missed, 66.5 mph average. | Fox Run 42.3 s, Summit Sunday 56.7 s |
 
 Each `.json` has a matching `.pt` checkpoint for `--init` fine-tuning. The command and results are recorded in the file's `meta`.
 
-Both policies are faster than any bot. They carve the slalom in a tuck at about 115 km/h, which the scripted bots never try. For believable leaderboards use the bots. For a "pro" rival in a video, use a policy, or sample it more loosely (`new PolicyDriver(course, policy, { greedy: false, temperature: 1.5 })`).
+The all-round policy races level with the best bots. On Fox Run it finishes 2nd of 21 (43.0 s against an ace's 42.5 s). It wins Moonlight Couloir by 0.15 s and Summit Sunday by about 4 s, and it takes most of the bonus gates without being told where they are. The sprint specialist beats every bot on the sprint and nothing else, which is the point of the "generalise" lesson below. For believable leaderboards use the bots. For a "pro" rival in a video, use a policy, or sample it more loosely (`new PolicyDriver(course, policy, { greedy: false, temperature: 1.5 })`).
 
 ## The environment
 
@@ -139,7 +139,7 @@ These experiments each ran 1.5M steps on the sprint, about 90 seconds each, on t
 3. **A harsher miss penalty that eases back to 2 s** (`--miss-start 6`) made things *worse*: the skier learned to crawl and brake. It is kept as an option so you can see this for yourself.
 4. **Strict mode fixed the loophole** (`--strict 0.25`, now the default). For the first quarter of training a missed gate ends the run, and the rest of the course is charged at reference pace, so crashing out on purpose never pays. The edge-hugging seed then learned a clean 15.8 s sprint, faster than any bot. Over four seeds at 2M steps, two learned clean runs (15.43 and 15.45 s) and two kept one skipped gate. RL results depend on the seed, so try two or three.
 5. **Behaviour cloning is the most reliable** (`--demos 200`). The policy first copies elite scripted bots (supervised learning on their key presses, about 78% agreement). PPO then improves on them. It is clean from the first update, and all three seeds tried ended clean (15.55, 15.95 and 16.57 s). The trade-off: the policy starts near the bots' style and has to un-learn some of it to go faster.
-6. **A sprint specialist does not generalise.** It misses about 45% of gates on unseen procedural maps. Training on `training` (a new random course every run) is what teaches it to read gates in general.
+6. **A sprint specialist does not generalise.** It misses about half the gates on unseen procedural maps. Training on `training` (a new random course every run) is what teaches it to read gates in general.
 
 Ideas to try next: add a recurrent layer or frame stacking and compare; train a "cautious" persona with a larger `steer_change`; add the bots as visible obstacles and give the observation their positions; replace behaviour cloning with DAgger; search reward weights with Optuna.
 
