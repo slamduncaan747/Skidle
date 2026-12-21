@@ -209,7 +209,7 @@ function finish() {
         course.gates.length +
         target +
         '  ·  '
-      : run.crashes + ' crashes  ·  ' + run.scrapes + ' wall scrapes  ·  ' + run.jumps + ' airs\n') +
+      : run.crashes + ' crashes  ·  ' + run.scrapes + ' off piste  ·  ' + run.jumps + ' airs\n') +
     Math.round(run.peak) +
     ' MPH' +
     (track

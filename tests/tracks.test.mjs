@@ -76,7 +76,7 @@ for (const def of tracks)
     test(name + ': pointing it straight down is slow and messy', () => {
       const r = new Run(level)
       for (let i = 0; i < 9000 && !r.done; i++) r.advance({ tuck: true })
-      assert.ok(r.crashes + r.scrapes + r.short >= 5)
+      assert.ok(r.crashes + r.scrapes + r.short >= 3)
       assert.ok(r.total > drive(level).total + 4)
     })
   }
@@ -106,13 +106,36 @@ test('the best shortcut on each track beats the main line', () => {
   }
 })
 
-test('riders stay inside the lanes and cannot cross ridges', () => {
+test('riders can run into the rough beside a lane but not through the trees beyond', () => {
   const level = buildTrack(tracks[0])
   const fox = level.lanes[1]
   const d = 600,
-    between = level.laneX(fox, d) + fox.half + 2.2
-  assert.ok(level.edgeDistance(between, d) > 1.5)
-  assert.notEqual(level.limit(between, d), between)
+    rough = level.laneX(fox, d) + fox.half + 2.2,
+    trees = level.laneX(fox, d) + fox.half + level.rough + 2
+  assert.ok(level.offPiste(rough, d) > 1.5)
+  assert.equal(level.limit(rough, d), rough)
+  assert.ok(level.edgeDistance(trees, d) > level.rough)
+  assert.notEqual(level.limit(trees, d), trees)
+})
+
+test('the rough slows you like grass on a kart track, without stopping you', () => {
+  const level = buildTrack(tracks[0])
+  const d = 900,
+    edge = level.center(d) + level.halfAt(level.lanes[0], d)
+  const ride = (x) => {
+    const r = new Run(level)
+    Object.assign(r.player, { z: -d, x, speed: 28, heading: 0, velAngle: 0 })
+    r.player.y = level.getTerrainHeight(x, -d)
+    for (let i = 0; i < 60; i++) r.advance({ tuck: true })
+    return r
+  }
+  const piste = ride(edge - 4),
+    rough = ride(edge + 3)
+  assert.ok(rough.player.speed < 15, 'the rough bleeds speed: ' + rough.player.speed)
+  assert.ok(rough.player.speed > 8, 'but never stops you dead')
+  assert.ok(piste.player.speed > rough.player.speed + 12)
+  assert.equal(rough.scrapes, 1)
+  assert.ok(!rough.player.walled, 'no wall in the rough')
 })
 
 test('track authoring errors are caught', () => {

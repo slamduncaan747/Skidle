@@ -140,10 +140,10 @@ export class Run {
         events.boost = true
       }
     }
-    // Riding into the side wall scrubs speed. Count each new contact.
+    // Running off the piste into the rough scrubs speed. Count each excursion.
     if (p.scraping && !this.scraping) {
       this.scrapes++
-      events.message ||= 'Wall scrape'
+      events.message ||= p.walled ? 'Wall scrape' : 'In the rough'
     }
     this.scraping = p.scraping
     if (c.laneAt && p.grounded) {
