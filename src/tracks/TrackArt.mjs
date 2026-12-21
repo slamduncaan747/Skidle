@@ -100,6 +100,13 @@ export function trackArt(level) {
         }
       }
     }
+    // Exposed edges get close-set coral poles: past them the ground falls away.
+    for (const [a, b] of l.exposed || [])
+      for (let d = Math.ceil(a / 8) * 8; d <= b; d += 8)
+        for (const side of [-1, 1]) {
+          const x = laneX(l, d) + side * (halfAt(l, d) + 0.9)
+          if (!blocked(x, d, l)) put({ prop: 'pistePole', d, x, color: 'coral' })
+        }
     if (l.id === 'main') continue
     // Mark each branch mouth with a sign pointing into it.
     const dir = Math.sign(laneX(l, l.from + 30) - center(l.from + 30)) || 1
@@ -123,6 +130,8 @@ export function trackArt(level) {
       const x = center(d) + (rand() * 2 - 1) * 58
       const out = edgeDistance(x, d)
       if (out < verge + 1.5) continue
+      // Below a knife edge the slope falls away: keep its face bare.
+      if (out < 14 && level.exposedAt(level.laneAt(x, d).lane, d)) continue
       const r = rand()
       if (r < 0.03 && out > verge + 2 && out < verge + 11) put({ prop: 'spire', d, x, size: 7 + rand() * 4, width: 2.6 + rand() })
       else if (r < 0.06) put({ prop: 'bush', d, x, s: 0.8 + rand() * 0.8 })

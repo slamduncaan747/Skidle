@@ -32,17 +32,19 @@ const BANK = 1.6 // metres of bank a jump lip spreads onto beyond its lane
 // track: you can ride out into it, but it drags you down to a crawl. The trees
 // ROUGH metres out are the only hard wall.
 export const ROUGH = 6
+const FALL = 1.4 // metres past an exposed edge before you go over
 
 export function buildTrack(source, mirrored = false) {
   const def = mirrored ? mirrorTrack(source) : source
   const length = def.length
   const lanes = [
-    { id: 'main', name: def.name, path: def.path, half: def.half ?? 13, ice: def.ice, powder: def.powder },
+    { id: 'main', name: def.name, path: def.path, half: def.half ?? 13, ice: def.ice || [], powder: def.powder || [], exposed: def.exposed || [] },
     ...(def.lanes || []),
   ].map((l) => ({
     half: 5,
     ice: [],
     powder: [],
+    exposed: [],
     ...l,
     from: l.id === 'main' ? -80 : l.path[0][0],
     to: l.id === 'main' ? length + 400 : l.path[l.path.length - 1][0],
@@ -210,14 +212,25 @@ export function buildTrack(source, mirrored = false) {
     return h
   }
 
+  // Exposed stretches of a lane run along a knife edge: past the rough lip the
+  // ground falls away, and a rider who goes over is fished out with a penalty.
+  const exposure = (l, d) =>
+    l.exposed.reduce((m, [a, b]) => Math.max(m, ease(a - 6, a + 4, d) * (1 - ease(b - 4, b + 6, d))), 0)
+  const exposedAt = (l, d) => l.exposed.some(([a, b]) => d >= a && d <= b)
+  function fallAt(x, d) {
+    const { lane: l, out } = laneAt(x, d)
+    return out > FALL && exposedAt(l, d)
+  }
   const top = 420
   function getTerrainHeight(x, z) {
     const d = -z
     let y = top - fall(d) + 0.5 * Math.sin(d * 0.021) + 0.18 * Math.cos(x * 0.07 + d * 0.013)
-    const out = edgeDistance(x, d)
+    const { lane: near, out } = laneAt(x, d)
     if (out > 0) {
       const e = Math.min(out, 18)
-      y += e * e * 0.05 + Math.max(0, out - 18) * 0.7
+      const rise = e * e * 0.05 + Math.max(0, out - 18) * 0.7
+      const m = near.exposed.length ? exposure(near, d) : 0
+      y += rise * (1 - m) - m * (ease(FALL - 0.4, FALL + 4, out) * 18 - Math.max(0, out - 26) * 0.5)
     }
     return y + rollerLift(d) + jumpLift(x, d) + mogulLift(x, d) + bermLift(x, d)
   }
@@ -313,6 +326,8 @@ export function buildTrack(source, mirrored = false) {
     laneAt,
     edgeDistance,
     offPiste,
+    fallAt,
+    exposedAt,
     rough: ROUGH,
     limit,
     pads,

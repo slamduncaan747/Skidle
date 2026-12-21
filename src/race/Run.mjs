@@ -84,6 +84,16 @@ export class Run {
         events.graze = true
       }
     }
+    // Over the edge of an exposed ridge: fished back onto the lane, +2 s.
+    if (c.fallAt && p.grounded && c.fallAt(p.x, d)) {
+      const l = c.laneAt(p.x, d).lane
+      Object.assign(p, { x: c.laneX(l, d), heading: 0, velAngle: 0, speed: 8, vy: 0 })
+      p.y = c.getTerrainHeight(p.x, p.z)
+      this.falls = (this.falls || 0) + 1
+      this.penalty += 2
+      events.message = 'Over the edge  +2 s'
+      events.graze = true
+    }
     if (c.pads) {
       for (const pad of c.pads) {
         if (

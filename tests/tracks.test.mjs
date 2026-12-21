@@ -8,10 +8,11 @@ import { dailyPick, dayNumber } from '../src/tracks/Daily.mjs'
 import { Run } from '../src/race/Run.mjs'
 import { drive } from './bot.mjs'
 
-test('ten tracks with unique ids, ordered by level and rating', () => {
-  assert.equal(tracks.length, 10)
-  assert.equal(new Set(tracks.map((t) => t.id)).size, 10)
-  assert.deepEqual(tracks.map((t) => t.level), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+test('fifteen tracks with unique ids, ordered by level and rating', () => {
+  assert.equal(tracks.length, 15)
+  assert.equal(new Set(tracks.map((t) => t.id)).size, 15)
+  assert.deepEqual(tracks.map((t) => t.level), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+  assert.deepEqual(tracks.filter((t) => t.suite === 'expert').map((t) => t.level), [11, 12, 13, 14, 15])
   for (let i = 1; i < tracks.length; i++) assert.ok(tracks[i].rating >= tracks[i - 1].rating, tracks[i].id)
   assert.deepEqual([...new Set(tracks.map((t) => t.rating))], [0, 1, 2, 3, 4, 5])
   assert.ok(tracks.filter((t) => t.lanes?.some((l) => l.secret)).length >= 4, 'secret lines')
@@ -44,10 +45,11 @@ test('daily rotation starts on 20 December 2026 and mirrors alternate laps', () 
   assert.equal(dayNumber(new Date(2026, 11, 20, 23, 30)), 1)
   assert.equal(dailyPick(new Date(2026, 11, 20)).def, tracks[0])
   assert.equal(dailyPick(new Date(2026, 11, 29)).def, tracks[9])
-  const lap2 = dailyPick(new Date(2026, 11, 30))
+  assert.equal(dailyPick(new Date(2027, 0, 3)).def, tracks[14])
+  const lap2 = dailyPick(new Date(2027, 0, 4))
   assert.equal(lap2.def, tracks[0])
   assert.ok(lap2.mirrored)
-  assert.ok(!dailyPick(new Date(2027, 0, 9)).mirrored)
+  assert.ok(!dailyPick(new Date(2027, 0, 19)).mirrored)
 })
 
 for (const def of tracks)
