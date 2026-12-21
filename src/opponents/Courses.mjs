@@ -348,7 +348,7 @@ export function trainingTrack(seed = 1) {
   })
 }
 
-// 'sunridge', 'fox-run/mirror', 'daily' (today), 'daily:2026-12-24',
+// 'sunridge', 'corduroy/mirror', 'daily' (today), 'daily:2026-12-24',
 // 'training:<seed>' (procedural slalom) or 'trail:<seed>' (procedural track).
 export function courseByName(name) {
   if (courseCatalog[name]) return courseCatalog[name]()

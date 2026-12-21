@@ -24,6 +24,9 @@ import { trackArt } from './TrackArt.mjs'
 //   rollers: [{ from, to, wave, amp }], trees: [[d, offset, lane]],
 //   rocks: [[d, offset, lane, r]], moguls: [[from, to, lane]], berms: gain,
 //   bonus: [[d, offset, lane, r, 'air']], tunnels, cabins,
+//   boosts: [[d, offset, lane]] groomed strips that add speed,
+//   walls: height of the ground beside the piste (1 normal, 0.4 open bowl, 2.5 canyon),
+//   exposed: [[from, to]] knife-edge stretches where the ground falls away,
 //   gates are optional: a track without them is a pure race.
 //   zones: [[end, name]], splits: [d, ...], forest: 0..1, seed,
 // }
@@ -222,13 +225,15 @@ export function buildTrack(source, mirrored = false) {
     return out > FALL && exposedAt(l, d)
   }
   const top = 420
+  const walls = def.walls ?? 1
   function getTerrainHeight(x, z) {
     const d = -z
     let y = top - fall(d) + 0.5 * Math.sin(d * 0.021) + 0.18 * Math.cos(x * 0.07 + d * 0.013)
     const { lane: near, out } = laneAt(x, d)
     if (out > 0) {
       const e = Math.min(out, 18)
-      const rise = e * e * 0.05 + Math.max(0, out - 18) * 0.7
+      // `walls` shapes the ground beside the piste: low for an open bowl, high for a canyon.
+      const rise = (e * e * 0.05 + Math.max(0, out - 18) * 0.7) * walls
       const m = near.exposed.length ? exposure(near, d) : 0
       y += rise * (1 - m) - m * (ease(FALL - 0.4, FALL + 4, out) * 18 - Math.max(0, out - 26) * 0.5)
     }
@@ -303,7 +308,8 @@ export function buildTrack(source, mirrored = false) {
         throw new Error(`${def.id}: gate at ${d} m has no gate on lane ${l.id}`)
     }
   }
-  const pads = [] // backcountry tracks have no boost strips
+  // Freshly groomed corduroy strips: ride over one for a burst of speed.
+  const pads = (def.boosts || []).map(([d, offset = 0, id]) => ({ d, x: laneX(at(id), d) + offset, lane: at(id).id }))
   // Obstacles: trees and boulders. Grazing a tree costs a third of your speed;
   // a boulder stops you almost dead.
   const trees = [
@@ -361,11 +367,16 @@ export function mirrorTrack(def) {
     ...def,
     path: flipPath(def.path),
     lanes: (def.lanes || []).map((l) => ({ ...l, path: flipPath(l.path) })),
-    jumps: (def.jumps || []).map((j) => (j.offset ? { ...j, offset: 0 - j.offset } : j)),
+    jumps: (def.jumps || []).map((j) => ({
+      ...j,
+      ...(j.offset ? { offset: 0 - j.offset } : {}),
+      ...(j.bridges ? { bridges: j.bridges.map(([o, h]) => [0 - o, h]) } : {}),
+    })),
     bonus: (def.bonus || []).map(flipRow),
     cabins: (def.cabins || []).map(flipRow),
     gates: (def.gates || []).map(flipRow),
     trees: (def.trees || []).map(flipRow),
+    boosts: (def.boosts || []).map(flipRow),
     rocks: (def.rocks || []).map(flipRow),
   }
 }

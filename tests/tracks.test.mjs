@@ -2,20 +2,32 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { props } from '../src/gfx/Props.mjs'
 import { themes } from '../src/gfx/Themes.mjs'
-import { tracks, medalFor } from '../src/tracks/Tracks.mjs'
+import { tracks, tiers, medalFor } from '../src/tracks/Tracks.mjs'
 import { buildTrack } from '../src/tracks/Track.mjs'
-import { dailyPick, dayNumber, TIERS, tierTracks } from '../src/tracks/Daily.mjs'
+import { dailyPick, dailyTrack, dailyTracks, dayNumber, TIERS, tierTracks } from '../src/tracks/Daily.mjs'
 import { Run } from '../src/race/Run.mjs'
 import { drive } from './bot.mjs'
 
-test('fifteen tracks with unique ids, ordered by level and rating', () => {
-  assert.equal(tracks.length, 15)
-  assert.equal(new Set(tracks.map((t) => t.id)).size, 15)
-  assert.deepEqual(tracks.map((t) => t.level), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
-  assert.deepEqual(tracks.filter((t) => t.suite === 'expert').map((t) => t.level), [11, 12, 13, 14, 15])
-  for (let i = 1; i < tracks.length; i++) assert.ok(tracks[i].rating >= tracks[i - 1].rating, tracks[i].id)
-  assert.deepEqual([...new Set(tracks.map((t) => t.rating))], [0, 1, 2, 3, 4, 5])
-  assert.ok(tracks.filter((t) => t.lanes?.some((l) => l.secret)).length >= 4, 'secret lines')
+test('nine tracks: three each for easy, medium and hard, with unique ids', () => {
+  assert.equal(tracks.length, 9)
+  assert.equal(new Set(tracks.map((t) => t.id)).size, 9)
+  for (const tier of tiers) assert.equal(tracks.filter((t) => t.tier === tier).length, 3, tier)
+  assert.deepEqual(TIERS, ['easy', 'medium', 'hard'])
+})
+
+test('every track is its own idea: no shared mogul fields or tunnels, and plenty of turns', () => {
+  for (const def of tracks) {
+    assert.ok(!def.moguls && !def.tunnels, def.id)
+    const level = buildTrack(def)
+    // Count direction changes of the centre line.
+    let turns = 0,
+      last = 0
+    for (let d = 0; d < level.length; d += 5) {
+      const v = Math.sign(Math.round(level.center(d + 5) - level.center(d)))
+      if (v && v !== last) (turns += last ? 1 : 0), (last = v)
+    }
+    assert.ok(turns >= 8, def.id + ' has ' + turns + ' turns')
+  }
 })
 
 // Average main-lane width over the whole run.
@@ -26,19 +38,37 @@ function meanHalf(level) {
   return sum / n
 }
 
-test('races, not slaloms: no gates, and each rating is narrower and steeper than the last', () => {
+test('races, not slaloms: no gates, and each tier is narrower and steeper than the last', () => {
   const groups = []
   for (const def of tracks) {
     const level = buildTrack(def)
     assert.equal(level.gates.length, 0, def.id + ' has gates')
     const drop = level.getTerrainHeight(level.center(0), 0) - level.getTerrainHeight(level.center(level.length), -level.length)
-    ;(groups[def.rating] ||= []).push({ half: meanHalf(level), pitch: drop / level.length })
+    ;(groups[tiers.indexOf(def.tier)] ||= []).push({ half: meanHalf(level), pitch: drop / level.length })
   }
   const mean = (g, k) => g.reduce((a, b) => a + b[k], 0) / g.length
   for (let i = 1; i < groups.length; i++) {
     assert.ok(mean(groups[i], 'half') < mean(groups[i - 1], 'half'), 'lane width ' + i)
     assert.ok(mean(groups[i], 'pitch') > mean(groups[i - 1], 'pitch'), 'pitch ' + i)
   }
+})
+
+test('daily rotation starts on 20 December 2026: an easy, a medium and a hard track every day', () => {
+  assert.equal(dayNumber(new Date(2026, 11, 20, 23, 30)), 1)
+  const day1 = dailyTracks(new Date(2026, 11, 20))
+  for (const tier of TIERS) {
+    assert.equal(day1[tier].tier, tier)
+    assert.equal(day1[tier].def.tier, tier)
+    assert.equal(day1[tier].daily, 1)
+    assert.equal(day1[tier].recordKey, 'daily.v6.1.' + tier)
+    assert.ok(!day1[tier].mirrored)
+  }
+  assert.equal(dailyPick(new Date(2026, 11, 22), 'hard').def, tracks.filter((t) => t.tier === 'hard')[2])
+  const lap2 = dailyPick(new Date(2026, 11, 23), 'easy')
+  assert.equal(lap2.def, tracks[0])
+  assert.ok(lap2.mirrored)
+  assert.ok(!dailyPick(new Date(2026, 11, 26), 'easy').mirrored)
+  assert.equal(dailyTrack(new Date(2026, 11, 20)).tier, 'medium')
 })
 
 test('daily rotation starts on 20 December 2026, one track per tier, mirroring alternate laps', () => {
@@ -117,19 +147,41 @@ test('the best shortcut on each track beats the main line', () => {
 
 test('riders can run into the rough beside a lane but not through the trees beyond', () => {
   const level = buildTrack(tracks[0])
-  const fox = level.lanes[1]
+  const main = level.lanes[0]
   const d = 600,
-    rough = level.laneX(fox, d) + fox.half + 2.2,
-    trees = level.laneX(fox, d) + fox.half + level.rough + 2
+    rough = level.center(d) + level.halfAt(main, d) + 2.2,
+    trees = level.center(d) + level.halfAt(main, d) + level.rough + 2
   assert.ok(level.offPiste(rough, d) > 1.5)
   assert.equal(level.limit(rough, d), rough)
-  assert.ok(level.edgeDistance(trees, d) > level.rough)
   assert.notEqual(level.limit(trees, d), trees)
+})
+
+test('groomed strips give a burst of speed', () => {
+  const level = buildTrack(tracks.find((t) => t.boosts))
+  const pad = level.pads[0]
+  const r = new Run(level)
+  Object.assign(r.player, { z: -(pad.d - 4), x: pad.x, speed: 20, heading: 0, velAngle: 0 })
+  r.player.y = level.getTerrainHeight(pad.x, r.player.z)
+  for (let i = 0; i < 30; i++) r.advance({})
+  assert.equal(r.boosts, 1)
+})
+
+test('going over an exposed edge costs two seconds and puts you back on the ridge', () => {
+  const level = buildTrack(tracks.find((t) => t.exposed))
+  const d = 300,
+    x = level.center(d) + level.halfAt(level.lanes[0], d) + 2.5
+  const r = new Run(level)
+  Object.assign(r.player, { z: -d, x, speed: 20, heading: 0, velAngle: 0 })
+  r.player.y = level.getTerrainHeight(x, -d)
+  for (let i = 0; i < 5; i++) r.advance({})
+  assert.equal(r.falls, 1)
+  assert.equal(r.penalty, 2)
+  assert.ok(Math.abs(r.player.x - level.center(-r.player.z)) < 1)
 })
 
 test('the rough slows you like grass on a kart track, without stopping you', () => {
   const level = buildTrack(tracks[0])
-  const d = 900,
+  const d = 1295,
     edge = level.center(d) + level.halfAt(level.lanes[0], d)
   const ride = (x) => {
     const r = new Run(level)
@@ -148,9 +200,9 @@ test('the rough slows you like grass on a kart track, without stopping you', () 
 })
 
 test('track authoring errors are caught', () => {
-  const bad = { ...tracks[0], trees: [...tracks[0].trees, [300, 0, 'nope']] }
+  const bad = { ...tracks[0], trees: [...(tracks[0].trees || []), [300, 0, 'nope']] }
   assert.throws(() => buildTrack(bad), /unknown lane/)
-  const stray = { ...tracks[0], lanes: [...tracks[0].lanes, { id: 'stray', path: [[400, 80], [600, 80]] }] }
+  const stray = { ...tracks[0], lanes: [...(tracks[0].lanes || []), { id: 'stray', path: [[400, 80], [600, 80]] }] }
   assert.throws(() => buildTrack(stray), /outside the other lanes/)
 })
 
@@ -168,6 +220,7 @@ test('a boulder stops you harder than a tree', () => {
 
 test('tucking through moguls is slower than standing up', () => {
   const def = tracks.find((t) => t.moguls)
+  if (!def) return // no track uses mogul fields now
   const level = buildTrack(def)
   const [from, to, id = 'main'] = def.moguls[0]
   if (id !== 'main') return

@@ -4,7 +4,7 @@
 // One JSON request per line in, one JSON reply per line out. Arrays of numbers
 // travel as base64 float32 so a step of 64 skiers costs microseconds, not ms.
 //
-//   {"cmd":"init","num_envs":16,"courses":["fox-run","trail"],"frame_skip":3,"seed":0}
+//   {"cmd":"init","num_envs":16,"courses":["corduroy","trail"],"frame_skip":3,"seed":0}
 //   {"cmd":"reset"}                      -> {"obs": b64}
 //   {"cmd":"step","actions":[0,4,8,...]} -> {"obs","reward","terminated","truncated","infos","final_obs"}
 //   {"cmd":"set_courses","courses":[...]}   change the course pool (curriculum)
@@ -271,7 +271,7 @@ export async function createServer() {
 
 async function selftest() {
   const handle = await createServer()
-  const info = handle({ cmd: 'init', num_envs: 32, courses: ['sprint', 'fox-run', 'comet', 'trail', 'training'] })
+  const info = handle({ cmd: 'init', num_envs: 32, courses: ['sprint', 'corduroy', 'comet', 'trail', 'training'] })
   handle({ cmd: 'reset' })
   const rand = seededRandom(3)
   let episodes = 0

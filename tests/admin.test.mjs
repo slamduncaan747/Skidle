@@ -126,7 +126,8 @@ test('cached boards are keyed by track and day, and grouped on the admin page', 
 })
 
 test('the schedule follows the game rotation, mirrored on every other lap', () => {
-  const lap = tracks.length,
+  // The admin schedule shows the default (medium) daily track.
+  const lap = tracks.filter((t) => t.tier === 'medium').length,
     days = dailySchedule(parseDay('2026-12-20'), lap * 2 + 1)
   assert.deepEqual(
     days.map((d) => d.number),
@@ -165,7 +166,7 @@ test('training commands use only flags rl/train.py accepts, quoted for zsh', () 
 
   const command = trainCommand({
     name: 'allround',
-    courses: [['fox-run', 1], ['comet', 2], ['trail', 10], ['daily', 0]],
+    courses: [['corduroy', 1], ['comet', 2], ['trail', 10], ['daily', 0]],
     steps: '15e6',
     demos: 600,
     bcEpochs: 10,
@@ -178,7 +179,7 @@ test('training commands use only flags rl/train.py accepts, quoted for zsh', () 
   })
   assert.equal(
     command,
-    "python rl/train.py --name allround --courses 'fox-run,comet*2,trail*10' --steps 15e6 --envs 96 --workers 6 --demos 600 --bc-epochs 10 --strict 0.15 --reward '{\"steer_change\": 0.01}' --seed 2",
+    "python rl/train.py --name allround --courses 'corduroy,comet*2,trail*10' --steps 15e6 --envs 96 --workers 6 --demos 600 --bc-epochs 10 --strict 0.15 --reward '{\"steer_change\": 0.01}' --seed 2",
   )
   for (const flag of used(command)) assert.ok(flags.has(flag), flag)
 
@@ -211,7 +212,7 @@ test('follow-up commands and arena links use options their tools read', () => {
 
   assert.equal(arenaUrl({ course: 'daily', bots: 7, field: 'top', cam: 'auto', start: 'mass', hud: true, tags: true, slow: 1 }), 'arena.html')
   const url = arenaUrl({
-    course: 'widowmaker/mirror',
+    course: 'hairpin-wall/mirror',
     bots: 4,
     field: 'spread',
     policies: ['rl/policies/allround.json', 'local:mine'],
@@ -220,7 +221,7 @@ test('follow-up commands and arena links use options their tools read', () => {
     hud: false,
     play: true,
   })
-  assert.equal(url, 'arena.html?course=widowmaker/mirror&bots=4&field=spread&policy=rl/policies/allround.json,local:mine&seed=2026-12-21&cam=heli&hud=0&play=1')
+  assert.equal(url, 'arena.html?course=hairpin-wall/mirror&bots=4&field=spread&policy=rl/policies/allround.json,local:mine&seed=2026-12-21&cam=heli&hud=0&play=1')
   const arena = read('src/opponents/arena/Arena.mjs')
   for (const key of new URL(url, 'http://x/').searchParams.keys()) assert.ok(arena.includes(`params.get('${key}')`), key)
 })
@@ -258,7 +259,7 @@ test('the bot lab, evaluate and race tabs give the numbers the scripts do', () =
   assert.equal(summary.best, Math.min(...lab.map((r) => r.total)))
   assert.ok(summary.mph > 20 && summary.mph < 120, String(summary.mph))
 
-  const route = finish(botLabSteps(courseByName('widowmaker'), { skill: 0.9, count: 2, seed: 3, take: [] }))
+  const route = finish(botLabSteps(courseByName('hairpin-wall'), { skill: 0.9, count: 2, seed: 3, take: [] }))
   assert.ok(route.every((r) => r.route.length === 0), 'a forced route sticks')
 
   const allround = policy('allround')

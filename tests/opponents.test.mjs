@@ -19,7 +19,7 @@ import { seededRandom } from '../src/opponents/Random.mjs'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const sprint = courseByName('sprint')
 const sunridge = courseByName('sunridge')
-const foxRun = courseByName('fox-run')
+const foxRun = courseByName('corduroy')
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
 
 test('bots finish every kind of course and skill shows on the clock', () => {
@@ -90,7 +90,8 @@ test('bots who know the hill chase bonus gates and stand up in the moguls', () =
   assert.equal(chase.run.penalty, 0)
   assert.ok(chase.driver.line.bonus.length >= 2 && chase.run.bonus > skip.run.bonus, `bonus ${chase.run.bonus} vs ${skip.run.bonus}`)
   assert.ok(chase.run.total < skip.run.total, `chasing bonuses pays: ${chase.run.total} vs ${skip.run.total}`)
-  const widow = courseByName('widowmaker')
+  // No daily track has mogul fields now; a procedural trail does.
+  const widow = courseByName('trail:70')
   const stand = ride(widow, { bumps: true, take: [] }),
     stiff = ride(widow, { bumps: false, take: [] })
   assert.equal(stand.stiff, 0)
@@ -98,10 +99,10 @@ test('bots who know the hill chase bonus gates and stand up in the moguls', () =
 })
 
 test('a bot carried past a branch rides on down the lane it is in', () => {
-  // Knock an ace planning the cave on Moonlight Gully back onto the main run
-  // just after the cave branches off.
-  const course = courseByName('moonlight-gully')
-  const cave = course.lanes.find((l) => l.id === 'cave'),
+  // Knock an ace planning Big Gap on Kicker Canyon back onto the main run
+  // just after Big Gap branches off.
+  const course = courseByName('kicker-canyon')
+  const cave = course.lanes.find((l) => l.id === 'biggap'),
     main = course.lanes.find((l) => l.id === 'main')
   const plan = [cave.id],
     at = cave.from + 40
@@ -109,7 +110,7 @@ test('a bot carried past a branch rides on down the lane it is in', () => {
   const run = new Run(course)
   driver.reset(run)
   while (-run.player.z < at) run.advance(driver.keys(run))
-  assert.ok(Math.abs(run.player.x - course.laneX(main, at)) > 8, 'the ace was on its way into the cave')
+  assert.ok(Math.abs(run.player.x - course.laneX(main, at)) > 8, 'the ace was on its way into Big Gap')
   run.player.x = course.laneX(main, at)
   while (!run.done) run.advance(driver.keys(run))
   // The knock costs the gate right after it at most, not the rest of the run.
@@ -120,7 +121,7 @@ test('a bot carried past a branch rides on down the lane it is in', () => {
 })
 
 test('without gates, mistakes happen at the trees and rocks', () => {
-  const glade = courseByName('larch-glade')
+  const glade = courseByName('larch-woods')
   const ride = (skill, mistakes) =>
     [1, 2, 3, 4, 5, 6].map((s) => {
       const driver = new BotDriver(glade, makePersona(s * 31, skill, mistakes ? {} : { mistakeRate: 0 }))
@@ -220,7 +221,7 @@ test('procedural training tracks are valid daily-style tracks an ace rides clean
 test('observations are finite, bounded and the right size', () => {
   assert.equal(OBS_NAMES.length, OBS_SIZE)
   assert.equal(new Set(OBS_NAMES).size, OBS_SIZE)
-  for (const course of [sunridge, courseByName('comet'), courseByName('widowmaker/mirror'), trainingTrack(3)]) {
+  for (const course of [sunridge, courseByName('comet'), courseByName('hairpin-wall/mirror'), trainingTrack(3)]) {
     const driver = new BotDriver(course, makePersona(3, 0.7))
     const run = new Run(course)
     while (!run.done) {

@@ -207,7 +207,7 @@ export function trainCommand(o) {
 }
 
 // The follow-up commands for a run folder.
-export function runCommands(name, course = 'fox-run') {
+export function runCommands(name, course = 'corduroy') {
   const path = `rl/runs/${name}/policy.json`
   return {
     evaluate: `python rl/evaluate.py ${path} --unseen 30`,

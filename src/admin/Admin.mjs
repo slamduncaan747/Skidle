@@ -803,7 +803,7 @@ function drawCharts(box, rows, title) {
 // ---- Training command builder ---------------------------------------------------
 const PRESETS = {
   sprint: { name: 'sprint', courses: { sprint: 1 }, steps: '2e6', demos: 200, strict: 0.25, seed: 2 },
-  track: { name: 'fox', courses: { 'fox-run': 2, trail: 1 }, steps: '4e6', demos: 200, strict: 0.25, seed: 2 },
+  track: { name: 'fox', courses: { 'corduroy': 2, trail: 1 }, steps: '4e6', demos: 200, strict: 0.25, seed: 2 },
   allround: {
     name: 'allround',
     courses: {
@@ -821,7 +821,7 @@ const PRESETS = {
     strict: 0.15,
     seed: 2,
   },
-  finetune: { name: 'finetune', courses: { 'widowmaker/mirror': 3, trail: 1 }, steps: '3e6', strict: 0.25, seed: 2, init: 'rl/policies/allround.pt' },
+  finetune: { name: 'finetune', courses: { 'hairpin-wall/mirror': 3, trail: 1 }, steps: '3e6', strict: 0.25, seed: 2, init: 'rl/policies/allround.pt' },
 }
 
 function renderTraining(pane) {
@@ -903,7 +903,7 @@ function renderTraining(pane) {
     box.innerHTML = ''
     box.append(commandBlock(text))
     const then = pane.querySelector('.then'),
-      next = runCommands(form.run.value.trim() || 'run', courses.find(([, w]) => w > 0)?.[0]?.replace(/^(trail|training|daily)$/, 'fox-run') ?? 'fox-run')
+      next = runCommands(form.run.value.trim() || 'run', courses.find(([, w]) => w > 0)?.[0]?.replace(/^(trail|training|daily)$/, 'corduroy') ?? 'corduroy')
     then.innerHTML = ''
     for (const [label, cmd] of [
       ['Measure it', next.evaluate],
