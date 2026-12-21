@@ -1597,9 +1597,13 @@ function buildTrack(source, mirrored = false) {
     let y = top - fall(d) + 0.5 * Math.sin(d * 0.021) + 0.18 * Math.cos(x * 0.07 + d * 0.013)
     const { lane: near, out } = laneAt(x, d)
     if (out > 0) {
-      const e = Math.min(out, 18)
-      // `walls` shapes the ground beside the piste: low for an open bowl, high for a canyon.
-      const rise = (e * e * 0.05 + Math.max(0, out - 18) * 0.7) * walls
+      // The rough verge stays almost level, so a rider who runs wide can always
+      // ski back out. The slope only rears up past it, behind the trees.
+      // `walls` shapes that slope: low for an open bowl, high for a canyon.
+      const r = Math.min(out, ROUGH),
+        u = Math.max(0, out - ROUGH),
+        e = Math.min(u, 18)
+      const rise = r * r * 0.02 + (e * e * 0.05 + Math.max(0, u - 18) * 0.7 + u * 0.12) * walls
       const m = near.exposed.length ? exposure(near, d) : 0
       y += rise * (1 - m) - m * (ease(FALL - 0.4, FALL + 4, out) * 18 - Math.max(0, out - 26) * 0.5)
     }
@@ -2128,8 +2132,9 @@ const powderSurf = Object.freeze({
 const MAX_HEADING = (70 * Math.PI) / 180
 const MAX_SLIP = (35 * Math.PI) / 180 // ±35° strict clamp
 const ROUGH_START = 1.0 // metres past the piste edge where the rough bites
-const ROUGH_CAP = 9 // m/s the rough drags you toward (about 20 MPH)
-const ROUGH_DRAG = 2.6 // per second: how fast speed above the cap bleeds off
+const ROUGH_CAP = 13 // m/s the rough drags you toward (about 29 MPH)
+const ROUGH_DRAG = 1.8 // per second: how fast speed above the cap bleeds off
+const ROUGH_FLOOR = 7 // m/s: the rough slows you but never leaves you stuck
 
 function createSkier(terrain) {
   return {
@@ -2245,6 +2250,7 @@ function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
     if (skier.offPiste) {
       const bite = Math.min(1, (rough - ROUGH_START) / 1.5)
       if (skier.speed > ROUGH_CAP) skier.speed -= (skier.speed - ROUGH_CAP) * ROUGH_DRAG * bite * dt
+      else skier.speed = Math.max(skier.speed, ROUGH_FLOOR)
     }
     const link = finishEdge(skier, steer, rotation, dt)
     if (link) {
@@ -2302,10 +2308,20 @@ function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
   if (bound !== skier.x) {
     clearEdges(skier)
     skier.x = bound
-    if (side * skier.heading > 0) skier.heading = 0
-    if (terrain.center && skier.grounded) {
-      skier.velAngle = -side * 0.18
-      skier.speed = Math.max(5, skier.speed - 0.75 * skier.speed * dt)
+    if (terrain.limit) {
+      // Glance off the trees: turned back toward the piste, keeping most of
+      // your speed, so a wall never pins you.
+      if (side * skier.heading > -0.25) skier.heading = -side * 0.25
+      if (skier.grounded) {
+        skier.velAngle = skier.heading
+        skier.speed = Math.max(ROUGH_FLOOR, skier.speed - 0.5 * skier.speed * dt)
+      }
+    } else {
+      if (side * skier.heading > 0) skier.heading = 0
+      if (terrain.center && skier.grounded) {
+        skier.velAngle = -side * 0.18
+        skier.speed = Math.max(5, skier.speed - 0.75 * skier.speed * dt)
+      }
     }
   }
 

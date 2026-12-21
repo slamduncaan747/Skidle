@@ -231,9 +231,13 @@ export function buildTrack(source, mirrored = false) {
     let y = top - fall(d) + 0.5 * Math.sin(d * 0.021) + 0.18 * Math.cos(x * 0.07 + d * 0.013)
     const { lane: near, out } = laneAt(x, d)
     if (out > 0) {
-      const e = Math.min(out, 18)
-      // `walls` shapes the ground beside the piste: low for an open bowl, high for a canyon.
-      const rise = (e * e * 0.05 + Math.max(0, out - 18) * 0.7) * walls
+      // The rough verge stays almost level, so a rider who runs wide can always
+      // ski back out. The slope only rears up past it, behind the trees.
+      // `walls` shapes that slope: low for an open bowl, high for a canyon.
+      const r = Math.min(out, ROUGH),
+        u = Math.max(0, out - ROUGH),
+        e = Math.min(u, 18)
+      const rise = r * r * 0.02 + (e * e * 0.05 + Math.max(0, u - 18) * 0.7 + u * 0.12) * walls
       const m = near.exposed.length ? exposure(near, d) : 0
       y += rise * (1 - m) - m * (ease(FALL - 0.4, FALL + 4, out) * 18 - Math.max(0, out - 26) * 0.5)
     }
