@@ -86,13 +86,18 @@
         <p>
           With plain PPO on the slalom sprint, the agent learned to tuck straight down one edge of the course. That passes every gate on
           that side, skips every gate on the other, and still finishes fast enough that the 2 s penalties look worth it. Switching to a real
-          slalom line would cost more in the short term than the agent could see, so it stayed there. This is textbook reward hacking, and
-          two fixes worked:
+          slalom line would cost more in the short term than the agent could see, so it stayed there. This is textbook reward hacking.
+          I tried two fixes, three seeds each:
         </p>
         <ul class="tight">
           <li><b>Curriculum ("strict mode"):</b> for the first quarter of training a missed gate ends the run, and the rest of the course is charged at reference pace, so skipping can never pay.</li>
           <li><b>Imitation first:</b> behaviour-clone 200 runs from the scripted expert bots (supervised learning on their key presses), then let PPO improve on them.</li>
         </ul>
+        <p>
+          Only imitation was reliable. Plain PPO and the curriculum each found the clean line on one seed of three and settled for
+          skipping gates on the other two; every imitation seed was down to almost no misses within about 150,000 decisions, several times sooner than the lucky seeds of the other two, and kept getting faster. Starting near
+          a decent policy matters more here than punishing the shortcut.
+        </p>
         <div class="chart" id="ablation"></div>
         <p class="note" id="ablation-note"></p>
       </section>
