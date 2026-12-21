@@ -84,7 +84,7 @@ With the server running, `http://localhost:8000/admin.html` covers the same loop
 | Goal | Command |
 | --- | --- |
 | Sprint specialist | `python rl/train.py --name sprint --courses sprint --steps 2e6 --demos 200 --seed 2` |
-| One policy for every map | see `meta.command` in `policies/allround.json`: all 14 daily layouts, `trail*10`, Comet, Sunridge, Sprint, `training*2`; 15M steps, 600 demos |
+| One policy for every map | see `meta.base.command` in `policies/allround.json`: every daily layout both ways, `trail*10`, Comet, Sunridge, Sprint, `training*2`; 15M steps, 600 demos. Then fine-tune it on new tracks (`meta.command`). |
 | Tomorrow's tracks too | weight `trail` up: a fresh procedural daily-style track every run |
 | Fine-tune for a new level | `python rl/train.py --name newmap --courses "newmap*3,training" --init rl/policies/allround.pt --steps 3e6` |
 | Pure RL, no bot help | `--demos 0 --strict 0.25` (the default) |
@@ -96,11 +96,11 @@ Copy a policy you want to keep from `rl/runs/` (git-ignored) into `rl/policies/`
 | File | Trained with | Greedy result | Best scripted bot |
 | --- | --- | --- | --- |
 | `policies/sprint.json` | The sprint-specialist recipe: 2M steps, about 2 minutes on 4 cores | Sprint 15.95 s clean. Sunridge 64.4 s clean but slow. Misses 57% of gates on unseen tracks. | Sprint 17.1 s |
-| `policies/allround.json` | The every-map recipe: the best checkpoint (12.5M steps) of a 15M-step run, about 25 minutes on 4 cores | 17 courses (all 14 daily layouts, Comet, Sunridge, Sprint) with one gate missed in total, on Glacier Tongue mirrored. Fox Run 43.0 s, Summit Sunday 52.4 s. 30 unseen procedural tracks all finished, 4.3% of gates missed, 66.5 mph average. | Fox Run 42.3 s, Summit Sunday 56.7 s |
+| `policies/allround.json` | The every-map recipe (15M steps, about 25 minutes on 4 cores), then the best checkpoint of a 5M-step fine-tune on the five-track pack (about 9 minutes) | All 13 courses (the 10 daily layouts, Comet, Sunridge, Sprint) clean. Fox Run 39.6 s, Widowmaker 45.5 s. 30 unseen procedural tracks all finished, 2.9% of gates missed, 66.6 mph average. | Fox Run 40.8 s, Widowmaker 46.0 s |
 
-Each `.json` has a matching `.pt` checkpoint for `--init` fine-tuning. The command and results are recorded in the file's `meta`.
+Each `.json` has a matching `.pt` checkpoint for `--init` fine-tuning. The file's `meta` records the command that trained it and, for a fine-tune, the one that trained its base (`meta.base`).
 
-The all-round policy races level with the best bots. On Fox Run it finishes 2nd of 21 (43.0 s against an ace's 42.5 s). It wins Moonlight Couloir by 0.15 s and Summit Sunday by about 4 s, and it takes most of the bonus gates without being told where they are. The sprint specialist beats every bot on the sprint and nothing else, which is the point of the "generalise" lesson below. For believable leaderboards use the bots. For a "pro" rival in a video, use a policy, or sample it more loosely (`new PolicyDriver(course, policy, { greedy: false, temperature: 1.5 })`).
+The all-round policy races at the front of the best bots. Against twenty of them it wins Fox Run by 1.2 s, Widowmaker by 0.5 s and Moonlight Couloir by 1.3 s, and it takes most of the bonus gates without being told where they are. Before the fine-tune it had never seen the new Widowmaker and missed 2 of its 21 gates (4 mirrored); 5M steps weighted towards it fixed that without losing the rest. That is the "Fine-tune for a new level" recipe above. The sprint specialist beats every bot on the sprint and nothing else, which is the point of the "generalise" lesson below. For believable leaderboards use the bots. For a "pro" rival in a video, use a policy, or sample it more loosely (`new PolicyDriver(course, policy, { greedy: false, temperature: 1.5 })`).
 
 ## The environment
 

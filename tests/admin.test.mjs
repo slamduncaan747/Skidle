@@ -158,9 +158,11 @@ test('training commands use only flags rl/train.py accepts, quoted for zsh', () 
 
   // The recipes recorded in the checked-in policies replay with today's flags.
   for (const name of ['allround', 'sprint']) {
-    const recipe = policy(name).meta.command
-    assert.match(recipe, /^python rl\/train\.py /, name)
-    for (const flag of used(recipe)) assert.ok(flags.has(flag), `${name} ${flag}`)
+    const { meta } = policy(name)
+    for (const recipe of [meta.command, meta.base?.command].filter(Boolean)) {
+      assert.match(recipe, /^python rl\/train\.py /, name)
+      for (const flag of used(recipe)) assert.ok(flags.has(flag), `${name} ${flag}`)
+    }
   }
 })
 

@@ -597,6 +597,11 @@ function renderPolicies(pane) {
             .join(' · ')
         : ''
       if (m.command) card.append(commandBlock(m.command))
+      // A fine-tune also names the run it started from.
+      if (m.base?.command) {
+        card.append(el(`<p class="muted">Fine-tuned from: ${esc(m.base.note ?? 'an earlier run')}</p>`))
+        card.append(commandBlock(m.base.command))
+      }
       card.onclick = (e) => {
         const a = e.target.dataset?.a
         if (a === 'pick') {
