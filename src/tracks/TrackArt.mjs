@@ -34,6 +34,14 @@ export function trackArt(level) {
           put({ prop: 'rock', d: j.d + 1 + k * 1.5, x: laneX(l, j.d) + j.offset + side * (half + 1.5 + k * 1.2), s: 1.6 - k * 0.3 })
       put({ prop: 'jumpRamp', d: j.d, path, half, length: 6 })
     } else put({ prop: 'jumpRamp', d: j.d, path, half })
+    if (j.crevasse) {
+      // Snow bridges span the pit; seracs stand at its ends.
+      const span = Math.max(4, j.gap - 4)
+      for (const [offset, half] of j.bridges)
+        put({ prop: 'snowBridge', d: j.d + 2, x: laneX(l, j.d) + j.offset + offset, half, length: span, depth: j.depth })
+      const w = halfAt(l, j.d + j.gap / 2)
+      for (const side of [-1, 1]) put({ prop: 'serac', d: j.d + j.gap / 2, x: laneX(l, j.d + j.gap / 2) + side * (w + 4), s: 1.6 + rand() })
+    }
     if (j.gap) {
       // Red marker poles either side of the landing show how far to fly.
       const land = j.d + j.gap
@@ -42,7 +50,15 @@ export function trackArt(level) {
     }
   }
   for (const t of level.trees)
-    put(t.kind === 'rock' ? { prop: 'rock', d: -t.z, x: t.x, s: t.r * 0.95 } : { prop: 'pine', d: -t.z, x: t.x, h: 5 + rand() * 2.5 })
+    put(
+      t.kind === 'rock'
+        ? def.rockProp === 'serac'
+          ? { prop: 'serac', d: -t.z, x: t.x, s: t.r * 1.5, solo: true }
+          : { prop: 'rock', d: -t.z, x: t.x, s: t.r * 0.95, solo: true }
+        : { prop: def.treeProp ?? 'pine', d: -t.z, x: t.x, h: 5 + rand() * 2.5 },
+    )
+  // Free-form scenery: [prop, d, offset from the main lane centre, params].
+  for (const [prop, d, offset = 0, params = {}] of def.decor || []) put({ prop, d, x: center(d) + offset, ...params })
   for (const d of level.rollers) put({ prop: 'crestLine', d, x: center(d), half: halfAt(main, d) })
   // Snow caves: a run of ice arches over a lane.
   for (const [from, to, id = 'main'] of def.tunnels || []) {
@@ -59,6 +75,13 @@ export function trackArt(level) {
   const blocked = (x, d, self) =>
     lanes.some((o) => o !== self && d >= o.from && d <= o.to && Math.abs(x - laneX(o, d)) < halfAt(o, d) + 1)
   for (const l of lanes) {
+    if (l.secret) {
+      // A secret line has no poles or signs, just a cairn beside its mouth.
+      const dir = Math.sign(laneX(l, l.from + 30) - center(l.from + 30)) || 1
+      const d = l.from + 14
+      put({ prop: 'cairn', d, x: laneX(l, d) + dir * (halfAt(l, d) + 1.2) })
+      continue
+    }
     const from = Math.max(0, l.from),
       to = Math.min(length + 30, l.to)
     for (const side of [-1, 1]) {
@@ -102,7 +125,10 @@ export function trackArt(level) {
       if (r < 0.03 && out > 5 && out < 14) put({ prop: 'spire', d, x, size: 7 + rand() * 4, width: 2.6 + rand() })
       else if (r < 0.06) put({ prop: 'bush', d, x, s: 0.8 + rand() * 0.8 })
       else if (r < 0.14) put({ prop: 'rock', d, x, s: 0.6 + rand() * 1.1 })
-      else if (r < 0.14 + (def.forest ?? 0.6)) put({ prop: 'pine', d, x, h: 6 + rand() * 9 + Math.min(out, 20) * 0.2 })
+      else if (r < 0.14 + (def.forest ?? 0.6)) {
+        const kind = def.forestMix && rand() < def.forestMix[1] ? def.forestMix[0] : 'pine'
+        put({ prop: kind, d, x, h: 6 + rand() * 9 + Math.min(out, 20) * 0.2 })
+      }
     }
   }
   return {

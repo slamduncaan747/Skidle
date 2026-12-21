@@ -13,10 +13,14 @@ import { trackArt } from './TrackArt.mjs'
 //   id, name, tagline, tip, theme, length,
 //   grade: [[d, slope], ...],          // slope applies from d onward
 //   path: [[d, x], ...], half,         // main lane
-//   lanes: [{ id, name, path, half, ice, powder }],
+//   lanes: [{ id, name, path, half, ice, powder, secret }],
+//     secret lanes get no signs or hints: their mouths hide in the trees.
 //   ice: [[from, to]], powder: [[from, to]],   // main lane surfaces
 //   gates: [[d, offset, lane, r]] (pass within r of the centre),
-//   jumps: [{ d, lane, height, gap, depth, pop }],
+//   jumps: [{ d, lane, kind, offset, width, height, run, land, gap, depth, pop,
+//             crevasse, bridges: [[offset, half]] }],
+//     a crevasse is a gap with an ice pit; bridges are flat snow bridges
+//     across it that you can ride instead of jumping.
 //   rollers: [{ from, to, wave, amp }], trees: [[d, offset, lane]],
 //   rocks: [[d, offset, lane, r]], moguls: [[from, to, lane]], berms: gain,
 //   bonus: [[d, offset, lane, r, 'air']], tunnels, cabins,
@@ -102,8 +106,20 @@ export function buildTrack(source, mirrored = false) {
       gap: j.gap ?? 0,
       depth: j.depth ?? 6,
       pop: j.pop ?? (drop ? 1.2 : 2.5),
+      crevasse: !!j.crevasse,
+      bridges: j.bridges || [],
     }
   })
+  // 1 on a snow bridge across a jump's pit, 0 away from every bridge.
+  function bridgeMask(j, x, d) {
+    let m = 0
+    for (const [offset, half] of j.bridges) {
+      const u = Math.abs(x - laneX(lane[j.lane], d) - j.offset - offset)
+      m = Math.max(m, 1 - ease(half, half + 0.8, u))
+    }
+    return m
+  }
+  const onBridge = (j, x, d) => j.bridges.length > 0 && bridgeMask(j, x, d) > 0.5
   function jumpLift(x, d) {
     let h = 0
     for (const j of jumps) {
@@ -111,7 +127,8 @@ export function buildTrack(source, mirrored = false) {
       if (a < -j.run || a > Math.max(j.gap, j.land) + 10) continue
       const l = lane[j.lane]
       const w = j.width ?? halfAt(l, d)
-      const side = 1 - ease(w, w + (j.width ? 2.5 : 5), Math.abs(x - laneX(l, d) - j.offset))
+      let side = 1 - ease(w, w + (j.width ? 2.5 : 5), Math.abs(x - laneX(l, d) - j.offset))
+      if (j.bridges.length) side *= 1 - bridgeMask(j, x, d)
       if (side <= 0) continue
       if (a <= 0) h += side * j.height * ((j.run + a) / j.run) ** 2
       else if (a < j.land) h += side * j.height * (1 - a / j.land)
@@ -157,14 +174,16 @@ export function buildTrack(source, mirrored = false) {
     air: air === 'air',
     lane: at(id).id,
   }))
-  const inGap = (x, d) =>
-    jumps.some(
+  const gapAt = (x, d) =>
+    jumps.find(
       (j) =>
         j.gap &&
         d > j.d + 3 &&
         d < j.d + j.gap &&
-        Math.abs(x - laneX(lane[j.lane], d)) < halfAt(lane[j.lane], d) + 2,
+        Math.abs(x - laneX(lane[j.lane], d)) < halfAt(lane[j.lane], d) + 2 &&
+        !onBridge(j, x, d),
     )
+  const inGap = (x, d) => !!gapAt(x, d)
 
   const rollers = []
   for (const r of def.rollers || []) {
@@ -203,7 +222,9 @@ export function buildTrack(source, mirrored = false) {
   function getSurfaceType(x, z) {
     const d = -z
     const { lane: l, out } = laneAt(x, d)
-    if (out > 0.5 || inGap(x, d)) return 'POWDER'
+    const pit = gapAt(x, d)
+    if (pit) return pit.crevasse ? 'ICE' : 'POWDER'
+    if (out > 0.5) return 'POWDER'
     if (within(l.ice, d)) return 'ICE'
     if (within(l.powder, d)) return 'POWDER'
     return 'GROOMED'
@@ -287,6 +308,8 @@ export function buildTrack(source, mirrored = false) {
     jumps,
     bonus,
     inMoguls,
+    inGap,
+    onBridge,
     gates,
     trees,
     rollers,
@@ -332,7 +355,8 @@ function trackHint(level, run) {
   )
   if (jump && (jump.lane === here.id || jump.lane === 'main')) {
     const side = jump.width ? (jump.x > p.x + 2 ? '  ›' : jump.x < p.x - 2 ? '  ‹' : '') : ''
-    if (jump.kind === 'drop') return 'Cliff drop  ·  Commit' + side
+    if (jump.kind === 'drop') return (jump.gap ? 'Cliff gap  ·  Carry speed' : 'Cliff drop  ·  Commit') + side
+    if (jump.crevasse) return jump.bridges.length ? 'Crevasse  ·  Jump it or ride a bridge' : 'Crevasse  ·  Tuck and send it'
     return (jump.gap ? 'Gap jump  ·  Tuck for speed' : jump.width ? 'Side hit' : 'Jump ahead  ·  Line up') + side
   }
   if (level.inMoguls(p.x, d)) return 'Moguls  ·  Stand up, no tuck'
@@ -341,7 +365,7 @@ function trackHint(level, run) {
   const b = level.bonus.find((b) => b.d - d > 0 && b.d - d < 45 && !run.hit.has(b))
   if (b && (b.lane === here.id || b.lane === 'main'))
     return (b.air ? 'Air bonus  ·  ' : 'Bonus gate  ·  ') + (b.x > p.x + 2 ? '›' : b.x < p.x - 2 ? '‹' : '↓')
-  const branch = level.lanes.find((l) => l.id !== 'main' && l.from - d > 0 && l.from - d < 75)
+  const branch = level.lanes.find((l) => l.id !== 'main' && !l.secret && l.from - d > 0 && l.from - d < 75)
   if (branch) {
     const dir = level.laneX(branch, branch.from + 25) - level.center(branch.from + 25)
     const label = branch.name + '  ·  ' + Math.ceil(branch.from - d) + ' m'

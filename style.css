@@ -668,3 +668,32 @@ em {
 #routes.tracks [aria-pressed="true"] i.double {
   box-shadow: 8px -8px 0 0 white;
 }
+
+#best {
+  white-space: pre-line;
+}
+/* Ten tracks: a compact list. */
+#routes.tracks {
+  gap: 1px;
+}
+#routes.tracks button {
+  padding: 5px 12px;
+}
+#routes.tracks i.extreme {
+  outline: 2px solid #d5793c;
+  outline-offset: 1px;
+}
+#routes.tracks [data-medal="gold"] small {
+  color: #b8860b;
+}
+#routes.tracks [data-medal="silver"] small {
+  color: #7a8794;
+}
+#routes.tracks [data-medal="bronze"] small {
+  color: #a0623a;
+}
+#dailyInfo {
+  display: block;
+  white-space: normal;
+  line-height: 1.3;
+}

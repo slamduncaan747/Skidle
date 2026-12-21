@@ -673,6 +673,35 @@ em {
 #routes.tracks [aria-pressed="true"] i.double {
   box-shadow: 8px -8px 0 0 white;
 }
+
+#best {
+  white-space: pre-line;
+}
+/* Ten tracks: a compact list. */
+#routes.tracks {
+  gap: 1px;
+}
+#routes.tracks button {
+  padding: 5px 12px;
+}
+#routes.tracks i.extreme {
+  outline: 2px solid #d5793c;
+  outline-offset: 1px;
+}
+#routes.tracks [data-medal="gold"] small {
+  color: #b8860b;
+}
+#routes.tracks [data-medal="silver"] small {
+  color: #7a8794;
+}
+#routes.tracks [data-medal="bronze"] small {
+  color: #a0623a;
+}
+#dailyInfo {
+  display: block;
+  white-space: normal;
+  line-height: 1.3;
+}
 </style>
   <canvas id="sky"></canvas
   ><canvas id="game"></canvas>
@@ -1239,13 +1268,21 @@ function sunridge(sprint = false) {
 // counts, so the course itself is the challenge. Walls scrub speed, trees cost
 // a third of it, boulders stop you dead and a slow gap jump drops you in the pit.
 //
-// Five tracks, level 1 (green) to level 5 (double black), each built around
-// its own idea:
-//   1 Fox Run          big sweeping valley turns, rollers, a first shortcut
-//   2 Larch Glade      tree skiing: pick gaps through the larches or take the cat track
-//   3 Kicker Canyon    a jump line: rhythm kickers, a step down, gaps, Big Line or Chicken Run
-//   4 Moonlight Gully  a narrow bobsled gully with banked turns, ice and boulders
-//   5 Widowmaker       steep and narrow: cornice, hairpins, boulder field, cliff, crevasse
+// Ten tracks, level 1 (green) to level 10 (extreme), each built around its
+// own idea. `rating` indexes the piste colours below.
+//    1 Fox Run          big sweeping valley turns, rollers, a first shortcut
+//    2 Larch Glade      tree skiing: pick gaps through the larches or take the cat track
+//    3 Kicker Canyon    a jump line: rhythm kickers, a step down, gaps, Big Line or Chicken Run
+//    4 Frozen Falls     a frozen creek: ice, frozen waterfalls to drop, a frozen lake, a secret cave
+//    5 Moonlight Gully  a narrow bobsled gully with banked turns, ice and boulders
+//    6 Avalanche Alley  a debris chute: boulder fields, rubble bumps, the Fence Line
+//    7 Widowmaker       steep and narrow: cornice, hairpins, boulder field, cliff, crevasse
+//    8 Crevasse Field   a glacier under the northern lights: jump the crevasses or ride snow bridges
+//    9 Pillow Line      steep old forest: a stack of pillow drops, the Staircase, deep powder
+//   10 Summit Line      everything, in a blizzard, from the summit to the valley
+//
+// Secret lanes (secret: true) get no signs or hints, just a cairn at the mouth.
+// Every track has medal times; tests/tracks.test.mjs keeps them honest.
 
 // Piste colours for levels 1 to 5.
 const difficulty = [
@@ -1254,7 +1291,16 @@ const difficulty = [
   ['Red', '#d8453b'],
   ['Black', '#1d222b'],
   ['Double black', '#1d222b'],
+  ['Extreme', '#1d222b'],
 ]
+
+// Medal times in seconds: [gold, silver, bronze]. Gold beats our best test
+// racer on its fastest line; silver and bronze are clean runs down the main line.
+const medalNames = ['Gold', 'Silver', 'Bronze']
+function medalFor(def, total) {
+  const i = (def?.medals || []).findIndex((t) => total <= t)
+  return i < 0 ? null : medalNames[i]
+}
 
 // Deterministic scatter for tree glades and boulder fields. Rows cross a lane
 // every `every` metres and obstacles in a row sit at least `spacing` apart, so
@@ -1273,6 +1319,8 @@ const foxRun = {
   id: 'fox-run',
   name: 'Fox Run',
   level: 1,
+  rating: 0,
+  medals: [44.6, 47.8, 52.8],
   tagline: 'A wide sunny valley of big sweeping turns, rollers and a kicker to finish',
   tip: 'Cut the inside of each turn without touching the wall. The Fox Hole skips the big bend.',
   theme: 'alpineDay',
@@ -1302,6 +1350,10 @@ const larch = {
   id: 'larch-glade',
   name: 'Larch Glade',
   level: 2,
+  rating: 1,
+  medals: [44.5, 47.4, 52.4],
+  treeProp: 'larch',
+  forestMix: ['larch', 0.55],
   tagline: 'Tree skiing through golden larches, or the long way round on the cat track',
   tip: 'Look for the gaps, not the trees. The Cat Track is clear but long; the Needle is short and tight.',
   theme: 'dusk',
@@ -1337,6 +1389,8 @@ const kickerCanyon = {
   id: 'kicker-canyon',
   name: 'Kicker Canyon',
   level: 3,
+  rating: 2,
+  medals: [46.6, 49.6, 54.6],
   tagline: 'A jump line down a sunlit canyon: rhythm kickers, a step down and two gaps',
   tip: 'Land straight and tuck for the gaps. Big Line flies the canyon; Chicken Run takes the bumps.',
   theme: 'goldenHour',
@@ -1373,7 +1427,9 @@ const kickerCanyon = {
 const moonlight = {
   id: 'moonlight-gully',
   name: 'Moonlight Gully',
-  level: 4,
+  level: 5,
+  rating: 3,
+  medals: [43.6, 46.9, 51.9],
   tagline: 'A narrow bobsled gully at night: banked turns, black ice and boulders on the inside',
   tip: 'Use the banks and stay off the walls. Boulders guard the apexes. The Ice Cave is a straight, slick shortcut.',
   theme: 'night',
@@ -1410,7 +1466,9 @@ const moonlight = {
 const widowmaker = {
   id: 'widowmaker',
   name: 'Widowmaker',
-  level: 5,
+  level: 7,
+  rating: 4,
+  medals: [45.7, 50, 55],
   tagline: 'Steep, narrow and blind: cornice, hairpins, a boulder field, a cliff and the crevasse',
   tip: 'Finishing without a crash is the achievement. The Goat Path and Widow Gap are for the brave.',
   theme: 'storm',
@@ -1449,8 +1507,228 @@ const widowmaker = {
   zones: [[100, 'Cornice'], [520, 'Hairpins'], [720, 'Boulder Field'], [970, 'Widow Bend'], [1140, 'The Step'], [1410, 'Knife Esses'], [1510, 'Bumps'], [1650, 'Crevasse']],
 }
 
-// Ordered easiest to hardest (level 1 to 5). Daily.mjs features one per day.
-const tracks = [foxRun, larch, kickerCanyon, moonlight, widowmaker]
+const frozenFalls = {
+  id: 'frozen-falls',
+  name: 'Frozen Falls',
+  level: 4,
+  rating: 2,
+  medals: [41.8, 44.7, 49.7],
+  tagline: 'Down a frozen creek at sunrise: ice, two frozen waterfalls, a frozen lake and a cave behind the falls',
+  tip: 'Edges bite less on ice, so start each turn early. The Creek Cut skips the big bend. Something hides behind the second waterfall.',
+  theme: 'sunrise',
+  seed: 53,
+  length: 1450,
+  half: [[0, 10], [640, 10], [690, 19], [830, 19], [880, 10], [1450, 10]],
+  forest: 0.6,
+  berms: 9,
+  grade: [[0, 0.25], [340, 0.28], [640, 0.22], [880, 0.29], [1250, 0.26]],
+  path: [
+    [0, 0], [80, 0], [150, 16], [220, -14], [290, 10], [340, 0], [420, 0], [500, 34], [560, 34], [640, 0],
+    [960, 0], [1030, -32], [1100, -32], [1170, 6], [1240, -10], [1300, 0], [1450, 0],
+  ],
+  ice: [[360, 500], [560, 640], [660, 860], [930, 1240]],
+  lanes: [
+    { id: 'cut', name: 'Creek Cut', half: 4.5, ice: [[470, 600]], path: [[425, -2], [470, -6], [600, -6], [645, -2]] },
+    { id: 'behind', name: 'Behind the Falls', half: 4, secret: true, ice: [[990, 1150]], path: [[965, 3], [1000, 8], [1140, 8], [1175, 5]] },
+  ],
+  rocks: [
+    ...scatterRows('main', 700, 830, { every: 20, span: 15, spacing: 9, seed: 21, r: 1.1 }),
+    [520, 1.8, 'cut', 0.9], [575, -1.8, 'cut', 0.9],
+    [1200, -3.5], [1265, 3],
+  ],
+  jumps: [
+    { d: 360, kind: 'drop', height: 3.5, run: 24 },
+    { d: 900, kind: 'drop', height: 4, run: 26 },
+    { d: 1380, height: 2.8, pop: 3 },
+  ],
+  tunnels: [[1008, 1132, 'behind']],
+  decor: [
+    ['iceFall', 368, -18, { width: 7, tall: 7 }], ['iceFall', 370, 17, { width: 5, tall: 6 }],
+    ['iceFall', 908, -17, { width: 8, tall: 8 }], ['iceFall', 906, 17, { width: 6, tall: 7 }],
+    ['iceFall', 1010, 17, { width: 4, tall: 7 }],
+  ],
+  cabins: [[260, 40, 0.4], [760, -48, -0.2]],
+  zones: [[340, 'Creek Esses'], [420, 'First Falls'], [640, 'Creek Cut'], [880, 'Frozen Lake'], [960, 'Second Falls'], [1300, 'Ice Bends'], [1450, 'Sunrise Kicker']],
+}
+
+const avalancheAlley = {
+  id: 'avalanche-alley',
+  name: 'Avalanche Alley',
+  level: 6,
+  rating: 3,
+  medals: [45.2, 48.4, 53.4],
+  tagline: 'An old avalanche path on a bluebird day: boulder fields, rubble bumps and the Fence Line',
+  tip: 'Boulders stop you dead, so look two rows ahead. The Fence Line is fast and tight. There is a way through the trees, if you can find it.',
+  theme: 'bluebird',
+  seed: 61,
+  length: 1550,
+  half: [[0, 10], [100, 9], [420, 9], [560, 9], [600, 8], [1550, 8]],
+  forest: 0.55,
+  berms: 10,
+  grade: [[0, 0.3], [400, 0.27], [560, 0.31], [900, 0.28], [1220, 0.3]],
+  path: [
+    [0, 0], [90, 0], [170, -24], [250, 18], [330, -20], [400, 0], [560, 0], [620, 30], [690, 30], [760, -10], [820, -10],
+    [900, 24], [960, 24], [1040, -6], [1100, 10], [1160, -6], [1220, 0], [1550, 0],
+  ],
+  lanes: [
+    { id: 'fence', name: 'Fence Line', half: 3.5, path: [[575, 2], [610, -4], [740, -6], [790, -8]] },
+    { id: 'trees', name: 'Tree Island', half: 4.5, secret: true, path: [[830, -8], [870, -2], [1000, -2], [1045, -4]] },
+  ],
+  trees: scatterRows('trees', 885, 990, { every: 18, span: 2.5, spacing: 5.5, seed: 31 }),
+  rocks: [
+    ...scatterRows('main', 425, 545, { every: 14, span: 7, spacing: 6, seed: 17, r: 1.2 }),
+    ...scatterRows('main', 1240, 1350, { every: 14, span: 6.5, spacing: 7.5, seed: 25, r: 1.2 }),
+    [650, 1.5, 'fence', 0.9], [700, -1.5, 'fence', 0.9],
+  ],
+  moguls: [[565, 640, 'main', 1.1]],
+  jumps: [
+    { d: 1100, offset: -5, width: 3.5, height: 1.5, pop: 1.5 },
+    { d: 1400, height: 1.8, gap: 22, depth: 9, pop: 3.4 },
+  ],
+  decor: [
+    ['avalancheFence', 120, -30, { length: 12, ry: 0.15 }], ['avalancheFence', 190, 36, { length: 12, ry: -0.1 }],
+    ['avalancheFence', 300, -38, { length: 14, ry: 0.1 }], ['avalancheFence', 470, 26, { length: 12 }],
+    ['avalancheFence', 520, -24, { length: 10, ry: -0.1 }], ['avalancheFence', 660, 2, { length: 6 }],
+    ['avalancheFence', 860, 50, { length: 12 }], ['avalancheFence', 1180, 26, { length: 14, ry: 0.2 }],
+    ['avalancheFence', 1300, -24, { length: 12 }],
+  ],
+  cabins: [[340, 46, 0.3]],
+  zones: [[400, 'Fence Turns'], [560, 'Debris Field'], [820, 'Rubble Bumps'], [1060, 'Tree Island'], [1220, 'Hip'], [1380, 'Lower Debris'], [1550, 'Runout Gap']],
+}
+
+const crevasseField = {
+  id: 'crevasse-field',
+  name: 'Crevasse Field',
+  level: 8,
+  rating: 4,
+  medals: [42.9, 45.8, 50.8],
+  tagline: 'A glacier at night under the northern lights: jump the crevasses or thread the snow bridges',
+  tip: 'Tuck into a crevasse and you fly it. Too slow? Ride a snow bridge, if you can hold the line. Seracs guard the maze.',
+  theme: 'aurora',
+  seed: 83,
+  length: 1600,
+  half: [[0, 9], [120, 7], [420, 7], [440, 9], [520, 9], [560, 6.5], [1600, 6]],
+  forest: 0.15,
+  berms: 10,
+  rockProp: 'serac',
+  grade: [[0, 0.3], [180, 0.32], [440, 0.27], [560, 0.31], [900, 0.3], [1300, 0.28]],
+  path: [
+    [0, 0], [100, 0], [180, -20], [260, 16], [340, -16], [420, 0], [520, 0], [600, 28], [680, 28], [760, 0], [860, 0],
+    [940, -30], [1020, -30], [1100, 0], [1160, 12], [1220, -12], [1280, 0], [1600, 0],
+  ],
+  ice: [[180, 420], [560, 800], [1100, 1300]],
+  lanes: [
+    { id: 'moulin', name: 'The Moulin', half: 3.5, secret: true, ice: [[530, 770]], path: [[530, -3], [570, -6], [720, -6], [765, -2]] },
+    { id: 'seracs', name: 'Serac Maze', half: 4.5, path: [[868, -1], [910, -8], [1060, -8], [1105, -1]] },
+  ],
+  rocks: [
+    ...scatterRows('seracs', 925, 1045, { every: 16, span: 3.5, spacing: 6, seed: 44, r: 1.2 }),
+    ...scatterRows('main', 590, 740, { every: 16, span: 4, spacing: 8.5, seed: 43, r: 1.1 }),
+    [1170, 3.5], [1205, -3.5], [1235, 4.2], [1265, -3],
+  ],
+  jumps: [
+    { d: 460, height: 1.2, gap: 18, depth: 10, pop: 3, crevasse: true, bridges: [[-5, 1.6], [4.5, 1.6]] },
+    { d: 800, height: 1.4, gap: 22, depth: 10, pop: 3.3, crevasse: true, bridges: [[0, 1.4]] },
+    { d: 1340, height: 1.6, gap: 26, depth: 12, pop: 3.8, crevasse: true },
+  ],
+  tunnels: [[585, 705, 'moulin']],
+  decor: [
+    ['serac', 140, -24, { s: 2.6 }], ['serac', 300, 30, { s: 3 }], ['serac', 560, -30, { s: 2.4 }],
+    ['serac', 990, 22, { s: 3.2 }], ['serac', 1450, -22, { s: 2.8 }], ['serac', 1520, 20, { s: 2.2 }],
+  ],
+  zones: [[420, 'Icefall'], [520, 'First Crevasse'], [760, 'The Moulin'], [860, 'Bridge'], [1100, 'Serac Maze'], [1300, 'Blue Ice'], [1600, 'The Big One']],
+}
+
+const pillowLine = {
+  id: 'pillow-line',
+  name: 'Pillow Line',
+  level: 9,
+  rating: 4,
+  medals: [46, 52.2, 57.2],
+  tagline: 'Steep old forest in the last sun: tight trees, a stack of pillow drops, a cliff gap and deep powder',
+  tip: 'Land each pillow straight before the next. The Staircase drops three in a row. Powder in the lower trees bogs you down, so keep it moving.',
+  theme: 'goldenHour',
+  seed: 97,
+  length: 1600,
+  half: [[0, 9], [120, 8], [340, 8], [380, 9], [540, 9], [580, 7], [1600, 6]],
+  forest: 0.85,
+  berms: 10,
+  grade: [[0, 0.33], [340, 0.3], [560, 0.33], [960, 0.31], [1380, 0.29]],
+  path: [
+    [0, 0], [100, 0], [165, -13], [230, 10], [290, -11], [340, 0], [540, 0], [620, 34], [700, 34], [780, -4], [840, 10],
+    [900, -8], [960, 0], [1060, 0], [1120, -22], [1180, 14], [1240, -20], [1300, 10], [1360, 0], [1600, 0],
+  ],
+  powder: [[1070, 1350]],
+  lanes: [
+    { id: 'stairs', name: 'The Staircase', half: 4.5, path: [[548, 0], [585, -5], [750, -5], [790, -2]] },
+    { id: 'spine', name: 'The Spine', half: 3, secret: true, path: [[1062, 0], [1100, 2], [1320, 2], [1365, 1]] },
+  ],
+  trees: [
+    ...scatterRows('main', 135, 320, { every: 18, span: 6.5, spacing: 7.5, seed: 59 }),
+    ...scatterRows('main', 840, 950, { every: 17, span: 6, spacing: 7.5, seed: 54 }),
+  ],
+  rocks: [[1150, 1.5, 'spine', 0.8], [1210, -1.4, 'spine', 0.8], [1275, 1.4, 'spine', 0.8]],
+  jumps: [
+    { d: 380, kind: 'drop', height: 2.6, run: 14 },
+    { d: 435, kind: 'drop', height: 2.6, run: 14 },
+    { d: 490, kind: 'drop', height: 2.8, run: 14 },
+    { d: 605, lane: 'stairs', kind: 'drop', height: 2.6, run: 12 },
+    { d: 660, lane: 'stairs', kind: 'drop', height: 2.8, run: 12 },
+    { d: 715, lane: 'stairs', kind: 'drop', height: 3, run: 12 },
+    { d: 1000, kind: 'drop', height: 4.5, gap: 15, depth: 5, pop: 1.6 },
+    { d: 1540, height: 3, pop: 3.2 },
+  ],
+  moguls: [[1400, 1480]],
+  cabins: [[560, 40, 0.5], [1450, -34, 0.2]],
+  zones: [[340, 'Old Growth'], [540, 'Pillow Stack'], [800, 'The Staircase'], [960, 'Tree Slot'], [1060, 'Cliff Gap'], [1360, 'Deep Trees'], [1490, 'Bumps'], [1600, 'Last Pillow']],
+}
+
+const summitLine = {
+  id: 'summit-line',
+  name: 'Summit Line',
+  level: 10,
+  rating: 5,
+  medals: [48.7, 51.6, 56.6],
+  tagline: 'From the summit to the valley in a blizzard: cornice, knife ridge, couloir, pillows, a crevasse, boulders and the final gap',
+  tip: 'You can see about two turns ahead. Trust the poles. Finishing at all is an achievement; finishing clean is legend.',
+  theme: 'blizzard',
+  seed: 101,
+  length: 1800,
+  half: [[0, 8], [90, 7], [110, 4.5], [320, 4.5], [360, 5.5], [640, 5.5], [680, 7], [1040, 7], [1080, 6], [1800, 5]],
+  forest: 0.6,
+  berms: 12,
+  grade: [[0, 0.36], [110, 0.31], [340, 0.35], [650, 0.33], [800, 0.31], [1100, 0.34], [1460, 0.3]],
+  path: [
+    [0, 0], [100, 0], [160, 5], [220, -5], [280, 4], [330, 0], [380, 14], [430, -14], [480, 14], [530, -14], [580, 10],
+    [630, 0], [800, 0], [880, -32], [960, -32], [1040, 0], [1140, 0], [1200, 18], [1260, -18], [1320, 18], [1380, -16],
+    [1440, 0], [1800, 0],
+  ],
+  ice: [[110, 330], [360, 640], [1140, 1440]],
+  lanes: [
+    { id: 'couloir', name: 'Hidden Couloir', half: 3.2, secret: true, ice: [[360, 610]], path: [[345, 1], [380, 2], [600, 2], [635, 1]] },
+    { id: 'garden', name: 'Rock Garden', half: 4.5, path: [[815, -2], [850, -6], [1000, -6], [1035, -2]] },
+  ],
+  trees: [[1190, 3], [1250, -3], [1310, 3], [1370, -3]],
+  rocks: [
+    ...scatterRows('garden', 865, 985, { every: 14, span: 2.2, spacing: 7, seed: 61, r: 1 }),
+    ...scatterRows('main', 1460, 1540, { every: 14, span: 3.5, spacing: 6.5, seed: 67, r: 1.1 }),
+    [420, 1.6, 'couloir', 0.7], [500, -1.6, 'couloir', 0.7], [570, 1.6, 'couloir', 0.7],
+  ],
+  jumps: [
+    { d: 50, kind: 'drop', height: 5, run: 32 },
+    { d: 680, kind: 'drop', height: 2.8, run: 14 },
+    { d: 735, kind: 'drop', height: 3, run: 14 },
+    { d: 1080, height: 1.4, gap: 20, depth: 12, pop: 3.5, crevasse: true, bridges: [[3.5, 1.3]] },
+    { d: 1680, height: 1.6, gap: 26, depth: 12, pop: 3.6 },
+  ],
+  moguls: [[1550, 1610]],
+  decor: [['cairn', 140, 7], ['cairn', 260, -7], ['serac', 1110, 14, { s: 2.4 }], ['serac', 1105, -14, { s: 2.8 }]],
+  cabins: [[760, 36, 0.4]],
+  zones: [[110, 'Summit Cornice'], [340, 'Knife Ridge'], [640, 'Couloir'], [800, 'Pillows'], [1040, 'Rock Garden'], [1140, 'Crevasse'], [1450, 'Storm Trees'], [1640, 'Boulders and Bumps'], [1800, 'Valley Gap']],
+}
+
+// Ordered easiest to hardest (level 1 to 10). Daily.mjs features one per day.
+const tracks = [foxRun, larch, kickerCanyon, frozenFalls, moonlight, avalancheAlley, widowmaker, crevasseField, pillowLine, summitLine]
 
 
 // Smooth centre lines through [d, x] knots. Each span eases in and out, so a
@@ -1535,6 +1813,14 @@ function trackArt(level) {
           put({ prop: 'rock', d: j.d + 1 + k * 1.5, x: laneX(l, j.d) + j.offset + side * (half + 1.5 + k * 1.2), s: 1.6 - k * 0.3 })
       put({ prop: 'jumpRamp', d: j.d, path, half, length: 6 })
     } else put({ prop: 'jumpRamp', d: j.d, path, half })
+    if (j.crevasse) {
+      // Snow bridges span the pit; seracs stand at its ends.
+      const span = Math.max(4, j.gap - 4)
+      for (const [offset, half] of j.bridges)
+        put({ prop: 'snowBridge', d: j.d + 2, x: laneX(l, j.d) + j.offset + offset, half, length: span, depth: j.depth })
+      const w = halfAt(l, j.d + j.gap / 2)
+      for (const side of [-1, 1]) put({ prop: 'serac', d: j.d + j.gap / 2, x: laneX(l, j.d + j.gap / 2) + side * (w + 4), s: 1.6 + rand() })
+    }
     if (j.gap) {
       // Red marker poles either side of the landing show how far to fly.
       const land = j.d + j.gap
@@ -1543,7 +1829,15 @@ function trackArt(level) {
     }
   }
   for (const t of level.trees)
-    put(t.kind === 'rock' ? { prop: 'rock', d: -t.z, x: t.x, s: t.r * 0.95 } : { prop: 'pine', d: -t.z, x: t.x, h: 5 + rand() * 2.5 })
+    put(
+      t.kind === 'rock'
+        ? def.rockProp === 'serac'
+          ? { prop: 'serac', d: -t.z, x: t.x, s: t.r * 1.5, solo: true }
+          : { prop: 'rock', d: -t.z, x: t.x, s: t.r * 0.95, solo: true }
+        : { prop: def.treeProp ?? 'pine', d: -t.z, x: t.x, h: 5 + rand() * 2.5 },
+    )
+  // Free-form scenery: [prop, d, offset from the main lane centre, params].
+  for (const [prop, d, offset = 0, params = {}] of def.decor || []) put({ prop, d, x: center(d) + offset, ...params })
   for (const d of level.rollers) put({ prop: 'crestLine', d, x: center(d), half: halfAt(main, d) })
   // Snow caves: a run of ice arches over a lane.
   for (const [from, to, id = 'main'] of def.tunnels || []) {
@@ -1560,6 +1854,13 @@ function trackArt(level) {
   const blocked = (x, d, self) =>
     lanes.some((o) => o !== self && d >= o.from && d <= o.to && Math.abs(x - laneX(o, d)) < halfAt(o, d) + 1)
   for (const l of lanes) {
+    if (l.secret) {
+      // A secret line has no poles or signs, just a cairn beside its mouth.
+      const dir = Math.sign(laneX(l, l.from + 30) - center(l.from + 30)) || 1
+      const d = l.from + 14
+      put({ prop: 'cairn', d, x: laneX(l, d) + dir * (halfAt(l, d) + 1.2) })
+      continue
+    }
     const from = Math.max(0, l.from),
       to = Math.min(length + 30, l.to)
     for (const side of [-1, 1]) {
@@ -1603,7 +1904,10 @@ function trackArt(level) {
       if (r < 0.03 && out > 5 && out < 14) put({ prop: 'spire', d, x, size: 7 + rand() * 4, width: 2.6 + rand() })
       else if (r < 0.06) put({ prop: 'bush', d, x, s: 0.8 + rand() * 0.8 })
       else if (r < 0.14) put({ prop: 'rock', d, x, s: 0.6 + rand() * 1.1 })
-      else if (r < 0.14 + (def.forest ?? 0.6)) put({ prop: 'pine', d, x, h: 6 + rand() * 9 + Math.min(out, 20) * 0.2 })
+      else if (r < 0.14 + (def.forest ?? 0.6)) {
+        const kind = def.forestMix && rand() < def.forestMix[1] ? def.forestMix[0] : 'pine'
+        put({ prop: kind, d, x, h: 6 + rand() * 9 + Math.min(out, 20) * 0.2 })
+      }
     }
   }
   return {
@@ -1630,10 +1934,14 @@ function trackArt(level) {
 //   id, name, tagline, tip, theme, length,
 //   grade: [[d, slope], ...],          // slope applies from d onward
 //   path: [[d, x], ...], half,         // main lane
-//   lanes: [{ id, name, path, half, ice, powder }],
+//   lanes: [{ id, name, path, half, ice, powder, secret }],
+//     secret lanes get no signs or hints: their mouths hide in the trees.
 //   ice: [[from, to]], powder: [[from, to]],   // main lane surfaces
 //   gates: [[d, offset, lane, r]] (pass within r of the centre),
-//   jumps: [{ d, lane, height, gap, depth, pop }],
+//   jumps: [{ d, lane, kind, offset, width, height, run, land, gap, depth, pop,
+//             crevasse, bridges: [[offset, half]] }],
+//     a crevasse is a gap with an ice pit; bridges are flat snow bridges
+//     across it that you can ride instead of jumping.
 //   rollers: [{ from, to, wave, amp }], trees: [[d, offset, lane]],
 //   rocks: [[d, offset, lane, r]], moguls: [[from, to, lane]], berms: gain,
 //   bonus: [[d, offset, lane, r, 'air']], tunnels, cabins,
@@ -1719,8 +2027,20 @@ function buildTrack(source, mirrored = false) {
       gap: j.gap ?? 0,
       depth: j.depth ?? 6,
       pop: j.pop ?? (drop ? 1.2 : 2.5),
+      crevasse: !!j.crevasse,
+      bridges: j.bridges || [],
     }
   })
+  // 1 on a snow bridge across a jump's pit, 0 away from every bridge.
+  function bridgeMask(j, x, d) {
+    let m = 0
+    for (const [offset, half] of j.bridges) {
+      const u = Math.abs(x - laneX(lane[j.lane], d) - j.offset - offset)
+      m = Math.max(m, 1 - ease(half, half + 0.8, u))
+    }
+    return m
+  }
+  const onBridge = (j, x, d) => j.bridges.length > 0 && bridgeMask(j, x, d) > 0.5
   function jumpLift(x, d) {
     let h = 0
     for (const j of jumps) {
@@ -1728,7 +2048,8 @@ function buildTrack(source, mirrored = false) {
       if (a < -j.run || a > Math.max(j.gap, j.land) + 10) continue
       const l = lane[j.lane]
       const w = j.width ?? halfAt(l, d)
-      const side = 1 - ease(w, w + (j.width ? 2.5 : 5), Math.abs(x - laneX(l, d) - j.offset))
+      let side = 1 - ease(w, w + (j.width ? 2.5 : 5), Math.abs(x - laneX(l, d) - j.offset))
+      if (j.bridges.length) side *= 1 - bridgeMask(j, x, d)
       if (side <= 0) continue
       if (a <= 0) h += side * j.height * ((j.run + a) / j.run) ** 2
       else if (a < j.land) h += side * j.height * (1 - a / j.land)
@@ -1774,14 +2095,16 @@ function buildTrack(source, mirrored = false) {
     air: air === 'air',
     lane: at(id).id,
   }))
-  const inGap = (x, d) =>
-    jumps.some(
+  const gapAt = (x, d) =>
+    jumps.find(
       (j) =>
         j.gap &&
         d > j.d + 3 &&
         d < j.d + j.gap &&
-        Math.abs(x - laneX(lane[j.lane], d)) < halfAt(lane[j.lane], d) + 2,
+        Math.abs(x - laneX(lane[j.lane], d)) < halfAt(lane[j.lane], d) + 2 &&
+        !onBridge(j, x, d),
     )
+  const inGap = (x, d) => !!gapAt(x, d)
 
   const rollers = []
   for (const r of def.rollers || []) {
@@ -1820,7 +2143,9 @@ function buildTrack(source, mirrored = false) {
   function getSurfaceType(x, z) {
     const d = -z
     const { lane: l, out } = laneAt(x, d)
-    if (out > 0.5 || inGap(x, d)) return 'POWDER'
+    const pit = gapAt(x, d)
+    if (pit) return pit.crevasse ? 'ICE' : 'POWDER'
+    if (out > 0.5) return 'POWDER'
     if (within(l.ice, d)) return 'ICE'
     if (within(l.powder, d)) return 'POWDER'
     return 'GROOMED'
@@ -1904,6 +2229,8 @@ function buildTrack(source, mirrored = false) {
     jumps,
     bonus,
     inMoguls,
+    inGap,
+    onBridge,
     gates,
     trees,
     rollers,
@@ -1949,7 +2276,8 @@ function trackHint(level, run) {
   )
   if (jump && (jump.lane === here.id || jump.lane === 'main')) {
     const side = jump.width ? (jump.x > p.x + 2 ? '  ›' : jump.x < p.x - 2 ? '  ‹' : '') : ''
-    if (jump.kind === 'drop') return 'Cliff drop  ·  Commit' + side
+    if (jump.kind === 'drop') return (jump.gap ? 'Cliff gap  ·  Carry speed' : 'Cliff drop  ·  Commit') + side
+    if (jump.crevasse) return jump.bridges.length ? 'Crevasse  ·  Jump it or ride a bridge' : 'Crevasse  ·  Tuck and send it'
     return (jump.gap ? 'Gap jump  ·  Tuck for speed' : jump.width ? 'Side hit' : 'Jump ahead  ·  Line up') + side
   }
   if (level.inMoguls(p.x, d)) return 'Moguls  ·  Stand up, no tuck'
@@ -1958,7 +2286,7 @@ function trackHint(level, run) {
   const b = level.bonus.find((b) => b.d - d > 0 && b.d - d < 45 && !run.hit.has(b))
   if (b && (b.lane === here.id || b.lane === 'main'))
     return (b.air ? 'Air bonus  ·  ' : 'Bonus gate  ·  ') + (b.x > p.x + 2 ? '›' : b.x < p.x - 2 ? '‹' : '↓')
-  const branch = level.lanes.find((l) => l.id !== 'main' && l.from - d > 0 && l.from - d < 75)
+  const branch = level.lanes.find((l) => l.id !== 'main' && !l.secret && l.from - d > 0 && l.from - d < 75)
   if (branch) {
     const dir = level.laneX(branch, branch.from + 25) - level.center(branch.from + 25)
     const label = branch.name + '  ·  ' + Math.ceil(branch.from - d) + ' m'
@@ -2421,7 +2749,8 @@ class Run {
           -oldZ < at &&
           d >= at &&
           p.grounded &&
-          (lip.half == null || Math.abs(p.x - lip.x) <= lip.half)
+          (lip.half == null || Math.abs(p.x - lip.x) <= lip.half) &&
+          !c.onBridge?.(lip, p.x, at)
         ) {
           p.grounded = false
           p.vy = (lip.pop ?? 2.5) + p.speed * 0.05
@@ -2466,7 +2795,8 @@ class Run {
       const offMain = Math.abs(p.x - c.center(d)) > c.halfAt(c.lanes[0], d)
       if (offMain && here.id !== 'main' && !this.lanes.has(here.id)) {
         this.lanes.add(here.id)
-        events.message = here.name + '!'
+        if (here.secret) this.secrets = (this.secrets || 0) + 1
+        events.message = (here.secret ? 'Secret line  ·  ' : '') + here.name + '!'
       }
       // Bumps punish a stiff tuck.
       if (p.tucking && c.inMoguls(p.x, d)) {
@@ -2477,7 +2807,8 @@ class Run {
         }
       }
       // A gap jump that comes up short drops the rider into deep snow.
-      if (!this.landed && this.jumps && p.surface === 'POWDER' && c.jumps.some((j) => j.gap && d > j.d && d < j.d + j.gap)) {
+      const inPit = c.inGap ? c.inGap(p.x, d) : this.jumps && p.surface === 'POWDER' && c.jumps.some((j) => j.gap && d > j.d && d < j.d + j.gap)
+      if (!this.landed && inPit) {
         this.landed = true
         this.short++
         events.message = 'Came up short'
@@ -2925,7 +3256,8 @@ defineProp(
     const stone = ctx.color('rock'),
       snow = new THREE.Color(ctx.color('pineSnow'))
     // A small cluster of granite boulders, dusted with snow on their tops.
-    const parts = 1 + Math.floor(ctx.rand() * 3)
+    // solo: a single boulder, sized to what the race collides with.
+    const parts = p.solo ? 1 : 1 + Math.floor(ctx.rand() * 3)
     for (let k = 0; k < parts; k++) {
       const r = s * (k ? 0.45 + ctx.rand() * 0.3 : 1)
       const ox = k ? (ctx.rand() - 0.5) * s * 2.2 : 0,
@@ -3361,6 +3693,169 @@ defineProp(
   { half: 17, color: 'sage' },
 )
 
+// A larch: a slim deciduous conifer whose needles turn gold before they fall.
+// Sparse, feathery tiers over a tall trunk read differently from the spruce.
+defineProp(
+  'larch',
+  (ctx, p) => {
+    const { x, d, h: size } = p
+    const y = (p.y ?? ctx.h(x, d)) - 0.15,
+      z = -d
+    const tones = ctx.color('larch')
+    const tone = new THREE.Color(tones[Math.floor(ctx.rand() * tones.length)])
+    const dark = tone.clone().multiplyScalar(0.55)
+    const spin = ctx.rand() * TAU
+    ctx.lit.shape('cyl:6', { x, y, z, sx: 0.05 * size, sy: 0.9 * size, sz: 0.05 * size }, ctx.color('bark'))
+    const tiers = 6
+    for (let k = 0; k < tiers; k++) {
+      const t = k / tiers
+      const radius = size * (0.24 - t * 0.17) * (0.85 + ctx.rand() * 0.3)
+      const pose = { x, y: y + size * (0.2 + t * 0.66), z, sx: radius, sy: size * 0.2, sz: radius, ry: spin + k * 1.1 }
+      ctx.lit.shape('cone:7', pose, tone, (v, c) => c.lerp(dark, (1 - v.y) * 0.6))
+    }
+    ctx.lit.shape('ball:6', { x, y: y + size * 0.02, z, sx: size * 0.1, sy: size * 0.04, sz: size * 0.1 }, ctx.color('pineSnow'))
+    if (p.y == null) ctx.blob(x - size * 0.2, d - size * 0.16, size * 0.12, size * 0.36)
+  },
+  { h: 9 },
+)
+
+// A cairn: flat stones stacked knee high. Old hands leave them at hidden lines.
+defineProp(
+  'cairn',
+  (ctx, p) => {
+    const { x, d, s } = p,
+      z = -d
+    let y = ctx.h(x, d)
+    const stone = new THREE.Color(ctx.color('rock'))
+    for (let k = 0; k < 5; k++) {
+      const r = s * (0.42 - k * 0.06),
+        tall = s * (0.2 - k * 0.015)
+      ctx.lit.shape('rock', { x: x + (ctx.rand() - 0.5) * 0.08, y: y + tall * 0.5, z, sx: r, sy: tall * 0.6, sz: r * 0.9, ry: ctx.rand() * TAU }, stone.clone().multiplyScalar(0.85 + ctx.rand() * 0.3))
+      y += tall * 0.9
+    }
+    ctx.lit.shape('ball:6', { x, y: y - 0.02, z, sx: s * 0.13, sy: s * 0.06, sz: s * 0.12 }, ctx.color('pineSnow'))
+    ctx.blob(x - s * 0.3, d - s * 0.3, s * 0.5, s * 0.7)
+  },
+  { s: 1.4 },
+)
+
+// A snow bridge spanning a crevasse: a crusted slab with icy, sagging sides
+// that drop into the blue of the pit. The rider skis the terrain on top.
+defineProp(
+  'snowBridge',
+  (ctx, p) => {
+    const { x, d, half, length, depth } = p
+    const ice = new THREE.Color(ctx.color('ice')),
+      deep = ice.clone().multiplyScalar(0.7),
+      snow = new THREE.Color(ctx.color('pineSnow'))
+    const steps = Math.max(2, Math.round(length / 2))
+    for (const side of [-1, 1]) {
+      const u = x + side * (half + 0.15)
+      for (let k = 0; k < steps; k++) {
+        const d0 = d + (length * k) / steps,
+          d1 = d + (length * (k + 1)) / steps
+        const top0 = ctx.h(u - side * 0.3, d0) + 0.12,
+          top1 = ctx.h(u - side * 0.3, d1) + 0.12
+        const sag0 = depth * (0.55 + 0.25 * Math.sin((Math.PI * k) / steps)),
+          sag1 = depth * (0.55 + 0.25 * Math.sin((Math.PI * (k + 1)) / steps))
+        // The crust: a lip of snow that overhangs the face.
+        ctx.lit.quad([u - side * 0.5, top0, -d0], [u - side * 0.5, top1, -d1], [u + side * 0.25, top1 - 0.25, -d1], [u + side * 0.25, top0 - 0.25, -d0], snow)
+        ctx.lit.quad([u + side * 0.25, top0 - 0.25, -d0], [u + side * 0.25, top1 - 0.25, -d1], [u, top1 - sag1, -d1], [u, top0 - sag0, -d0], side < 0 ? ice : deep)
+      }
+    }
+  },
+  { half: 2, length: 20, depth: 6 },
+)
+
+// A serac: a toppled tower of glacier ice beside a crevasse.
+defineProp(
+  'serac',
+  (ctx, p) => {
+    const { x, d, s } = p,
+      z = -d,
+      y = ctx.h(x, d)
+    const ice = new THREE.Color(ctx.color('ice')),
+      snow = new THREE.Color(ctx.color('pineSnow'))
+    const parts = p.solo ? 1 : 2 + Math.floor(ctx.rand() * 2)
+    for (let k = 0; k < parts; k++) {
+      const w = s * (k ? 0.55 + ctx.rand() * 0.3 : 1),
+        tall = s * (k ? 1 + ctx.rand() : 2.2)
+      ctx.lit.shape(
+        'box',
+        { x: x + (k ? (ctx.rand() - 0.5) * s * 2 : 0), y: y - 0.3, z: z + (k ? (ctx.rand() - 0.5) * s * 1.6 : 0), sx: w, sy: tall, sz: w * 0.8, ry: ctx.rand() * TAU, rz: (ctx.rand() - 0.5) * 0.3, rx: (ctx.rand() - 0.5) * 0.2 },
+        ice.clone().multiplyScalar(0.92 + ctx.rand() * 0.14),
+        (v, c) => {
+          if (v.y > 0.92) c.lerp(snow, 0.95)
+        },
+      )
+    }
+    ctx.blob(x - s * 0.8, d - s * 0.6, s * 1.6, s * 2)
+  },
+  { s: 2 },
+)
+
+// A frozen waterfall: blue ice columns pouring down a granite step, with a
+// snow cornice on top. It stands on the ground, so place it off the piste.
+defineProp(
+  'iceFall',
+  (ctx, p) => {
+    const { x, d, width, tall } = p,
+      z = -d
+    const y = Math.min(ctx.h(x - width / 2, d), ctx.h(x + width / 2, d), ctx.h(x, d)) - 0.3
+    const ice = new THREE.Color(ctx.color('ice')),
+      white = new THREE.Color(ctx.color('pineSnow'))
+    // The rock step behind the ice.
+    ctx.lit.shape('rock', { x, y: y + tall * 0.45, z: z - 1.6, sx: width * 0.62, sy: tall * 0.62, sz: 2, ry: (ctx.rand() - 0.5) * 0.4 }, ctx.color('rock'))
+    const n = Math.round(width * 1.8)
+    for (let k = 0; k < n; k++) {
+      const u = x + (k / (n - 1) - 0.5) * width * 0.9,
+        h = tall * (0.7 + ctx.rand() * 0.35),
+        r = 0.22 + ctx.rand() * 0.3
+      ctx.lit.shape('cyl:6', { x: u, y, z: z - 0.3 + ctx.rand() * 0.5, sx: r, sy: h, sz: r * 0.8 }, ice.clone().multiplyScalar(0.9 + ctx.rand() * 0.18), (v, c) => c.lerp(white, v.y * 0.45))
+      // Icicle tips hang from the lip.
+      ctx.lit.shape('cone:5', { x: u + 0.2, y: y + h * 0.55, z: z + 0.15, sx: r * 0.7, sy: h * 0.4, sz: r * 0.6, rx: Math.PI }, ice)
+    }
+    ctx.lit.shape('ball:8', { x, y: y + tall * 0.98, z: z - 1, sx: width * 0.6, sy: 0.7, sz: 1.8 }, white)
+    ctx.blob(x - width * 0.4, d - 1, width * 0.9, 2.4)
+  },
+  { width: 6, tall: 6 },
+)
+
+// An avalanche fence: a row of timber snow rakes on the slope above the run.
+defineProp(
+  'avalancheFence',
+  (ctx, p) => {
+    const { x, d, length, ry } = p
+    const wood = ctx.color('wood'),
+      dark = ctx.color('woodDark')
+    const c = Math.cos(ry),
+      sn = Math.sin(ry)
+    const n = Math.max(2, Math.round(length / 1.6))
+    for (let k = 0; k <= n; k++) {
+      const t = k / n - 0.5
+      const px = x + t * length * c,
+        pd = d + t * length * sn
+      const y = ctx.h(px, pd)
+      // Upright post and a leaning strut behind it.
+      log(ctx.lit, [px, y - 0.2, -pd], [px, y + 2.6, -pd - 0.6], 0.07, dark)
+      log(ctx.lit, [px, y - 0.2, -pd + 1.4], [px, y + 1.7, -pd - 0.3], 0.05, wood)
+    }
+    // Horizontal boards between the posts, with snow on the top board.
+    for (let row = 0; row < 4; row++) {
+      for (let k = 0; k < n; k++) {
+        const t0 = k / n - 0.5,
+          t1 = (k + 1) / n - 0.5
+        const a = [x + t0 * length * c, 0, d + t0 * length * sn],
+          b = [x + t1 * length * c, 0, d + t1 * length * sn]
+        const lift = 0.5 + row * 0.6
+        log(ctx.lit, [a[0], ctx.h(a[0], a[2]) + lift, -a[2] - 0.1 - row * 0.13], [b[0], ctx.h(b[0], b[2]) + lift, -b[2] - 0.1 - row * 0.13], 0.08, row % 2 ? wood : dark)
+        if (row === 3) log(ctx.lit, [a[0], ctx.h(a[0], a[2]) + lift + 0.12, -a[2] - 0.5], [b[0], ctx.h(b[0], b[2]) + lift + 0.12, -b[2] - 0.5], 0.1, ctx.color('pineSnow'))
+      }
+    }
+  },
+  { length: 10, ry: 0 },
+)
+
 
 
 
@@ -3502,6 +3997,7 @@ const naturalPalette = {
   laneLine: 0xcfdde9,
   lip: 0xe3edf8,
   bunting: [0xc04a3e, 0xd2a04a, 0xece2cc, 0x3f6c9e, 0x6f9c86],
+  larch: [0xd39a3a, 0xc6862e, 0xdcae4e, 0xb9772a],
 }
 
 const themes = {
@@ -3663,6 +4159,128 @@ themes.night = {
   snow: { ...themes.alpineDay.snow, groomed: 0xdfe8fb, powder: 0xc7d3ee, offPiste: 0x8597c4, edgeLine: 0x7f93c9, ice: 0x6d9ccc },
   shadow: { color: 0x101a3a, opacity: 0.3 },
   palette: { ...alpinePalette, pine: [0x14243d, 0x1a2c48, 0x203452], pineSnow: 0xd6e2fb, rock: 0x47557a, lip: 0xcfdaf3 },
+}
+
+// Light snowfall in the storm.
+themes.storm.weather = { count: 1400, fall: 3.2, drift: 1.6, size: 0.08, opacity: 0.8 }
+
+// First light: the peaks glow pink while the valley is still blue.
+themes.sunrise = {
+  ...themes.alpineDay,
+  sky: {
+    stops: [
+      [0, '#6c86c4'],
+      [0.45, '#e9a6a0'],
+      [0.8, '#f7cfa4'],
+      [1, '#fbe6c8'],
+    ],
+    horizon: 0.5,
+    sun: { x: 0.2, y: 0.36, size: 0.04, color: '#fff4dc', glow: '#ffbe8a' },
+    clouds: { color: '#ffd9c4', count: 7, alpha: 0.6, band: [0.12, 0.3] },
+    ridges: [
+      { base: 0.27, amp: 0.16, freq: 4.8, seed: 61, lit: '#ffd6c4', mid: '#d8a6b2', shade: '#8e7aa6', snowline: 0.55, rock: '#8a6f86' },
+      { base: 0.35, amp: 0.11, freq: 3.9, seed: 14, lit: '#f1c2b8', mid: '#b28aa2', shade: '#6e6690', snowline: 0.34, rock: '#6d5a76', trees: '#4b4d6a' },
+      { base: 0.43, amp: 0.07, freq: 3, seed: 88, lit: '#cfb0b6', mid: '#86799a', shade: '#565878', snowline: 0.12, forest: '#3f4660', trees: '#363d56' },
+    ],
+    mist: { from: 0.3, to: 0.53, color: '#f3d6cc' },
+  },
+  light: {
+    sun: { color: 0xffd2b0, intensity: 0.55, position: [-9, 6, -6] },
+    sky: { color: 0xd9dcf4, ground: 0x8a86b0, intensity: 0.66 },
+  },
+  fog: { color: 0xf1d8d0, near: 65, far: 235 },
+  snow: { ...themes.alpineDay.snow, groomed: 0xfdf3ef, powder: 0xf6ebec, offPiste: 0xe6d9e4, edgeLine: 0xeedcdc, ice: 0xb9d3ea },
+  shadow: { color: 0x5b5a96, opacity: 0.26 },
+  palette: { ...alpinePalette, pineSnow: 0xfff1ec, rock: 0x7f6f80 },
+}
+
+// Bluebird: the morning after a storm, deep blue sky and fresh snow.
+themes.bluebird = {
+  ...themes.alpineDay,
+  sky: {
+    stops: [
+      [0, '#1f63b8'],
+      [0.5, '#5e9fe0'],
+      [0.85, '#c8e0f4'],
+      [1, '#eef5fb'],
+    ],
+    horizon: 0.5,
+    sun: { x: 0.72, y: 0.1, size: 0.03, color: '#ffffff', glow: '#fff8e6' },
+    ridges: [
+      { base: 0.26, amp: 0.18, freq: 5.6, seed: 404, lit: '#ffffff', mid: '#d9e6f2', shade: '#9fb6cf', snowline: 0.7, rock: '#7d8a9a' },
+      { base: 0.35, amp: 0.11, freq: 4.2, seed: 27, lit: '#f2f7fb', mid: '#b5c8da', shade: '#7f97ae', snowline: 0.45, rock: '#66727f', trees: '#3e5a5a' },
+      { base: 0.43, amp: 0.07, freq: 3.1, seed: 52, lit: '#d0dde3', mid: '#86a0a6', shade: '#556e70', snowline: 0.18, forest: '#3c5550', trees: '#30463f' },
+    ],
+    mist: { from: 0.32, to: 0.53, color: '#e9f1f7' },
+  },
+  light: {
+    sun: { color: 0xfffaf0, intensity: 0.62, position: [6, 11, -3] },
+    sky: { color: 0xdcebfb, ground: 0x8aa0c4, intensity: 0.64 },
+  },
+  fog: { color: 0xe9f1f7, near: 80, far: 260 },
+  snow: { ...themes.alpineDay.snow, groomed: 0xffffff, powder: 0xf7fafd, offPiste: 0xe6eef6, ice: 0xbcd8ec },
+  shadow: { color: 0x3f5f99, opacity: 0.26 },
+  palette: alpinePalette,
+}
+
+// Polar night under the northern lights.
+themes.aurora = {
+  ...themes.night,
+  sky: {
+    ...themes.night.sky,
+    stops: [
+      [0, '#050b1e'],
+      [0.55, '#0f2440'],
+      [1, '#24456a'],
+    ],
+    stars: { count: 340, color: '#ffffff', band: 0.45, seed: 23 },
+    sun: null,
+    aurora: {
+      seed: 9,
+      bands: [
+        { y: 0.2, amp: 0.04, waves: 1.6, tall: 0.16, alpha: 0.22, color: '#5cf2a6', top: '#7d6bff' },
+        { y: 0.27, amp: 0.03, waves: 2.3, tall: 0.11, alpha: 0.16, color: '#45e0c0', top: '#4a7dff' },
+      ],
+    },
+    ridges: [
+      { base: 0.29, amp: 0.14, freq: 4.5, seed: 70, lit: '#6f9ab4', mid: '#456e8e', shade: '#2b4866', snowline: 0.55 },
+      { base: 0.37, amp: 0.1, freq: 3.5, seed: 18, lit: '#4f7896', mid: '#345878', shade: '#223c5a', snowline: 0.3 },
+      { base: 0.44, amp: 0.07, freq: 2.6, seed: 63, lit: '#36597a', mid: '#264463', shade: '#182f4a', snowline: 0.1, forest: '#132840' },
+    ],
+    mist: { from: 0.33, to: 0.53, color: '#1d3a58' },
+  },
+  light: {
+    sun: { color: 0xb8f0dc, intensity: 0.42, position: [-4, 9, -5] },
+    sky: { color: 0x9cc8e0, ground: 0x24406a, intensity: 0.66 },
+  },
+  fog: { color: 0x1d3a58, near: 55, far: 210 },
+  snow: { ...themes.night.snow, groomed: 0xe2f2f6, powder: 0xcbe0ea, offPiste: 0x86a6c2, edgeLine: 0x7fa6c4, ice: 0x5fb7cc },
+  shadow: { color: 0x0b1f33, opacity: 0.3 },
+  palette: { ...themes.night.palette, pine: [0x11283a, 0x163044, 0x1c384c], pineSnow: 0xdcf0f4, ice: 0x8fd6e0 },
+  weather: { count: 700, fall: 0.9, drift: 0.3, size: 0.06, opacity: 0.7 },
+}
+
+// A full blizzard: flat light, thick snow and fog that hides the next turn.
+themes.blizzard = {
+  ...themes.storm,
+  sky: {
+    ...themes.storm.sky,
+    stops: [
+      [0, '#6c7a8c'],
+      [0.6, '#aab4c0'],
+      [1, '#d4d9e0'],
+    ],
+    clouds: { color: '#e4e8ee', count: 16, alpha: 0.85, band: [0.02, 0.4] },
+    mist: { from: 0.18, to: 0.46, color: '#cdd3db' },
+  },
+  light: {
+    sun: { color: 0xe9edf3, intensity: 0.26, position: [2, 10, -1] },
+    sky: { color: 0xe4e8ee, ground: 0x98a2b2, intensity: 0.9 },
+  },
+  fog: { color: 0xcdd3db, near: 16, far: 92 },
+  snow: { ...themes.storm.snow, groomed: 0xeef1f5, powder: 0xdde2e9, offPiste: 0xc2cad5, edgeLine: 0x8e9db2 },
+  shadow: { color: 0x67768c, opacity: 0.1 },
+  weather: { count: 2600, fall: 5, drift: 5.5, size: 0.1, opacity: 0.9 },
 }
 
 // Resolve a theme name or { base, ...overrides } into a full theme object.
@@ -3858,6 +4476,33 @@ function paintSky(canvas, sky) {
       ctx.fillStyle = withAlpha(stars.color, 0.35 + rand() * 0.6)
       ctx.fillRect(sx, sy, r, r)
     }
+  }
+
+  // Northern lights: soft curtains of light hanging from a wavering line.
+  const aurora = sky.aurora
+  if (aurora) {
+    const rand = randomStream(aurora.seed ?? 5)
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    for (const [k, band] of aurora.bands.entries()) {
+      const phase = rand() * 6,
+        base = h * band.y,
+        amp = h * band.amp
+      const step = Math.max(2, w / 360)
+      for (let x = 0; x < w; x += step) {
+        const t = x / w
+        const y = base + amp * Math.sin(t * band.waves * Math.PI * 2 + phase) + amp * 0.4 * Math.sin(t * 17 + k)
+        const tall = h * band.tall * (0.55 + 0.45 * Math.sin(t * 9 + phase * 2) ** 2)
+        const glow = band.alpha * (0.5 + 0.5 * Math.sin(t * 31 + phase) ** 2)
+        const g = ctx.createLinearGradient(0, y, 0, y - tall)
+        g.addColorStop(0, withAlpha(band.color, glow))
+        g.addColorStop(0.25, withAlpha(band.color, glow * 0.7))
+        g.addColorStop(1, withAlpha(band.top ?? band.color, 0))
+        ctx.fillStyle = g
+        ctx.fillRect(x, y - tall, step + 1, tall)
+      }
+    }
+    ctx.restore()
   }
 
   const sun = sky.sun
@@ -4959,6 +5604,65 @@ function createSnow(scene, { getTerrainHeight }) {
 }
 
 
+// Falling snow around the camera. A theme turns it on with
+// weather: { count, fall, drift, size, color, opacity }; storms blow sideways.
+// The flakes live in a box that travels with the camera and wraps, so a
+// few thousand points cover the whole run.
+function createWeather(scene, weather) {
+  if (!weather) return { update() {} }
+  const count = weather.count ?? 1500,
+    box = [36, 22, 60]
+  const pos = new Float32Array(count * 3),
+    seedRand = weatherRand(97)
+  for (let i = 0; i < count * 3; i++) pos[i] = seedRand() * box[i % 3]
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.BufferAttribute(pos.slice(), 3))
+  const flakes = new THREE.Points(
+    geo,
+    new THREE.PointsMaterial({
+      color: weather.color ?? 0xffffff,
+      size: weather.size ?? 0.09,
+      transparent: true,
+      opacity: weather.opacity ?? 0.85,
+      depthWrite: false,
+      fog: true,
+    }),
+  )
+  flakes.frustumCulled = false
+  scene.add(flakes)
+  const offset = [0, 0, 0]
+  function update(camera, dt) {
+    offset[0] += (weather.drift ?? 0) * dt
+    offset[1] -= (weather.fall ?? 1.4) * dt
+    const [w, h, l] = box
+    const origin = [camera.position.x - w / 2, camera.position.y - h / 2, camera.position.z - l + 6]
+    flakes.position.set(0, 0, 0)
+    const a = geo.attributes.position.array
+    for (let i = 0; i < count; i++) {
+      for (let k = 0; k < 3; k++) {
+        const size = box[k]
+        const v = (((pos[i * 3 + k] + offset[k] - origin[k]) % size) + size) % size
+        a[i * 3 + k] = origin[k] + v
+      }
+      // A little flutter so flakes don't fall in lockstep.
+      a[i * 3] += Math.sin(offset[1] * 0.9 + i) * 0.25
+    }
+    geo.attributes.position.needsUpdate = true
+  }
+  return { update }
+}
+
+function weatherRand(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+
+
 
 
 
@@ -4985,6 +5689,7 @@ function world(course, loadout) {
     new THREE.HemisphereLight(light.sky.color, light.sky.ground, light.sky.intensity),
   )
   const snow = createSnow(scene, course)
+  const weather = createWeather(scene, theme.weather)
   const rider = createRider(scene, loadout),
     ghost = createRider(scene, loadout, true)
   const normal = new THREE.Vector3()
@@ -5087,6 +5792,7 @@ function world(course, loadout) {
       camera.rotation.set(racePitch, 0, 0)
     }
     cull(-p.z, range)
+    weather.update(camera, dt)
     for (const hook of hooks) hook({ camera, run, alpha, intro, dt, pose })
     renderer.render(scene, camera)
   }
@@ -6577,16 +7283,28 @@ const key = 'skiddle.v3.surf.' + (course.recordKey ?? course.name)
 const target = arcade ? ' arches' : ' gates'
 $('dailyName').textContent = 'Today  ·  ' + today.name
 $('dailyInfo').textContent = today.tagline
-// The five tracks, easiest first, each marked with its piste colour.
+// Every track, easiest first, marked with its piste colour and your best medal.
+function savedMedal(def) {
+  let medal = null
+  for (const side of ['', '.mirror'])
+    try {
+      const saved = JSON.parse(localStorage.getItem('skiddle.v3.surf.track.v4.' + def.id + side))
+      const m = saved && medalFor(def, saved.total)
+      if (m && (!medal || medalNames.indexOf(m) < medalNames.indexOf(medal))) medal = m
+    } catch {}
+  return medal
+}
 for (const def of tracks) {
   const b = document.createElement('button'),
-    [label, color] = difficulty[def.level - 1]
+    [label, color] = difficulty[def.rating]
   b.id = 't-' + def.id
   b.innerHTML = '<i></i><b></b><small></small>'
   b.querySelector('i').style.background = color
-  b.querySelector('i').className = ['circle', '', '', 'diamond', 'diamond double'][def.level - 1]
+  b.querySelector('i').className = ['circle', '', '', 'diamond', 'diamond double', 'diamond double extreme'][def.rating]
   b.querySelector('b').textContent = def.level + '  ' + def.name
-  b.querySelector('small').textContent = label + '  ·  ' + (def.length / 1000).toFixed(2).replace(/0$/, '') + ' km'
+  const medal = savedMedal(def)
+  b.querySelector('small').textContent = (medal ? medal + '  ·  ' : '') + label
+  if (medal) b.dataset.medal = medal.toLowerCase()
   b.onclick = () => (location.hash = 'track/' + def.id)
   $('routes').append(b)
 }
@@ -6647,7 +7365,8 @@ function menu() {
       ? 'Best  ' + best.total.toFixed(2) + ' s   ·   Ghost on'
       : course.gates.length
         ? course.gates.length + target + '   ·   +2 s per miss'
-        : 'Fastest line wins')
+        : 'Fastest line wins') +
+    (course.def?.medals ? '\nGold ' + course.def.medals[0] + ' s   ·   Silver ' + course.def.medals[1] + ' s   ·   Bronze ' + course.def.medals[2] + ' s' : '')
   view.snow.reset()
   view.follow.reset(run.player)
   view.draw(run, 0, true)
@@ -6689,7 +7408,8 @@ function finish() {
     } catch {}
   show('finished')
   $('resume').hidden = true
-  $('status').textContent = run.record ? 'NEW PERSONAL BEST' : 'FINISH'
+  const medal = medalFor(course.def, run.total)
+  $('status').textContent = (medal ? medal.toUpperCase() + ' MEDAL' : 'FINISH') + (run.record ? '  ·  PERSONAL BEST' : '')
   $('result').textContent = run.total.toFixed(2) + ' s'
   $('details').innerText =
     (course.gates.length
@@ -6712,7 +7432,8 @@ function finish() {
         run.lanes.size +
         '/' +
         (course.lanes.length - 1) +
-        ' shortcuts'
+        ' shortcuts' +
+        (run.secrets ? '  ·  secret line found' : '')
       : arcade
       ? '  ·  ' + run.boosts + ' boosts'
       : sprint
