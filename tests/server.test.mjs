@@ -59,12 +59,27 @@ test('submitted runs are verified, stored and ranked', async () => {
   assert.equal(player.country, 'NO')
 })
 
+test('each tier has its own board, and a run must match its tier', async () => {
+  const store = fileStore()
+  const hard = dailyCourse(DATE, 'hard')
+  const run = skiBot(hard, PERFECT, 1)
+  const entry = { ...submission(id(1), run), mode: 'hard', course: hard.courseId }
+  assert.equal((await submitRun(store, entry, { now: NOW })).status, 'verified')
+  const boards = {}
+  for (const tier of ['easy', 'medium', 'hard'])
+    boards[tier] = (await leaderboard(store, { day: '1', tier }, { now: NOW })).top.length
+  assert.deepEqual(boards, { easy: 0, medium: 0, hard: 1 })
+  // The hard run sent as a medium run names the wrong course.
+  await assert.rejects(submitRun(store, { ...entry, mode: 'medium' }, { now: NOW }), /Wrong course/)
+  await assert.rejects(submitRun(store, { ...entry, mode: 'sprint' }, { now: NOW }), /Bad mode/)
+})
+
 test('forged and malformed runs do not reach the leaderboard', async () => {
   const store = fileStore()
   const run = skiBot(dailyCourse(DATE), PERFECT, 1)
   const forged = submission(id(1), run, { claim: { frames: run.frames - 300, penalty: 0 } })
   assert.equal((await submitRun(store, forged, { now: NOW })).status, 'mismatch')
-  assert.equal((await store.leaderboard(1, 'daily', 10)).length, 0)
+  assert.equal((await store.leaderboard(1, 'medium', 10)).length, 0)
   const bad = [
     { ...submission(id(1), run), playerId: 'me' },
     { ...submission(id(1), run), dateKey: '2027-06-01' },
@@ -126,7 +141,7 @@ test('the Supabase store speaks PostgREST', async () => {
   assert.equal(calls[1].headers.range, '1000-1999')
   assert.equal(calls[0].headers.apikey, 'sb_secret_k')
   assert.equal(calls[0].headers.authorization, undefined)
-  assert.match(calls[0].url, /\/rest\/v1\/runs\?select=\*&day=eq\.4&mode=eq\.daily/)
+  assert.match(calls[0].url, /\/rest\/v1\/runs\?select=\*&day=eq\.4&mode=eq\.medium/)
   calls.length = 0
   assert.deepEqual(await store.standing(4, 'daily', id(1)), { rank: 3, players: 10, bestMs: 41000 })
   assert.equal(JSON.parse(calls[0].body).p_player, id(1))

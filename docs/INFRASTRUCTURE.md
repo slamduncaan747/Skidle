@@ -50,7 +50,7 @@ The game owns the rotation: [tracks/Daily.mjs](../src/tracks/Daily.mjs) cycles t
 
 [daily/Daily.mjs](../src/daily/Daily.mjs) is the infrastructure's view of the same thing. `dailyCourse(dateKey)` builds the track for a calendar date and tags it with `day`, `courseId` (for example `fox-run/mirror@2026-12-27`), `dateKey` and `title`. The server, the pipeline and the client all go through it. A test checks it agrees with the game's own `dailyTrack()` for every date. `LAUNCH_DATE` there must match `FIRST_DAY` in the game.
 
-Only today's daily track is submitted and ranked. Practice routes (`#full`, `#sprint`, `#comet`, `#track/…`) stay on the device.
+Only the day's three tracks are submitted and ranked, each on its own board (the run's `mode` is its tier: easy, medium or hard). Practice (`#track/<id>`) stays on the device.
 
 The same layout comes back every two laps of the rotation (20 days with ten tracks), so inputs saved from a run on its last appearance would verify again on the repeat. Doing that takes custom tooling and only replays a run that was once really skied; see hardening below.
 
@@ -131,7 +131,7 @@ From scratch:
 3. **GitHub Actions.** Add `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as repository secrets. `Daily reel` runs at 12:20 UTC, after the day has ended in every timezone, and can also be run by hand for any day.
 4. **Instagram (optional).** With a professional account linked to a Meta app that has `instagram_content_publish`, add `IG_USER_ID` and `IG_ACCESS_TOKEN` secrets. Run the workflow with "Post the reel", or set the repository variable `AUTO_POST=true` to post every day. Long-lived tokens expire after 60 days unless refreshed.
 
-The admin page itself is public but unlisted (`noindex`). Its player data is behind `ADMIN_TOKEN`; everything else on it is the same code the game ships. Turn on Vercel deployment protection if the page itself should be private. `studio.html` now just redirects to the Videos tab.
+The admin page itself is public but unlisted (`noindex`). Its player data is behind `ADMIN_TOKEN`; everything else on it is the same code the game ships. Turn on Vercel deployment protection if the page itself should be private.
 
 ## Hardening still to do
 

@@ -8,6 +8,7 @@ import { input } from './player/Input.mjs'
 import { world } from './view/World.mjs'
 import { readLoadout, writeLoadout } from './character/Loadout.mjs'
 import { createLocker } from './view/Locker.mjs'
+import { createAiRival, AI_NAME } from './opponents/AiRival.mjs'
 
 // Skiddle: every day has three tracks, easy, medium and hard, the same for
 // everyone. The menu picks one (#easy, #medium, #hard); a finished run goes to
@@ -120,6 +121,21 @@ try {
 }
 countdown()
 setInterval(countdown, 30000)
+// Optional opponent: the AI skier trained with reinforcement learning, racing
+// live beside you. Off by default; the choice is remembered.
+let ai = null
+function setAi(on) {
+  store.set('skiddle.ai', on)
+  $('ai').setAttribute('aria-pressed', on)
+  $('ai').querySelector('b').textContent = on ? 'On' : 'Off'
+  if (on && !ai) {
+    ai = createAiRival(course, view)
+    ai.menu()
+  } else if (!on && ai) {
+    ai.dispose()
+    ai = null
+  }
+}
 const controls = input((code) => {
   if (code === 'KeyR' && state !== 'menu') start()
   if (code === 'Enter' && state !== 'running') state === 'paused' ? resume() : start()
@@ -141,6 +157,7 @@ function menu() {
   show('menu')
   locker(false)
   run = new Run(course, best)
+  ai?.menu()
   view.snow.reset()
   view.follow.reset(run.player)
   view.draw(run, 0, true)
@@ -164,6 +181,7 @@ function attempt() {
 function start() {
   abandon()
   run = new Run(course, best)
+  ai?.start()
   if (ranked) {
     run.attempt = attempt()
     telemetry.track('start', { course: course.courseId, tier, attempt: run.attempt })
@@ -224,6 +242,8 @@ function finish() {
       best.total.toFixed(2) +
       ' s',
   )
+  const versus = ai?.finish(run)
+  if (versus) $('details').innerText += '\n' + versus
   const next = ranked && nextTier()
   $('next-tier').hidden = !next
   if (next) $('next-tier').textContent = TIER_LABEL[next] + ' track  →'
@@ -283,6 +303,7 @@ function frame(now) {
     acc -= tick
     const ev = run.advance(controls.read(now - acc * 1000)),
       p = run.player
+    ai?.tick()
     view.follow.advance(p, tick)
     cues.rebound ||= ev.rebound
     cues.boost ||= ev.boost
@@ -324,6 +345,9 @@ createLocker($('locker'), loadout, (next) => {
   view.draw(run, 0, true)
 })
 $('rider').onclick = () => locker($('locker').hidden)
+$('ai').title = 'Race ' + AI_NAME + ', an AI skier trained with reinforcement learning'
+$('ai').onclick = () => setAi(!ai)
+setAi(store.get('skiddle.ai') === true)
 $('share').onclick = async () => {
   const url = location.protocol.startsWith('http') ? location.origin + location.pathname : ''
   const text = shareText(course, run, standing, url)

@@ -2,8 +2,11 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
-  <title>Skiddle • Powder Surf</title>
-  <style>* {
+  <title>Skiddle · the daily ski race</title>
+  <meta name="description" content="Three new ski tracks every day: easy, medium and hard. Find the fastest line and race everyone on the same course." />
+  <meta name="theme-color" content="#102d48" />
+  <style>/* Skiddle. Base, menu, race HUD, result card, then small screens. */
+* {
   box-sizing: border-box;
   touch-action: none;
   user-select: none;
@@ -12,12 +15,22 @@
 [hidden] {
   display: none !important;
 }
+:root {
+  --ink: #102d48;
+  --navy: #101c3bf5;
+  --aqua: #41f5d4;
+  --orange: #ff5425;
+  --card: #ffffffe6;
+}
 body {
   margin: 0;
   background: #ccedff;
-  color: #102d48;
+  color: var(--ink);
   font:
-    700 16px Arial,
+    700 16px system-ui,
+    -apple-system,
+    "Segoe UI",
+    Arial,
     sans-serif;
   overflow: hidden;
   text-align: center;
@@ -43,119 +56,179 @@ button {
   box-shadow: 0 4px 12px #0825441c;
 }
 button:hover {
-  filter: brightness(1.08);
+  filter: brightness(1.06);
 }
 button:active,
 .on {
   transform: translateY(2px);
-  filter: brightness(0.88);
+  filter: brightness(0.9);
 }
-header,
-section,
-footer,
-#hint,
-#flash {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-header {
-  top: 6%;
+small {
+  display: block;
+  opacity: 0.75;
 }
 .label {
   font-size: 12px;
   letter-spacing: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
 }
 h1,
 h2 {
   margin: 0;
   font:
-    italic 1000 min(14vw, 14vh) Arial,
+    italic 1000 min(13vw, 12vh) Arial,
     sans-serif;
   letter-spacing: -0.028em;
   -webkit-text-stroke: 0.016em;
   line-height: 1.1;
   text-shadow: 0 0.045em #ffffffde;
 }
-span {
-  color: #ff5425;
-}
-section {
-  bottom: 8%;
-  width: min(92vw, 390px);
-}
-#routes {
-  display: flex;
-  padding: 4px;
-  background: #ffffffd9;
-  border-radius: 15px;
-  margin-bottom: 10px;
-  box-shadow: 0 4px 20px #20486a20;
-}
-#routes button {
-  flex: 1;
-  background: none;
-  box-shadow: none;
-  font-size: 15px;
-  padding: 9px;
-}
-#routes [aria-pressed="true"] {
-  background: #133451;
-  color: white;
-}
-small {
-  display: block;
-  opacity: 0.76;
-  margin-top: 3px;
+h1 span {
+  color: var(--orange);
 }
 .go {
-  background: #ff5425;
+  background: var(--orange);
   color: white;
   text-transform: uppercase;
   letter-spacing: 1.2px;
   font-weight: 900;
-  width: 100%;
   font-size: 19px;
   box-shadow:
     0 4px #c93a12,
     0 8px 25px #d8441944;
 }
-b {
+.go b {
   margin-left: 10px;
-  font-size: 23px;
+}
+
+/* Menu: title up top, the day's three tracks and Race at the bottom. */
+#menu {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: max(5vh, env(safe-area-inset-top)) 12px max(2vh, env(safe-area-inset-bottom));
+}
+#menu section {
+  width: min(94vw, 560px);
+  margin-top: auto;
+}
+#tiers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.tier {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 12px 14px 12px 14px;
+  text-align: left;
+  background: var(--card);
+  border: 2px solid transparent;
+  min-width: 0;
+}
+.tier b {
+  font-size: 17px;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.tier .lvl {
+  font-size: 11px;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  padding-left: 18px;
+}
+.tier .res {
+  font-size: 13px;
+  font-weight: 600;
+}
+.tier i {
+  position: absolute;
+  left: 14px;
+  top: 15px;
+  width: 11px;
+  height: 11px;
+}
+.tier.easy i {
+  background: #2f9e55;
+  border-radius: 50%;
+}
+.tier.medium i {
+  background: #2f6fd6;
+  border-radius: 2px;
+}
+.tier.hard i {
+  background: #1d222b;
+  transform: rotate(45deg) scale(0.85);
+}
+.tier[aria-pressed="true"] {
+  background: #133451;
+  color: white;
+  border-color: var(--aqua);
+}
+.tier[aria-pressed="true"].hard i {
+  background: white;
+}
+.tier[data-done] .res {
+  opacity: 1;
+}
+.tier[data-done] .res::before {
+  content: "✓ ";
+  color: #2f9e55;
+}
+.tier[aria-pressed="true"][data-done] .res::before {
+  color: var(--aqua);
+}
+.tier[data-medal="gold"] .res {
+  color: #b8860b;
+}
+.tier[data-medal="silver"] .res {
+  color: #6f7c89;
+}
+.tier[data-medal="bronze"] .res {
+  color: #a0623a;
+}
+.tier[aria-pressed="true"][data-medal] .res {
+  color: #ffe9a8;
+}
+#about {
+  white-space: pre-line;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 10px auto;
+  padding: 8px 14px;
+  max-width: 100%;
+  background: #ffffffb3;
+  border-radius: 12px;
 }
 #launch {
   display: flex;
   gap: 8px;
 }
-#rider {
-  flex: 0 0 auto;
-  font-size: 15px;
+#launch .go {
+  flex: 1;
 }
-#rivals {
-  flex: 0 0 auto;
+#ai {
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: center;
-  line-height: 1.1;
-  min-width: 92px;
+  line-height: 1.15;
+  padding: 8px 16px;
 }
-#rivals small {
+#ai small {
   font-size: 10px;
-  letter-spacing: 1.5px;
+  letter-spacing: 1.2px;
   text-transform: uppercase;
-  opacity: 0.65;
 }
-#rivals b {
-  font-size: 14px;
+#ai b {
+  font-size: 15px;
 }
-#rivals[aria-pressed="true"],
+#ai[aria-pressed="true"],
 #rider[aria-pressed="true"] {
   background: #133451;
   color: white;
@@ -166,7 +239,7 @@ b {
   gap: 6px;
   padding: 6px;
   margin-bottom: 10px;
-  background: #ffffffd9;
+  background: var(--card);
   border-radius: 15px;
   box-shadow: 0 4px 20px #20486a20;
 }
@@ -196,237 +269,49 @@ b {
   background: var(--swatch);
   box-shadow: 0 0 0 1px #10203844;
 }
-#best {
-  margin-top: 14px;
-  font-size: 13px;
-}
-footer {
-  bottom: 2.5%;
+#help {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+  margin-top: 12px;
   font-size: 12px;
-  opacity: 0.78;
+  font-weight: 600;
+  opacity: 0.8;
 }
+#help a {
+  color: inherit;
+}
+
+/* Race HUD. */
 #clock,
-#speed,
+#pause,
 #hint,
 #flash,
-#pause,
 #touch button {
-  background: #0c2946ed;
+  background: var(--navy);
   color: white;
-  border-radius: 14px;
+  box-shadow: 0 4px 0 #101c3b38;
 }
 #clock,
-#speed,
 #pause,
-#touch {
+#dial,
+#touch,
+#hint,
+#flash {
   position: absolute;
+}
+#hint,
+#flash {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 10px 16px;
 }
 #clock {
   top: 5%;
   left: 3%;
-  padding: 10px 16px;
   text-align: left;
-}
-strong {
-  font-size: 28px;
-  font-style: italic;
-}
-#stats {
-  font-size: 12px;
-  margin-top: 4px;
-  color: #c7e6ff;
-}
-#pause {
-  right: 3%;
-  top: 5%;
-}
-#speed {
-  bottom: 8%;
-  right: 3%;
-  font-style: italic;
-  font-size: 20px;
-  padding: 12px;
-}
-#hint {
-  top: 6%;
-  padding: 10px 16px;
-  font-size: 14px;
-}
-#flash {
-  top: 27%;
-  padding: 10px 16px;
-  background: #ff5425;
-}
-#touch {
-  display: none;
-}
-aside {
-  background: #09244366;
-  display: grid;
-  place-items: center;
-}
-article {
-  background: #f4fbff;
-  border-radius: 24px;
-  padding: 26px;
-  width: min(92%, 380px);
-}
-h2 {
-  font-size: 48px;
-  margin: 12px;
-}
-p {
-  line-height: 1.6;
-  font-size: 14px;
-}
-article button {
-  margin: 5px;
-}
-article .go {
-  margin: 0 0 12px;
-}
-#standing {
-  font-weight: 700;
-  color: #ff5425;
-  margin-top: -6px;
-}
-@media (pointer: coarse), (max-width: 760px) {
-  footer {
-    display: none;
-  }
-  #touch {
-    bottom: max(5%, env(safe-area-inset-bottom));
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    padding: 0 2vw;
-  }
-  #touch button {
-    padding: 0;
-    width: min(17vw, 76px);
-    height: 62px;
-    font-size: 14px;
-  }
-  #touch button.on {
-    background: #ff5425;
-  }
-  #speed {
-    top: 5%;
-    right: 76px;
-    bottom: auto;
-    font-size: 15px;
-  }
-  #hint {
-    top: 17%;
-    font-size: 13px;
-  }
-  section {
-    bottom: 5%;
-  }
-}
-@media (max-height: 580px) {
-  header {
-    top: 4%;
-  }
-  section {
-    bottom: 4%;
-    width: 300px;
-  }
-  #routes button {
-    padding: 5px;
-  }
-  #best {
-    margin-top: 8px;
-  }
-  #hint {
-    top: 5%;
-  }
-  #help {
-    display: none;
-  }
-  article {
-    padding: 12px;
-  }
-  h2 {
-    font-size: 32px;
-    margin: 4px;
-  }
-  p {
-    margin: 6px;
-  }
-  #touch button {
-    height: 50px;
-  }
-  main header {
-    left: 23%;
-    top: 10%;
-  }
-  main section {
-    left: 75%;
-    width: min(42%, 310px);
-  }
-  #routes button {
-    font-size: 12px;
-  }
-}
-#touch div {
-  display: flex;
-  gap: 4px;
-}
-#touch div:first-child button {
-  font-size: 36px;
-  line-height: 1;
-}
-@media (max-width: 365px) {
-  #stats {
-    font-size: 10px;
-  }
-  #speed {
-    font-size: 13px;
-    padding: 10px;
-  }
-  #clock {
-    padding: 8px;
-  }
-  #routes button {
-    font-size: 13px;
-  }
-}
-@media (max-height: 500px) and (max-width: 670px) {
-  #hint {
-    top: 24%;
-  }
-  #flash {
-    top: 38%;
-  }
-}
-section {
-  width: min(94vw, 442px);
-  bottom: 7%;
-}
-#routes {
-  margin-bottom: 7px;
-}
-em {
-  font-size: 10px;
-  letter-spacing: 1px;
-  padding: 3px 4px;
-  border-radius: 4px;
-  background: #112044;
-  color: white;
-}
-#hud {
-  --navy: #101c3bf5;
-  --aqua: #41f5d4;
-}
-#clock,
-#pause,
-#hint,
-#touch button {
-  background: var(--navy);
-  box-shadow: 0 4px 0 #101c3b38;
-}
-#clock {
   border-left: 5px solid var(--aqua);
   padding: 12px 18px;
   border-radius: 5px 16px 16px 5px;
@@ -438,15 +323,31 @@ em {
   letter-spacing: 1.6px;
 }
 #time {
+  display: block;
   font-size: 32px;
+  font-style: italic;
   line-height: 1.2;
 }
+#stats {
+  font-size: 12px;
+  margin-top: 4px;
+  color: #c7e6ff;
+}
+#pause {
+  right: 3%;
+  top: 5%;
+}
 #hint {
+  top: 6%;
+  font-size: 14px;
   border-radius: 32px;
-  letter-spacing: 0.3px;
+}
+#flash {
+  top: 27%;
+  border-radius: 14px;
+  background: var(--orange);
 }
 #dial {
-  position: absolute;
   bottom: 7%;
   right: 3%;
   width: 134px;
@@ -458,13 +359,10 @@ em {
   color: white;
   box-shadow: 0 5px 0 #102d4833;
 }
-#dial #speed {
-  position: static;
-  background: none;
-  padding: 0;
+#speed {
   font-size: 58px;
+  font-style: italic;
   line-height: 1;
-  margin-top: 0;
   font-weight: 1000;
   letter-spacing: -0.07em;
 }
@@ -473,9 +371,27 @@ em {
   letter-spacing: 3px;
   font-size: 14px;
 }
+#dial.boost {
+  --aqua: #ffe348;
+  background: #371c91;
+  box-shadow:
+    0 0 0 4px #46fbe5,
+    0 0 28px #46fbe5;
+}
+#touch {
+  display: none;
+}
+#touch div {
+  display: flex;
+  gap: 4px;
+}
 #touch button {
   border: 1px solid #ffffff77;
   border-radius: 22px;
+}
+#touch div:first-child button {
+  font-size: 36px;
+  line-height: 1;
 }
 #touch button[data-key="tuck"] {
   background: #fa5127;
@@ -484,14 +400,92 @@ em {
   background: #33e3bf;
   color: #102040;
 }
+
+/* Pause and result card. */
+aside {
+  background: #09244366;
+  display: grid;
+  place-items: center;
+}
+article {
+  background: #f4fbff;
+  border-radius: 24px;
+  padding: 24px;
+  width: min(92%, 400px);
+}
+h2 {
+  font-size: 48px;
+  margin: 10px;
+}
+p {
+  line-height: 1.6;
+  font-size: 14px;
+}
+#details {
+  white-space: pre-line;
+}
+article .go {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+}
+.row {
+  display: flex;
+  gap: 8px;
+}
+.row button {
+  flex: 1;
+  padding: 12px 8px;
+}
+#standing {
+  color: var(--orange);
+  margin-top: -6px;
+}
+
+#sound {
+  position: fixed;
+  right: max(15px, 3vw);
+  top: max(12px, env(safe-area-inset-top));
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: #10203ef2;
+  color: white;
+  border-radius: 50%;
+}
+#sound[aria-pressed="true"] #muted,
+#sound[aria-pressed="false"] #waves {
+  display: none;
+}
+
+/* Phones and touch. */
 @media (pointer: coarse), (max-width: 760px) {
+  #help span:first-child {
+    display: none;
+  }
+  #touch {
+    display: flex;
+    bottom: max(5%, env(safe-area-inset-bottom));
+    width: 100%;
+    justify-content: space-between;
+    padding: 0 2vw;
+  }
+  #touch button {
+    padding: 0;
+    width: min(17vw, 76px);
+    height: 62px;
+    font-size: 14px;
+  }
   #dial {
     width: 82px;
     height: 82px;
     top: 4%;
     right: 74px;
+    bottom: auto;
   }
-  #dial #speed {
+  #speed {
     font-size: 34px;
   }
   #mph {
@@ -523,237 +517,103 @@ em {
     top: 32%;
   }
 }
-@media (max-height: 650px) and (min-width: 600px) {
-  main section {
-    left: 76%;
-    width: 42%;
-    bottom: 6%;
+@media (max-width: 520px) {
+  #tiers {
+    grid-template-columns: 1fr;
+    gap: 6px;
   }
-  main header {
-    left: 23%;
-    top: 10%;
+  .tier {
+    display: grid;
+    grid-template-columns: 96px 1fr auto;
+    align-items: center;
+    padding: 10px 14px;
+  }
+  .tier i {
+    top: 50%;
+    margin-top: -5px;
+  }
+  .tier .res {
+    text-align: right;
+  }
+}
+/* Landscape phones: title left, menu right. */
+@media (max-height: 520px) and (min-width: 600px) {
+  #menu {
+    flex-direction: row;
+    align-items: center;
+    gap: 3vw;
+  }
+  #menu header {
+    flex: 1;
+  }
+  #menu section {
+    width: min(56vw, 480px);
+    margin: 0;
   }
   #help {
-    display: none;
+    position: absolute;
+    bottom: 4px;
+    left: 0;
+    right: 0;
+  }
+  .tier {
+    padding: 8px 10px;
+  }
+  .tier b {
+    font-size: 14px;
+  }
+  #about {
+    margin: 6px auto;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  #launch button {
+    padding: 10px 16px;
   }
   #hint {
     top: 6%;
   }
-  #routes button {
-    font-size: 12px;
-    padding: 6px 2px;
-  }
   #dial {
     right: 70px;
   }
-}
-@media (max-width: 680px) and (max-height: 520px) {
-  #hint {
-    top: 28%;
+  article {
+    padding: 12px;
   }
-  #flash {
-    top: 40%;
+  h2 {
+    font-size: 32px;
+    margin: 4px;
   }
-}
-@media (max-width: 450px) {
-  #routes button {
-    font-size: 13px;
-    padding: 9px 2px;
+  p {
+    margin: 6px;
   }
-  section {
-    bottom: 4%;
+  #touch button {
+    height: 50px;
   }
-}
-#dial.boost {
-  --aqua: #ffe348;
-  background: #371c91;
-  box-shadow:
-    0 0 0 4px #46fbe5,
-    0 0 28px #46fbe5;
-}
-@media (min-height: 581px) and (max-height: 719px) {
-  main header {
-    top: 3%;
-    left: 50%;
-  }
-  main section {
-    left: 50%;
-    bottom: 3.5%;
-    width: min(94vw, 400px);
-  }
-  #help {
-    display: none;
-  }
-  #routes button {
-    padding: 5px 2px;
-  }
-  #best {
-    margin-top: 10px;
-  }
-}
-@media (max-width: 360px) {
-  #dial {
-    width: 72px;
-    height: 72px;
-    right: 61px;
-  }
-  #dial #speed {
-    font-size: 29px;
-  }
-  #stats {
-    max-width: 119px;
-    font-size: 10px;
-  }
-  #clock {
-    padding: 8px;
-  }
-  #zone {
-    font-size: 8px;
-  }
-}
-@media (max-height: 580px) and (max-width: 600px) {
-  main header {
-    left: 50%;
-    top: 1%;
-  }
-  main section {
-    width: 90%;
-    left: 50%;
-    bottom: 2%;
-  }
-  #routes button {
-    padding: 4px 0;
-  }
-  #start {
-    padding: 8px;
-  }
-}
-
-#sound {
-  position: fixed;
-  right: max(15px, 3vw);
-  top: max(12px, env(safe-area-inset-top));
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  background: #10203ef2;
-  color: white;
-  border-radius: 50%;
-}
-#sound[aria-pressed="true"] #muted,
-#sound[aria-pressed="false"] #waves {
-  display: none;
-}
-
-/* Today's track sits above the practice courses. */
-#daily {
-  display: block;
-  width: 100%;
-  margin-bottom: 8px;
-  padding: 11px 14px;
-  text-align: left;
-  font-size: 16px;
-}
-#daily[aria-pressed="true"] {
-  background: #133451;
-  color: white;
-}
-
-/* The five tracks stack as a list, easiest first. */
-#routes.tracks {
-  flex-direction: column;
-  gap: 2px;
-}
-#routes.tracks button {
-  display: grid;
-  grid-template-columns: 16px 1fr auto;
-  align-items: center;
-  gap: 10px;
-  text-align: left;
-  padding: 8px 12px;
-}
-#routes.tracks small {
-  margin: 0;
-}
-#routes.tracks i {
-  width: 11px;
-  height: 11px;
-  border-radius: 2px;
-}
-#routes.tracks i.circle {
-  border-radius: 50%;
-}
-#routes.tracks i.diamond {
-  transform: rotate(45deg) scale(0.85);
-}
-#routes.tracks i.double {
-  box-shadow: 8px -8px 0 0 #1d222b;
-}
-#routes.tracks [aria-pressed="true"] i.diamond {
-  background: white !important;
-}
-#routes.tracks [aria-pressed="true"] i.double {
-  box-shadow: 8px -8px 0 0 white;
-}
-
-#best {
-  white-space: pre-line;
-}
-/* Ten tracks: a compact list. */
-#routes.tracks {
-  gap: 1px;
-}
-#routes.tracks button {
-  padding: 5px 12px;
-}
-#routes.tracks .suite {
-  margin: 8px 12px 3px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #d5793c;
-}
-#routes.tracks i.extreme {
-  outline: 2px solid #d5793c;
-  outline-offset: 1px;
-}
-#routes.tracks [data-medal="gold"] small {
-  color: #b8860b;
-}
-#routes.tracks [data-medal="silver"] small {
-  color: #7a8794;
-}
-#routes.tracks [data-medal="bronze"] small {
-  color: #a0623a;
-}
-#dailyInfo {
-  display: block;
-  white-space: normal;
-  line-height: 1.3;
 }
 </style>
   <canvas id="sky"></canvas
   ><canvas id="game"></canvas>
   <main id="menu">
     <header>
-      <div class="label">
-        <svg viewBox="0 0 48 22" width="41" fill="none" stroke="currentColor" stroke-width="3">
-          <path d="M1 20L15 3L22 12L30 2L46 20M13 20L21 11M26 19L32 12L39 20" />
-        </svg>
-        POWDER SURF
-      </div>
+      <div class="label">DAILY SKI RACE</div>
       <h1>SKIDDLE<span>.</span></h1>
+      <div class="label" id="day"></div>
     </header>
     <section>
-      <button id="daily" aria-pressed="false"><b id="dailyName">Today</b><small id="dailyInfo"></small></button>
-      <div id="routes" class="tracks"></div>
+      <div id="tiers"></div>
       <div id="locker" hidden></div>
-      <div id="launch"><button id="rider" aria-pressed="false">Skier</button><button id="rivals" aria-pressed="false" title="Race against today's skiers and the AI"><small>Rivals</small><b>Solo</b></button><button class="go" id="start">Race <b>→</b></button></div>
-      <div id="best"></div>
+      <p id="about"></p>
+      <div id="launch">
+        <button id="rider" aria-pressed="false">Skier</button
+        ><button id="ai" aria-pressed="false"><small>Race the AI</small><b>Off</b></button
+        ><button class="go" id="start">Race <b>→</b></button>
+      </div>
     </section>
+    <footer id="help">
+      <span>A / D turn · W tuck · S brake · Space hop · R retry</span>
+      <span id="next"></span>
+      <a href="ai.html">How the AI skier learned</a>
+    </footer>
   </main>
   <div id="hud" hidden>
     <div id="clock">
@@ -776,29 +636,22 @@ em {
       </div>
     </div>
   </div>
-  <footer id="help">
-    A / D &nbsp; Turn &nbsp; · &nbsp; W &nbsp; Tuck &nbsp; · &nbsp; S &nbsp; Brake &nbsp; · &nbsp; Space
-    &nbsp; Hop &nbsp; · &nbsp; R &nbsp; Retry
-  </footer>
   <aside hidden id="overlay">
     <article>
       <div class="label" id="status"></div>
       <h2 id="result"></h2>
       <p id="details"></p>
       <p id="standing" hidden></p>
-      <button class="go" id="resume">Resume</button><button id="retry">Restart</button
-      ><button id="home">Courses</button><button id="share" hidden>Share</button>
+      <button class="go" id="resume">Resume</button
+      ><button class="go" id="next-tier" hidden></button>
+      <div class="row">
+        <button id="retry">Retry</button><button id="share" hidden>Share</button
+        ><button id="home">Menu</button>
+      </div>
     </article>
   </aside>
   <button id="sound" aria-label="Sound" aria-pressed="true">
-    <svg
-      viewBox="0 0 24 24"
-      width="22"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-    >
+    <svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
       <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor" />
       <path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14" />
       <path id="muted" d="M16 9l6 6m0-6-6 6" />
@@ -935,361 +788,6 @@ function createEdgeAudio(button) {
     prev = kind
   }
   return { play, update }
-}
-
-
-// Scenery for Comet Pass, written as plain data for the graphics library.
-// A high pass at golden hour: timber gates hung with bunting, groomed lanes,
-// an ice-rock tunnel and a granite pinnacle that splits the route.
-function cometPassArt({ length, center, pads, jumps, gates }) {
-  const placements = [
-    { prop: 'startGate', d: 6, x: 0, half: 6 },
-    { prop: 'cabin', d: 14, x: -21, ry: 0.5, s: 1.1 },
-    { prop: 'finishArch', d: length, x: 0, half: 18 },
-    { prop: 'cabin', d: length + 18, x: 24, ry: -0.6, s: 1.2 },
-    { prop: 'trackBarrier', from: 20, to: length - 10, offset: 14 },
-  ]
-  for (const g of gates) {
-    placements.push({ prop: 'ringArch', d: -g.z, x: g.x })
-    if (g.alternate != null)
-      placements.push({ prop: 'ringArch', d: -g.z, x: g.alternate })
-  }
-  for (const { x, d } of pads) placements.push({ prop: 'boostPad', d, x })
-  for (const d of jumps) placements.push({ prop: 'jumpRamp', d, x: center(d) })
-  // Trail signs on the outside of sharp bends, pointing into the turn.
-  for (let d = 0; d < length; d += 24)
-    for (const side of [-1, 1])
-      if (side * (center(d + 25) - center(d)) < -3)
-        placements.push({ prop: 'chevronSign', d, x: center(d) + side * 15.5, dir: -side })
-  // Glacier Tunnel: an ice gorge with seracs on both walls and three snow bridges.
-  for (const d of [600, 680, 752]) placements.push({ prop: 'tunnelArch', d, x: center(d) })
-  for (let d = 584; d < 766; d += 9)
-    for (const side of [-1, 1])
-      placements.push({ prop: 'crystal', d: d + (side > 0 ? 4 : 0), x: center(d) + side * (18 + 2 * Math.abs(Math.sin(d))), size: 4 + 4 * Math.abs(Math.sin(d * side)) })
-  // The tree island that splits the lane around the fork.
-  for (let d = 901; d < 952; d += 9)
-    placements.push({ prop: 'spire', d, x: 0, size: 7 + 5 * Math.cos(d) ** 2, width: 3.4, tree: true })
-  // Granite landmarks along the walls of the pass.
-  for (let d = 30; d < length; d += 42)
-    for (const sign of [-1, 1]) {
-      const x = center(d) + sign * (22 + 4 * Math.abs(Math.sin(d)))
-      if ((d / 42 + (sign > 0 ? 1 : 0)) % 3 === 0)
-        placements.push({ prop: 'spire', d, x, size: 7 + 5 * Math.abs(Math.sin(d * sign)), width: 3, tree: true })
-      else placements.push({ prop: 'rock', d, x, s: 1.6 + Math.abs(Math.cos(d))})
-    }
-  return {
-    theme: 'goldenHour',
-    terrain: { width: 48, pisteHalf: 14 },
-    scatter: [
-      { prop: 'pine', count: 26, offset: [24, 44], vary: { h: [6, 14] }, from: 0 },
-      { prop: 'bush', count: 8, offset: [16, 30], vary: { s: [0.7, 1.4] }, from: 10, seed: 11 },
-      { prop: 'rock', count: 2, offset: [18, 30], vary: { s: [0.6, 1.4] }, from: 10, seed: 3 },
-    ],
-    placements,
-  }
-}
-
-
-
-// Comet Pass. Distances and lateral offsets are in metres.
-function cometPass() {
-  const length = 1340
-  const bends = [
-    [0, 0],
-    [46, 0],
-    [158, 29],
-    [316, -26],
-    [465, 19],
-    [565, 19],
-    [720, -37],
-    [870, 0],
-    [980, 0],
-    [1110, 37],
-    [1250, 0],
-    [length, 0],
-  ]
-  function center(d) {
-    for (let i = 1; i < bends.length; i++) {
-      const [end, x] = bends[i],
-        [start, prev] = bends[i - 1]
-      if (d <= end) {
-        const t = Math.max(0, (d - start) / (end - start))
-        return prev + (x - prev) * t * t * (3 - 2 * t)
-      }
-    }
-    return 0
-  }
-  const pads = [
-    [35, 0],
-    [115, 2],
-    [228, -5],
-    [367, 4],
-    [486, 0],
-    [648, -4],
-    [823, 2],
-    [910, -8],
-    [910, 8],
-    [1060, 5],
-    [1208, -3],
-    [1284, 0],
-  ].map(([d, offset]) => ({ d, x: center(d) + offset }))
-  const jumps = [510, 1148]
-  function lift(d) {
-    let h = 0
-    for (const lip of jumps) {
-      const a = d - lip
-      if (a >= -16 && a <= 0) h = 3 * ((16 + a) / 16) ** 2
-      if (a > 0 && a < 8) h = 3 * (1 - a / 8)
-    }
-    return h
-  }
-  function getTerrainHeight(x, z) {
-    const d = -z,
-      u = x - center(d)
-    const edge = Math.max(0, Math.min(12, Math.abs(u) - 12))
-    const elevation = 340 - 0.235 * d + 2.2 * Math.sin(d * 0.036) + lift(d)
-    return (
-      elevation + edge * edge * 0.055 + 0.004 * Math.min(22, Math.abs(u)) ** 2
-    )
-  }
-  function getTerrainNormal(x, z, out) {
-    const h = getTerrainHeight
-    return out
-      .set(h(x - 0.2, z) - h(x + 0.2, z), 0.4, h(x, z - 0.2) - h(x, z + 0.2))
-      .normalize()
-  }
-  const gates = [
-    [82, 0],
-    [158, 1],
-    [260, -1],
-    [336, 0],
-    [444, 1],
-    [495, 0],
-    [680, -1],
-    [749, 0],
-    [853, 0],
-    [925, 8],
-    [1005, 0],
-    [1110, 0],
-    [1240, -1],
-    [1310, 0],
-  ].map(([d, o]) => ({
-    z: -d,
-    x: center(d) + o,
-    alternate: d === 925 ? -8 : undefined,
-  }))
-  const zones = [
-    [180, 'Sunburst Ridge'],
-    [380, 'Switchback Alley'],
-    [570, 'Sky Launch'],
-    [790, 'Glacier Tunnel'],
-    [986, 'Twin Spires'],
-    [1180, 'Comet Jump'],
-    [Infinity, 'Home Stretch'],
-  ]
-  const level = {
-    name: 'Comet Pass',
-    length,
-    center,
-    pads,
-    jumps,
-    gates,
-    trees: [],
-    rollers: [],
-    splits: [336, 550, 853, 1110],
-    WORLD_HALF_WIDTH: 22,
-    getTerrainHeight,
-    getTerrainNormal,
-    getSurfaceType: (x, z) =>
-      Math.abs(x - center(-z)) > 14
-        ? 'POWDER'
-        : -z > 575 && -z < 768
-          ? 'ICE'
-          : 'GROOMED',
-    getZoneName: (z) => zones.find(([end]) => -z < end)[1],
-    canLaunch: () => false,
-  }
-  level.art = cometPassArt(level)
-  return level
-}
-
-
-// Scenery for Sunridge, written as plain data for the graphics library.
-// Gameplay objects (gates, glade trees, rollers) come from the level so the
-// art always matches what the race logic checks.
-function sunridgeArt({ length, gates, trees, rollers }) {
-  return {
-    theme: 'alpineDay',
-    terrain: { width: 64, pisteHalf: 18 },
-    scatter: [
-      { prop: 'pine', count: 30, offset: [24, 44], vary: { h: [5, 15] }, from: 0 },
-      { prop: 'pine', count: 14, offset: [44, 62], vary: { h: [9, 18] }, from: -40, seed: 5 },
-      { prop: 'rock', count: 3, offset: [21, 36], vary: { s: [0.5, 1.6] }, from: 10, seed: 9 },
-      { prop: 'bush', count: 10, offset: [19, 32], vary: { s: [0.6, 1.3] }, from: 10, seed: 21 },
-      { prop: 'pistePole', every: 20, phase: 10, offset: [18, 18], from: 10 },
-    ],
-    placements: [
-      { prop: 'startGate', d: 6, x: 0, half: 6 },
-      { prop: 'cabin', d: 16, x: -23, ry: 0.45, s: 1.1 },
-      { prop: 'cabin', d: length + 20, x: 26, ry: -0.5, s: 1.2 },
-      { prop: 'finishArch', d: length, x: 0, half: 18 },
-      ...gates.map((g) => ({
-        prop: 'slalomGate',
-        d: -g.z,
-        x: g.x,
-        side: g.side,
-        color: g.side === 'LEFT' ? 'red' : 'blue',
-      })),
-      ...trees.map((t) => ({ prop: 'pine', d: -t.z, x: t.x, h: 7.5 })),
-      ...rollers.map((d) => ({ prop: 'crestLine', d, x: 0 })),
-    ],
-  }
-}
-
-
-
-const COURSE_LENGTH = 1120
-const PISTE_HALF_WIDTH = 22
-const WORLD_HALF_WIDTH = 46
-
-function smoothstep(e0, e1, x) {
-  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)))
-  return t * t * (3 - 2 * t)
-}
-
-/**
- * Base elevation by downhill distance d = -z (0..1120m+)
- */
-function getBaseElevation(d) {
-  if (d <= 0) return 260
-  let y = 260
-  const segments = [
-    { end: 140, slope: 0.24 }, // Zone 1: Start Gate Drop (steep groomed ramp)
-    { end: 400, slope: 0.22 }, // Zone 2: Carving S-Turns
-    { end: 580, slope: 0.24 }, // Zone 3: Blue Ice Chute
-    { end: 760, slope: 0.21 }, // Zone 4: 3-Roller Pump Zone
-    { end: 940, slope: 0.155 }, // Zone 5: Flat Traverse & Deep Powder Shortcut
-    { end: 1120, slope: 0.28 }, // Zone 6: Final Steep Pitch
-    { end: 1320, slope: 0.04 }, // Finish outrun
-  ]
-  let prev = 0
-  for (let i = 0; i < segments.length; i++) {
-    const s = segments[i]
-    if (d <= s.end) {
-      y -= (d - prev) * s.slope
-      break
-    } else {
-      y -= (s.end - prev) * s.slope
-      prev = s.end
-    }
-  }
-  return y
-}
-
-/**
- * Analytical terrain height y(x, z)
- */
-function getTerrainHeight(x, z) {
-  const d = -z
-  let y = getBaseElevation(d)
-
-  // Subtle natural mountain undulation
-  y += Math.sin(d * 0.015) * 0.22 + Math.cos(x * 0.065 + d * 0.012) * 0.16
-
-  // Zone 4 (d = 580..760): 3 smooth sinusoidal rollers
-  const rollerMask = smoothstep(585, 605, d) * (1 - smoothstep(740, 760, d))
-  if (rollerMask > 0) {
-    const phase = ((d - 595) / 52) * Math.PI * 2
-    y += rollerMask * Math.sin(phase) * 1.45
-  }
-
-  // Gently banked outer snow walls beyond |x| > 21m
-  const absX = Math.abs(x)
-  if (absX > 21) {
-    const edge = absX - 21
-    y += edge * edge * 0.025
-  }
-  return y
-}
-
-function getTerrainNormal(x, z, out) {
-  const e = 0.25
-  const hL = getTerrainHeight(x - e, z)
-  const hR = getTerrainHeight(x + e, z)
-  const hB = getTerrainHeight(x, z - e)
-  const hF = getTerrainHeight(x, z + e)
-  return out.set(hL - hR, 2 * e, hB - hF).normalize()
-}
-
-/**
- * Surface type lookup: 'GROOMED' | 'ICE' | 'POWDER'
- */
-function getSurfaceType(x, z) {
-  const d = -z
-  // Zone 3 (-400 to -580): Blue Ice Chute across the main line
-  if (d > 408 && d < 572) {
-    const iceCenter = Math.sin(((d - 408) / 164) * Math.PI) * -4.5
-    if (Math.abs(x - iceCenter) < 10.5) return 'ICE'
-  }
-  // Zone 5 (-760 to -940): Deep Powder Tree Shortcut on the left (x < -3.5)
-  if (d > 768 && d < 932 && x < -3.5 && x > -22) {
-    return 'POWDER'
-  }
-  // Off-piste deep powder outside main groomed corridor
-  if (Math.abs(x) > PISTE_HALF_WIDTH) return 'POWDER'
-  return 'GROOMED'
-}
-
-function getZoneName(z) {
-  const d = -z
-  if (d < 140) return 'Summit drop'
-  if (d < 400) return 'Slalom'
-  if (d < 580) return 'Blue ice'
-  if (d < 760) return 'Rollers'
-  if (d < 940) return 'Powder glade'
-  if (d < 1120) return 'Final pitch'
-  return 'Finish Corral'
-}
-
-// =========================================================================
-// 3. COURSE DATA: 8 SLALOM GATES, ROLLER CRESTS, SECTORS
-const GATES_DATA = [
-  { z: -165, x: -5.5, side: 'LEFT', color: 'RED' },
-  { z: -195, x: 5.5, side: 'RIGHT', color: 'BLUE' },
-  { z: -225, x: -6.0, side: 'LEFT', color: 'RED' },
-  { z: -255, x: 6.0, side: 'RIGHT', color: 'BLUE' },
-  { z: -285, x: -6.0, side: 'LEFT', color: 'RED' },
-  { z: -315, x: 6.0, side: 'RIGHT', color: 'BLUE' },
-  { z: -345, x: -5.5, side: 'LEFT', color: 'RED' },
-  { z: -375, x: 5.5, side: 'RIGHT', color: 'BLUE' },
-]
-
-// 3 Roller Crests in Zone 4 (sin(phase) peaks at phase = PI/2 -> d = 608, 660, 712)
-const ROLLER_CRESTS_D = [608, 660, 712]
-const SECTORS_D = [400, 580, 760, 940]
-
-const trees = [-13, -8, -17, -11, -7, -16, -10].map((x, i) => ({
-  x,
-  z: -784 - i * 22,
-  r: 0.85,
-}))
-function sunridge(sprint = false) {
-  const level = {
-    name: sprint ? 'Slalom sprint' : 'Sunridge',
-    length: sprint ? 400 : COURSE_LENGTH,
-    gates: GATES_DATA,
-    trees: sprint ? [] : trees,
-    rollers: sprint ? [] : ROLLER_CRESTS_D,
-    splits: sprint ? [140, 260] : SECTORS_D,
-    getTerrainHeight,
-    getTerrainNormal,
-    getSurfaceType,
-    getZoneName,
-    WORLD_HALF_WIDTH,
-    canLaunch: (d) => d > 585 && d < 755,
-  }
-  level.art = sunridgeArt(level)
-  return level
 }
 
 
@@ -2614,8 +2112,9 @@ function trackHint(level, run) {
 
 
 // Daily rotation. Day 1 is 20 December 2026 in the player's own time zone.
-// The five tracks cycle in order, easiest first; every other lap runs
-// mirrored, so a track comes back as a new line ten days later.
+// Every day has three tracks, one per tier. Each tier cycles its own tracks
+// in order; every other lap runs mirrored, so a track comes back as a new line.
+const TIERS = ['easy', 'medium', 'hard']
 const FIRST_DAY = Date.UTC(2026, 11, 20)
 
 function dayNumber(date = new Date()) {
@@ -2623,19 +2122,29 @@ function dayNumber(date = new Date()) {
   return Math.round((local - FIRST_DAY) / 86400000) + 1
 }
 
-function dailyPick(date = new Date()) {
+// Interim tiering until every def carries `tier`: piste rating decides.
+const tierOf = (def) => def.tier ?? (def.rating <= 1 ? 'easy' : def.rating <= 3 ? 'medium' : 'hard')
+const tierTracks = (tier) => tracks.filter((def) => tierOf(def) === tier)
+
+function dailyPick(date = new Date(), tier = 'medium') {
   const n = dayNumber(date),
-    i = (((n - 1) % tracks.length) + tracks.length) % tracks.length
-  const lap = Math.floor((n - 1) / tracks.length)
-  return { number: n, def: tracks[i], mirrored: ((lap % 2) + 2) % 2 === 1 }
+    pool = tierTracks(tier),
+    i = (((n - 1) % pool.length) + pool.length) % pool.length
+  const lap = Math.floor((n - 1) / pool.length)
+  return { number: n, tier, def: pool[i], mirrored: ((lap % 2) + 2) % 2 === 1 }
 }
 
-function dailyTrack(date = new Date()) {
-  const pick = dailyPick(date)
+function dailyTrack(date = new Date(), tier = 'medium') {
+  const pick = dailyPick(date, tier)
   const level = buildTrack(pick.def, pick.mirrored)
   level.daily = pick.number
-  level.recordKey = 'daily.v5.' + pick.number
+  level.tier = tier
+  level.recordKey = 'daily.v6.' + pick.number + '.' + tier
   return level
+}
+
+function dailyTracks(date = new Date()) {
+  return Object.fromEntries(TIERS.map((tier) => [tier, dailyTrack(date, tier)]))
 }
 
 function trackById(id, mirrored = false) {
@@ -2713,14 +2222,16 @@ function dailyRandom(seed) {
 // Today's level from the track rotation, tagged with what the server, the
 // leaderboard and the video pipeline need. courseId names the exact layout
 // (track, mirror, date), so a run can only be submitted for the course it
-// was skied on.
-function dailyCourse(dateKey = localDateKey()) {
+// was skied on. Each day has three tiers, each with its own board: the run's
+// mode is its tier.
+const DAILY_TIERS = TIERS
+function dailyCourse(dateKey = localDateKey(), tier = 'medium') {
   const [y, m, d] = dateKey.split('-').map(Number)
   // The game's own daily level (with its record key and puzzle number).
-  const level = dailyTrack(new Date(y, m - 1, d))
+  const level = dailyTrack(new Date(y, m - 1, d), tier)
   return Object.assign(level, {
     courseId: level.def.id + (level.mirrored ? '/mirror' : '') + '@' + dateKey,
-    mode: 'daily',
+    mode: tier,
     dateKey,
     day: level.daily,
     title: GAME_NAME + ' #' + level.daily,
@@ -2731,7 +2242,7 @@ function dailyCourse(dateKey = localDateKey()) {
 
 
 // Spoiler-free result text for pasting into chats and stories:
-//   Skiddle #12 · Fox Run ⛷️ 47.32 s
+//   Skiddle #12 · Hard · Fox Run ⛷️ 47.32 s
 //   🌲🪨           (one per tree or rock hit; ✨ No crashes when clean)
 //   Shortcuts 1/2 · ⭐2 · #14 of 1,203
 // Tracks with gates get a 🟩/🟥 row per gate instead.
@@ -2750,7 +2261,7 @@ function shareText(course, run, standing, url) {
   if (standing?.rank)
     extras.push('#' + standing.rank + ' of ' + standing.players.toLocaleString('en-US'))
   return [
-    GAME_NAME + ' #' + course.day + ' · ' + course.name + ' ⛷️ ' + run.total.toFixed(2) + ' s',
+    GAME_NAME + ' #' + course.day + ' · ' + (course.tier ? course.tier[0].toUpperCase() + course.tier.slice(1) + ' · ' : '') + course.name + ' ⛷️ ' + run.total.toFixed(2) + ' s',
     course.gates.length ? gates : crashes,
     extras.join(' · '),
     url,
@@ -8020,102 +7531,18 @@ class PolicyDriver {
 }
 
 
-// Settings shared by the game's rivals (Rivals.mjs) and admin.html. No DOM
-// and no Three.js here, so the admin page and tests can import it.
-
-// How many rivals this browser shows in the game: the menu's Rivals button
-// and admin.html set it. 0 = off.
-const RIVALS_SETTING_KEY = 'skiddle.admin.rivals'
-
-// Bump when bots, physics or the field change, so cached boards are rebuilt.
-const RIVALS_BOARD_VERSION = 2
-const RIVALS_CACHE_PREFIX = 'skiddle.rivals.v' + RIVALS_BOARD_VERSION + '.'
-
-// Where the game caches a course's simulated board for one day.
-function rivalsCacheKey(course, date) {
-  return RIVALS_CACHE_PREFIX + (course.recordKey ?? course.name) + '.' + date
-}
-
-// How many rivals to show: ?rivals=N wins, then this browser's admin setting.
-// Players have neither, so they get the plain game.
-function rivalsWanted(search = '', storage = null) {
-  const asked = new URLSearchParams(search).get('rivals')
-  let saved = null
-  try {
-    saved = storage?.getItem(RIVALS_SETTING_KEY)
-  } catch {}
-  const n = Number(asked ?? saved ?? 0)
-  return Number.isFinite(n) ? Math.max(0, Math.min(6, Math.round(n))) : 0
-}
-
-// Whether an RL-trained skier joins the race too: ?ai=1 / ?ai=0 wins, then
-// this browser's setting (the menu's Rivals button, or admin.html).
-const RIVALS_AI_KEY = 'skiddle.admin.rivalsAI'
-
-// The policy the game's AI rival races with.
-const RIVALS_AI_POLICY = 'rl/policies/allround.json'
-
-function aiWanted(search = '', storage = null) {
-  const asked = new URLSearchParams(search).get('ai')
-  if (asked !== null) return asked === '1' || asked === 'true'
-  try {
-    return storage?.getItem(RIVALS_AI_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-// What the menu's Rivals button cycles through.
-const RIVAL_MODES = Object.freeze([
-  Object.freeze({ count: 0, ai: false, label: 'Solo' }),
-  Object.freeze({ count: 3, ai: false, label: '3 skiers' }),
-  Object.freeze({ count: 3, ai: true, label: '3 + AI' }),
-  Object.freeze({ count: 0, ai: true, label: 'AI only' }),
-])
-
-function rivalsMode(search = '', storage = null) {
-  return { count: rivalsWanted(search, storage), ai: aiWanted(search, storage) }
-}
-
-function rivalsLabel({ count, ai }) {
-  const known = RIVAL_MODES.find((m) => m.count === count && m.ai === ai)
-  if (known) return known.label
-  return count + (count === 1 ? ' skier' : ' skiers') + (ai ? ' + AI' : '')
-}
-
-// The mode after this one; a custom admin count (say 6) moves on to Solo.
-function nextRivalsMode(mode) {
-  const i = RIVAL_MODES.findIndex((m) => m.count === mode.count && m.ai === mode.ai)
-  const next = RIVAL_MODES[(i + 1) % RIVAL_MODES.length]
-  return { count: next.count, ai: next.ai }
-}
-
-function saveRivalsMode(storage, { count, ai }) {
-  try {
-    storage?.setItem(RIVALS_SETTING_KEY, String(count))
-    storage?.setItem(RIVALS_AI_KEY, ai ? '1' : '0')
-  } catch {}
-}
-
-
-// Rivals: today's other skiers, inside the game.
+// The AI rival: one skier driven by the trained RL policy, racing live next to
+// the player on the same physics.
 //
-// - A daily board for the course: thirty skiers of every level, each with real
-//   runs on the real physics (Field.mjs). It is worked out in idle moments the
-//   first time the course is opened each day, then kept in localStorage.
-//   Runs "happen" through the day (boardAt), so the board fills up.
-// - On the menu, a small board: how many skiers today, the top three and you.
-// - In a race, three of them ski alongside the player, live, in their own kit,
-//   with name tags and a small standings box. Each one re-skis its board run
-//   frame for frame, so the times you race are the times on the board.
-// - At the finish, where your best ranks today.
+// The game calls createAiRival(course, view) only when the player has turned
+// the AI on, then menu(), start(), tick() after each 60 Hz physics step, and
+// finish(run) for a line on the result card. The policy file is fetched once,
+// lazily; a race that starts before it arrives just runs without the AI.
 //
-// - Optionally an AI rival: a skier driven by the trained RL policy
-//   (rl/policies/allround.json), racing live on the same physics.
-//
-// The game talks to this module through five calls (menu, start, tick,
-// finish, setMode) and one World draw hook. Rivals start off; the menu's
-// Rivals button, the URL (?rivals=3&ai=1) or admin.html turn them on.
+// The policy is greedy and the physics deterministic, so the AI skis the same
+// run every time on a course. Its time is worked out once, headless, when the
+// policy loads, so the result card can compare even if the player finishes
+// first.
 
 
 
@@ -8123,340 +7550,143 @@ function saveRivalsMode(storage, { count, ai }) {
 
 
 
+const AI_POLICY_URL = 'rl/policies/allround.json'
+const AI_NAME = 'Glider'
+const AI_COLOR = 0x7b5cff
 
-
-const RIVALS_OFF = Object.freeze({ menu() {}, start() {}, tick() {}, finish: () => '', setMode() {}, entries: null })
-
-// The AI rival's name tag and kit.
-const AI_RIVAL = Object.freeze({ name: 'Glider', region: 'AI', color: 0x7b5cff })
-
-const rivalsStyle = `
-.rival-tag{position:absolute;left:0;top:0;pointer-events:none;transform:translate(-50%,-100%);
-  font:700 12px Arial,sans-serif;color:#fff;background:#101c3bd9;padding:3px 8px 3px 6px;border-radius:9px;
-  white-space:nowrap;display:flex;align-items:center;gap:5px;will-change:transform}
-.rival-tag i{width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 1px #ffffff66}
-.rival-tag small{display:inline;margin:0;opacity:.7;font-size:10px}
-#rivalStand{position:absolute;left:3%;top:calc(5% + 112px);background:#101c3bf5;color:#fff;border-radius:5px 12px 12px 5px;
-  padding:6px 10px;font-size:12px;text-align:left;min-width:150px;box-shadow:0 4px 0 #101c3b38}
-#rivalStand div{display:flex;gap:7px;align-items:center;line-height:1.55}
-#rivalStand b{width:12px;color:#41f5d4;font-size:inherit;margin:0}
-#rivalStand i{width:8px;height:8px;border-radius:50%;flex:none}
-#rivalStand span{color:inherit;flex:1;max-width:120px;overflow:hidden;text-overflow:ellipsis}
-#rivalStand em{background:none;padding:0;font-size:11px;letter-spacing:0;color:#c7e6ff;font-style:normal}
-#rivalStand .you{color:#ffe348}
-#rivalBoard{margin-top:10px;padding:8px 12px;background:#ffffffd9;border-radius:15px;font-size:13px;text-align:left;
-  box-shadow:0 4px 20px #20486a20}
-#rivalBoard .head{font-size:11px;letter-spacing:2px;margin-bottom:3px;display:flex;justify-content:space-between}
-#rivalBoard .head span{color:inherit;opacity:.6}
-#rivalBoard .row{display:flex;gap:8px;line-height:1.55;align-items:baseline}
-#rivalBoard .row b{width:30px;opacity:.55;font-size:13px;font-weight:700;margin:0}
-#rivalBoard .row span{flex:1;color:inherit;overflow:hidden;text-overflow:ellipsis}
-#rivalBoard .you{color:#ff5425}
-#best[hidden]+#rivalBoard{display:none}
-@media (max-height:700px){#rivalBoard .row.more{display:none}}
-@media (pointer:coarse),(max-width:760px){#rivalStand{top:calc(5% + 92px);min-width:120px;font-size:11px}}
+const aiStyle = `
+.ai-tag{position:absolute;left:0;top:0;pointer-events:none;font:700 12px Arial,sans-serif;color:#fff;
+  background:#101c3bd9;padding:3px 8px 3px 6px;border-radius:9px;white-space:nowrap;display:flex;
+  align-items:center;gap:5px;will-change:transform}
+.ai-tag i{width:9px;height:9px;border-radius:50%;background:#7b5cff;box-shadow:0 0 0 1px #ffffff66}
+.ai-tag small{opacity:.7;font-size:10px;letter-spacing:1px}
 `
 
-function rivalColor(n) {
-  return '#' + n.toString(16).padStart(6, '0')
+// "You beat Glider (AI) by 0.84 s" and friends.
+function aiResultLine(playerTotal, aiTotal) {
+  if (!Number.isFinite(playerTotal) || !Number.isFinite(aiTotal)) return null
+  const gap = Math.abs(playerTotal - aiTotal).toFixed(2)
+  if (gap === '0.00') return `Dead heat with ${AI_NAME} (AI)  ·  ${aiTotal.toFixed(2)} s`
+  return playerTotal < aiTotal
+    ? `You beat ${AI_NAME} (AI) by ${gap} s`
+    : `${AI_NAME} (AI) beat you by ${gap} s  ·  ${aiTotal.toFixed(2)} s`
 }
 
-const rivalEscape = (text) => String(text).replace(/[&<>"]/g, (ch) => '&#' + ch.charCodeAt(0) + ';')
-
-function rivalEl(tag, className, parent) {
-  const el = document.createElement(tag)
-  if (className) el.className = className
-  parent?.appendChild(el)
-  return el
+// One headless run of a policy on a course: the AI's time, or null.
+function aiTime(course, policy) {
+  const racer = new Racer(course, new PolicyDriver(course, policy))
+  while (!racer.run.done && racer.run.frames < 60 * 600) racer.tick()
+  return racer.run.done ? racer.run.total : null
 }
 
 /**
- * course: the level being raced. view: from world(). Returns the hooks the
- * game calls. Everything fails soft: no storage, no board, no rivals.
+ * course: the level being raced. view: from world() (needs scene and hooks).
+ * options.policy: a policy object or URL (default rl/policies/allround.json).
  */
-function createRivals(course, view, options = {}) {
-  let storage = null
-  try {
-    storage = localStorage
-  } catch {}
-  if (!view?.scene || !view.hooks) return RIVALS_OFF
-  const asked = rivalsMode(location.search, storage)
-  let count = options.count ?? asked.count
-  let ai = options.ai ?? asked.ai
-  const date = localDay()
-  const key = rivalsCacheKey(course, date)
+function createAiRival(course, view, options = {}) {
+  const none = { menu() {}, start() {}, tick() {}, finish: () => null, dispose() {} }
+  if (!view?.scene || !view.hooks) return none
 
-  let entries = null
-  let best = null
-  let racers = []
-  let shownAt = -1
-
-  document.head.appendChild(Object.assign(document.createElement('style'), { textContent: rivalsStyle }))
-  const board = rivalEl('div', '', null)
-  board.id = 'rivalBoard'
-  board.hidden = true
-  document.getElementById('best')?.after(board)
-  const stand = rivalEl('div', '', document.getElementById('hud'))
-  stand.id = 'rivalStand'
-  stand.hidden = true
-
-  // Board: from cache, or simulated a slice at a time so the menu stays smooth.
-  // A cached board is trusted only if its leader still skis the same time:
-  // if the physics or the bots change during the day, the board is rebuilt.
-  try {
-    entries = JSON.parse(storage?.getItem(key) ?? 'null')
-  } catch {}
-  if (!Array.isArray(entries) || !entries.length) entries = null
-  let checked = false
-  function build() {
-    const steps = dailyFieldSteps(course, date, { ghosts: 0 })
-    const slice = () => {
-      const until = performance.now() + 12
-      let step = steps.next()
-      while (!step.done && performance.now() < until) step = steps.next()
-      if (!step.done) return setTimeout(slice, 0)
-      entries = step.value.map(({ splits, ghost, ...e }) => e)
-      try {
-        for (let i = storage.length - 1; i >= 0; i--) {
-          const k = storage.key(i)
-          if (k?.startsWith('skiddle.rivals.') && k !== key) storage.removeItem(k)
-        }
-        storage.setItem(key, JSON.stringify(entries))
-      } catch {}
-      renderBoard()
-    }
-    slice()
-  }
-  function stillTrue(entry) {
-    try {
-      const racer = botRacer(course, entryPersona(entry))
-      while (!racer.run.done && racer.run.frames < 60 * 600) racer.tick()
-      return racer.run.total === entry.total
-    } catch {
-      return false
-    }
-  }
-  // Check (and if need be build) the board the first time rivals are on.
-  function ensureBoard() {
-    if (checked || count === 0) return
-    checked = true
-    setTimeout(() => {
-      if (entries && stillTrue(entries[0])) return
-      entries = null
-      renderBoard()
-      build()
-    }, 60)
-  }
-  ensureBoard()
-
-  // The AI rival: load the policy once, then ski it headless to know its time.
-  // Greedy policies are deterministic, so the live run matches that time.
   let policy = null
-  let aiTotal = null
-  let aiLoading = false
-  const aiLoadout = outfitFor(seededRandom(hashSeed(AI_RIVAL.name)), AI_RIVAL.color)
-  function aiRacer() {
-    return new Racer(course, new PolicyDriver(course, policy), { ...AI_RIVAL, kind: 'rl' })
-  }
-  function ensurePolicy() {
-    if (!ai || policy || aiLoading) return
-    aiLoading = true
-    loadPolicy(options.policy ?? RIVALS_AI_POLICY)
-      .then((p) => {
-        policy = p
-        const racer = aiRacer()
-        while (!racer.run.done && racer.run.frames < 60 * 600) racer.tick()
-        aiTotal = racer.run.done ? racer.run.total : null
-      })
-      .catch((err) => {
-        policy = null
-        console.warn('AI rival unavailable:', err.message)
-      })
-  }
-  ensurePolicy()
+  let total = null
+  let racer = null
+  let prev = null
+  let cues = {}
+  let doneFor = 0
+  let disposed = false
 
-  function renderBoard() {
-    if (count === 0) return void (board.hidden = true)
-    board.hidden = false
-    if (!entries) {
-      board.innerHTML = '<div class="head"><span>TODAY</span><span>loading…</span></div>'
-      return
-    }
-    const shown = visibleBoard(entries)
-    const rows = shown.slice(0, 3).map((e) => ({ name: e.name, total: e.total, rank: shown.indexOf(e) + 1 }))
-    let you = null
-    if (best) {
-      const r = rankOn(shown, best.total)
-      you = { name: 'You', total: best.total, rank: r.rank, you: true }
-      if (r.rank <= rows.length) rows.splice(r.rank - 1, 0, you)
-      else rows.push(you)
-      if (rows.length > 3 && !rows[3].you) rows.pop()
-    }
-    const head = `<div class="head"><span>TODAY</span><span>${shown.length + (best ? 1 : 0)} skiers</span></div>`
-    board.innerHTML =
-      head +
-      rows
-        .map(
-          (r, i) =>
-            `<div class="row${r.you ? ' you' : ''}${i > 0 && !r.you ? ' more' : ''}"><b>#${r.rank}</b><span>${rivalEscape(r.name)}</span>${r.total.toFixed(2)} s</div>`,
-        )
-        .join('')
-  }
+  const style = Object.assign(document.createElement('style'), { textContent: aiStyle })
+  document.head.appendChild(style)
+  const tag = document.createElement('div')
+  tag.className = 'ai-tag'
+  tag.innerHTML = `<i></i>${AI_NAME} <small>AI</small>`
+  tag.hidden = true
+  ;(document.getElementById('hud') ?? document.body).appendChild(tag)
+  const model = createRider(view.scene, outfitFor(seededRandom(hashSeed(AI_NAME)), AI_COLOR))
+  model.root.visible = false
+  const snow = createSnow(view.scene, course)
+  const state = {}
 
-  // Riders, tags and snow trails are made once and reused between races.
-  const pool = []
-  function slot(i, loadout) {
-    if (!pool[i])
-      pool[i] = {
-        model: createRider(view.scene, loadout),
-        snow: createSnow(view.scene, course),
-        tag: rivalEl('div', 'rival-tag', document.getElementById('hud')),
-      }
-    else pool[i].model.dress(loadout)
-    return pool[i]
-  }
-  function clearRacers() {
-    for (const r of racers) {
-      r.model.root.visible = false
-      r.tag.hidden = true
-      r.snow.reset()
-    }
-    racers = []
-    stand.hidden = true
-  }
-  function start(currentBest) {
-    best = currentBest ?? best
-    clearRacers()
-    const picks = entries && count > 0 ? pickRivals(visibleBoard(entries), best, count) : []
-    racers = picks.map((e, i) => {
-      const racer = botRacer(course, entryPersona(e))
-      const { model, snow, tag } = slot(i, e.loadout)
-      model.reset()
-      tag.innerHTML = `<i style="background:${rivalColor(e.color)}"></i>${rivalEscape(e.name)} <small>${rivalEscape(e.region)}</small>`
-      tag.hidden = true
-      return { entry: e, racer, model, tag, snow, prev: snapshot(racer.player), state: {}, doneFor: 0 }
+  const source = options.policy ?? AI_POLICY_URL
+  ;(typeof source === 'string' ? loadPolicy(source) : Promise.resolve(source))
+    .then((p) => {
+      if (disposed) return
+      policy = p
+      total = aiTime(course, policy)
     })
-    if (ai && policy) {
-      const racer = aiRacer()
-      const { model, snow, tag } = slot(racers.length, aiLoadout)
-      model.reset()
-      tag.innerHTML = `<i style="background:${rivalColor(AI_RIVAL.color)}"></i>${AI_RIVAL.name} <small>AI</small>`
-      tag.hidden = true
-      const entry = { ...AI_RIVAL, total: aiTotal ?? Infinity, ai: true }
-      racers.push({ entry, racer, model, tag, snow, prev: snapshot(racer.player), state: {}, doneFor: 0 })
-    }
-    stand.hidden = !racers.length
-    shownAt = -1
-  }
+    .catch((err) => console.warn('AI rival unavailable:', err.message))
+
   const snapshot = (p) => ({ x: p.x, y: p.y, z: p.z, heading: p.heading })
-
-  // One 60 Hz step, right after the player's.
-  function tick() {
-    for (const r of racers) {
-      const p = r.racer.player
-      r.prev = snapshot(p)
-      if (r.racer.run.done) {
-        r.doneFor++
-        continue
-      }
-      const ev = r.racer.tick()
-      r.cues = { rebound: r.cues?.rebound || ev.rebound, boost: r.cues?.boost || ev.boost, graze: r.cues?.graze || ev.graze }
-      if (ev.spray) r.snow.emitSpray(...ev.spray)
-      r.snow.addTrail(p.x, p.z, p.heading, p.grounded, false, p.technique)
-      r.snow.updateParticles(1 / 60)
-    }
+  function clear() {
+    racer = null
+    model.root.visible = false
+    tag.hidden = true
+    snow.reset()
   }
 
-  // World draw hook: pose each rival between its last two ticks, place tags.
-  view.hooks.push(({ camera, run, alpha, intro, dt, pose }) => {
-    const live = !intro && racers.length
+  function draw({ camera, run, alpha, intro, dt, pose }) {
+    if (!racer) return
+    const p = racer.player
+    Object.assign(state, p)
+    for (const k of ['x', 'y', 'z', 'heading']) state[k] = prev[k] + (p[k] - prev[k]) * alpha
     const me = run.player
-    camera.updateMatrixWorld()
-    const placed = []
-    const byDistance = [...racers].sort((a, b) => Math.abs(a.racer.player.z - me.z) - Math.abs(b.racer.player.z - me.z))
-    for (const r of byDistance) {
-      const p = r.racer.player
-      const s = Object.assign(r.state, p)
-      for (const k of ['x', 'y', 'z', 'heading']) s[k] = r.prev[k] + (p[k] - r.prev[k]) * alpha
-      const near = Math.hypot(s.x - me.x, s.z - me.z) < 1.1
-      const visible = live && !near && r.doneFor < 150
-      r.model.root.visible = visible
-      if (visible) {
-        const phase = r.racer.run.done ? 'finish' : r.racer.run.frames < 45 ? 'push' : 'race'
-        pose(r.model, s, r.cues ?? {}, phase, dt)
-        r.cues = {}
-      }
-      placeTag(r, s, camera, visible && Math.abs(s.z - me.z) < 140, placed)
+    // Hide when overlapping the player (like the ghost) and soon after finishing.
+    const visible = !intro && doneFor < 150 && Math.hypot(state.x - me.x, state.z - me.z) > 1.1
+    model.root.visible = visible
+    if (visible) {
+      pose(model, state, cues, racer.run.done ? 'finish' : racer.run.frames < 45 ? 'push' : 'race', dt)
+      cues = {}
     }
-    if (live && run.frames !== shownAt && run.frames % 6 === 0) standings(run)
-  })
+    placeTag(camera, visible && Math.abs(state.z - me.z) < 140)
+  }
+  view.hooks.push(draw)
 
   const projected = new THREE.Vector3()
-  function placeTag(r, s, camera, show, placed) {
-    if (!show) return void (r.tag.hidden = true)
-    projected.set(s.x, s.y + 1.95, s.z).project(camera)
-    if (projected.z > 1 || Math.abs(projected.x) > 1.1 || Math.abs(projected.y) > 1.1) return void (r.tag.hidden = true)
-    r.tag.hidden = false
-    const x = ((projected.x + 1) / 2) * innerWidth,
-      w = 40 + 7 * r.entry.name.length
-    let y = ((1 - projected.y) / 2) * innerHeight
-    // Riders in a pack: stack their tags instead of piling them up.
-    while (placed.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - y) < 22)) y -= 22
-    placed.push({ x, y, w })
-    r.tag.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`
-  }
-
-  // Live order: finishers by time, everyone else by how far down they are.
-  function standings(run) {
-    shownAt = run.frames
-    const rows = [
-      { name: 'You', you: true, done: run.done, total: run.total, d: -run.player.z },
-      ...racers.map((r) => ({
-        name: r.entry.ai ? r.entry.name + ' · AI' : r.entry.name,
-        color: r.entry.color,
-        done: r.racer.run.done,
-        total: r.racer.run.total,
-        d: -r.racer.player.z,
-      })),
-    ]
-    rows.sort((a, b) => (a.done && b.done ? a.total - b.total : a.done ? -1 : b.done ? 1 : b.d - a.d))
-    stand.innerHTML = rows
-      .map(
-        (r, i) =>
-          `<div class="${r.you ? 'you' : ''}"><b>${i + 1}</b><i style="background:${r.you ? '#ffe348' : rivalColor(r.color)}"></i><span>${rivalEscape(r.name)}</span>${r.done ? `<em>${r.total.toFixed(2)}</em>` : ''}</div>`,
-      )
-      .join('')
+  function placeTag(camera, show) {
+    if (show) {
+      camera.updateMatrixWorld()
+      projected.set(state.x, state.y + 1.95, state.z).project(camera)
+      show = projected.z <= 1 && Math.abs(projected.x) <= 1.1 && Math.abs(projected.y) <= 1.1
+    }
+    tag.hidden = !show
+    if (!show) return
+    const x = ((projected.x + 1) / 2) * innerWidth
+    const y = ((1 - projected.y) / 2) * innerHeight
+    tag.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`
   }
 
   return {
-    // Back on the menu: refresh the board, clear the hill.
-    menu(currentBest) {
-      best = currentBest ?? best
-      clearRacers()
-      renderBoard()
+    menu: clear,
+    start() {
+      clear()
+      if (!policy) return
+      racer = new Racer(course, new PolicyDriver(course, policy), { name: AI_NAME, kind: 'rl' })
+      prev = snapshot(racer.player)
+      doneFor = 0
+      model.reset()
     },
-    // A race starts: pick rivals and line them up with the player.
-    start,
-    tick,
-    // The player crossed the line: a line of text for the result card.
-    finish(run, currentBest) {
-      best = currentBest ?? best
-      const beat = racers.filter((r) => run.total < r.entry.total).length
-      const versus = racers.length ? 'beat ' + beat + '/' + racers.length + (racers.length === 1 ? ' rival' : ' rivals') : ''
-      if (!entries || count === 0) return versus
-      const today = rankOn(visibleBoard(entries), best.total)
-      return 'Today  #' + today.rank + ' of ' + today.of + (versus ? '  ·  ' + versus : '')
+    tick() {
+      if (!racer) return
+      prev = snapshot(racer.player)
+      if (racer.run.done) return void doneFor++
+      const ev = racer.tick()
+      cues = { rebound: cues.rebound || ev.rebound, boost: cues.boost || ev.boost, graze: cues.graze || ev.graze }
+      if (ev.spray) snow.emitSpray(...ev.spray)
+      const p = racer.player
+      snow.addTrail(p.x, p.z, p.heading, p.grounded, false, p.technique)
+      snow.updateParticles(1 / 60)
     },
-    // The menu's Rivals button: { count, ai }. Takes effect at the next start.
-    setMode(mode) {
-      count = mode.count
-      ai = mode.ai
-      ensureBoard()
-      ensurePolicy()
-      renderBoard()
+    finish(run) {
+      return racer ? aiResultLine(run.total, total) : null
     },
-    get entries() {
-      return entries
+    dispose() {
+      disposed = true
+      clear()
+      view.scene.remove(model.root)
+      const i = view.hooks.indexOf(draw)
+      if (i >= 0) view.hooks.splice(i, 1)
+      tag.remove()
+      style.remove()
     },
   }
 }
@@ -8474,80 +7704,102 @@ function createRivals(course, view, options = {}) {
 
 
 
-
-
-
-
+// Skiddle: every day has three tracks, easy, medium and hard, the same for
+// everyone. The menu picks one (#easy, #medium, #hard); a finished run goes to
+// that tier's board. #track/<id>[/mirror] rides any track for practice,
+// unranked and unlisted.
 const $ = (id) => document.getElementById(id)
 const edgeAudio = createEdgeAudio($('sound'))
-// #daily (default), #comet, #full, #sprint, or #track/<id>[/mirror] to practise.
-const [route = 'daily', trackId, flip] = location.hash
-  .slice(1)
-  .split('/')
-  .map((v) => v || undefined)
-const sprint = route === 'sprint',
-  arcade = route === 'comet'
-// Today's track from the rotation, tagged with its date for the leaderboard.
-const today = dailyCourse()
-const course =
-  route === 'track'
-    ? trackById(trackId, flip === 'mirror') ?? today
-    : arcade
-      ? cometPass()
-      : route === 'full' || sprint
-        ? sunridge(sprint)
-        : today
-const track = !!course.lanes
-// Only today's daily track is submitted, ranked and shared; practice routes
-// stay on the device.
-const ranked = course === today
-const telemetry = createTelemetry()
-let standing
-const key = 'skiddle.v3.surf.' + (course.recordKey ?? course.name)
-const target = arcade ? ' arches' : ' gates'
-$('dailyName').textContent = 'Today  ·  ' + today.name
-$('dailyInfo').textContent = today.tagline
-// Every track, easiest first, marked with its piste colour and your best medal.
-function savedMedal(def) {
-  let medal = null
-  for (const side of ['', '.mirror'])
+const TIER_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
+const MEDALS = ['Gold', 'Silver', 'Bronze']
+const medalOf = (def, total) => {
+  const i = def?.medals ? def.medals.findIndex((t) => total <= t) : -1
+  return i < 0 ? null : MEDALS[i]
+}
+const PREFIX = 'skiddle.v3.surf.'
+const store = {
+  get(name) {
     try {
-      const saved = JSON.parse(localStorage.getItem('skiddle.v3.surf.track.v4.' + def.id + side))
-      const m = saved && medalFor(def, saved.total)
-      if (m && (!medal || medalNames.indexOf(m) < medalNames.indexOf(medal))) medal = m
+      return JSON.parse(localStorage.getItem(name))
+    } catch {
+      return null
+    }
+  },
+  set(name, value) {
+    try {
+      localStorage.setItem(name, JSON.stringify(value))
     } catch {}
-  return medal
+  },
 }
-for (const def of tracks) {
-  if (def.suite === 'expert' && !$('expertSuite')) {
-    const h = document.createElement('div')
-    h.id = 'expertSuite'
-    h.className = 'suite'
-    h.textContent = 'Expert suite  ·  no walls, only rough'
-    $('routes').append(h)
-  }
-  const b = document.createElement('button'),
-    [label, color] = difficulty[def.rating]
-  b.id = 't-' + def.id
-  b.innerHTML = '<i></i><b></b><small></small>'
-  b.querySelector('i').style.background = color
-  b.querySelector('i').className = ['circle', '', '', 'diamond', 'diamond double', 'diamond double extreme'][def.rating]
-  b.querySelector('b').textContent = def.level + '  ' + def.name
-  const medal = savedMedal(def)
-  b.querySelector('small').textContent = (medal ? medal + '  ·  ' : '') + label
-  if (medal) b.dataset.medal = medal.toLowerCase()
-  b.onclick = () => (location.hash = 'track/' + def.id)
-  $('routes').append(b)
-}
-let best,
-  storage = null
+let storage = null
 try {
   storage = localStorage
 } catch {}
+
+const dateKey = localDateKey()
+const todays = Object.fromEntries(DAILY_TIERS.map((t) => [t, dailyCourse(dateKey, t)]))
+const bestOf = (tier) => store.get(PREFIX + todays[tier].recordKey)
+// With no tier in the URL, start on the first one not yet raced today.
+const [route, trackId, flip] = location.hash
+  .slice(1)
+  .split('/')
+  .map((v) => v || undefined)
+const practice = route === 'track' ? trackById(trackId, flip === 'mirror') : null
+const tier = DAILY_TIERS.includes(route)
+  ? route
+  : (DAILY_TIERS.find((t) => !bestOf(t)) ?? 'medium')
+const course = practice ?? todays[tier]
+const ranked = !practice
+const telemetry = createTelemetry()
+const key = PREFIX + (course.recordKey ?? course.name)
+let best = store.get(key)
+let standing
+
+// Menu: the day's three tracks.
+$('day').textContent =
+  'Day ' +
+  todays.easy.day +
+  '  ·  ' +
+  new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
+for (const t of DAILY_TIERS) {
+  const level = todays[t],
+    saved = bestOf(t),
+    medal = saved && medalOf(level.def, saved.total)
+  const b = document.createElement('button')
+  b.className = 'tier ' + t
+  b.setAttribute('aria-pressed', ranked && t === tier)
+  b.innerHTML = '<i></i><small class="lvl"></small><b></b><small class="res"></small>'
+  b.querySelector('.lvl').textContent = TIER_LABEL[t]
+  b.querySelector('b').textContent = level.name
+  b.querySelector('.res').textContent = saved
+    ? saved.total.toFixed(2) + ' s' + (medal ? '  ·  ' + medal : '')
+    : 'Not raced'
+  if (medal) b.dataset.medal = medal.toLowerCase()
+  if (saved) b.dataset.done = ''
+  b.onclick = () => {
+    if (practice || t !== tier) location.hash = t
+  }
+  $('tiers').append(b)
+}
+function describe() {
+  const m = course.def?.medals
+  $('about').textContent =
+    (practice ? 'Practice  ·  ' + course.name + '\n' : '') +
+    (course.tagline || '') +
+    (m ? '\nGold ' + m[0] + ' s   ·   Silver ' + m[1] + ' s   ·   Bronze ' + m[2] + ' s' : '')
+}
+describe()
+// Time until tomorrow's tracks, at local midnight.
+function countdown() {
+  const now = new Date(),
+    next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  const mins = Math.max(1, Math.ceil((next - now) / 60000))
+  $('next').textContent =
+    'New tracks in ' + (mins >= 60 ? Math.floor(mins / 60) + 'h ' : '') + (mins % 60) + 'm'
+  if (localDateKey() !== dateKey && state === 'menu') location.reload()
+}
+
 const loadout = storage ? readLoadout(storage) : readLoadout({ getItem: () => null })
-try {
-  best = JSON.parse(localStorage.getItem(key))
-} catch {}
 let run = new Run(course, best),
   state = 'menu',
   last,
@@ -8558,17 +7810,30 @@ let view
 try {
   view = world(course, loadout)
 } catch (err) {
-  $('menu').textContent =
-    'Unable to load the slope. Open in a browser with WebGL enabled.'
+  $('menu').textContent = 'Unable to load the slope. Open Skiddle in a browser with WebGL enabled.'
   throw err
 }
-const rivals = createRivals(course, view)
+countdown()
+setInterval(countdown, 30000)
+// Optional opponent: the AI skier trained with reinforcement learning, racing
+// live beside you. Off by default; the choice is remembered.
+let ai = null
+function setAi(on) {
+  store.set('skiddle.ai', on)
+  $('ai').setAttribute('aria-pressed', on)
+  $('ai').querySelector('b').textContent = on ? 'On' : 'Off'
+  if (on && !ai) {
+    ai = createAiRival(course, view)
+    ai.menu()
+  } else if (!on && ai) {
+    ai.dispose()
+    ai = null
+  }
+}
 const controls = input((code) => {
-  if (code === 'KeyR') start()
-  if (code === 'Enter' && state !== 'running')
-    state === 'paused' ? resume() : start()
-  if (['Escape', 'KeyP'].includes(code))
-    state === 'running' ? pause() : resume()
+  if (code === 'KeyR' && state !== 'menu') start()
+  if (code === 'Enter' && state !== 'running') state === 'paused' ? resume() : start()
+  if (['Escape', 'KeyP'].includes(code)) state === 'running' ? pause() : resume()
 })
 function show(next) {
   state = next
@@ -8578,7 +7843,6 @@ function show(next) {
   $('hud').hidden = state !== 'running'
   $('menu').hidden = state !== 'menu'
   $('overlay').hidden = !['paused', 'finished'].includes(state)
-  $('help').hidden = !$('overlay').hidden
   if (next === 'menu') acc = 0
   last = performance.now()
 }
@@ -8587,18 +7851,7 @@ function menu() {
   show('menu')
   locker(false)
   run = new Run(course, best)
-  rivals.menu(best)
-  for (const def of tracks)
-    $('t-' + def.id).setAttribute('aria-pressed', route === 'track' && course.id === def.id)
-  $('daily').setAttribute('aria-pressed', course === today)
-  $('best').textContent =
-    (track && course !== today ? course.name + '   ·   ' : '') +
-    (best
-      ? 'Best  ' + best.total.toFixed(2) + ' s   ·   Ghost on'
-      : course.gates.length
-        ? course.gates.length + target + '   ·   +2 s per miss'
-        : 'Fastest line wins') +
-    (course.def?.medals ? '\nGold ' + course.def.medals[0] + ' s   ·   Silver ' + course.def.medals[1] + ' s   ·   Bronze ' + course.def.medals[2] + ' s' : '')
+  ai?.menu()
   view.snow.reset()
   view.follow.reset(run.player)
   view.draw(run, 0, true)
@@ -8608,27 +7861,24 @@ function abandon() {
   if (!ranked || state === 'menu' || !run.frames || run.done) return
   telemetry.track('abandon', {
     course: course.courseId,
+    tier,
     frames: run.frames,
     distance: Math.round(-run.player.z),
-    penalty: run.penalty,
   })
 }
 function attempt() {
   const name = 'skiddle.attempts.' + course.courseId
-  let n = 0
-  try {
-    n = +localStorage.getItem(name) || 0
-    localStorage.setItem(name, n + 1)
-  } catch {}
-  return n + 1
+  const n = (+store.get(name) || 0) + 1
+  store.set(name, n)
+  return n
 }
 function start() {
   abandon()
   run = new Run(course, best)
-  rivals.start(best)
+  ai?.start()
   if (ranked) {
     run.attempt = attempt()
-    telemetry.track('start', { course: course.courseId, attempt: run.attempt })
+    telemetry.track('start', { course: course.courseId, tier, attempt: run.attempt })
   }
   until = 0
   acc = 0
@@ -8638,71 +7888,60 @@ function start() {
   view.draw(run, 0, false)
   hud()
 }
+function overlay(status, result, details) {
+  $('status').textContent = status
+  $('result').textContent = result
+  $('details').innerText = details
+}
 function pause() {
   if (state !== 'running') return
   show('paused')
-  $('share').hidden = $('standing').hidden = true
-  $('status').textContent = course.name.toUpperCase()
-  $('result').textContent = 'Paused'
-  $('details').textContent =
-    (track
-      ? (course.gates.length ? 'Pass between each pair of flags. ' : 'No gates: any line inside the piste counts. ') + course.tip
-      : arcade
-        ? 'Ski through the flag arches. Groomed lanes add speed.'
-        : 'Left of red, right of blue.') +
-    ' Hold a turn, release briefly, then turn the other way to link. Brake and turn for a quick pivot.'
+  $('share').hidden = $('standing').hidden = $('next-tier').hidden = true
   $('resume').hidden = false
+  overlay(
+    (ranked ? TIER_LABEL[tier] + '  ·  ' : '') + course.name.toUpperCase(),
+    'Paused',
+    (course.tip ? course.tip + '\n\n' : '') +
+      'Hold a turn, release briefly, then turn the other way to link. Brake and turn to pivot.',
+  )
 }
 function resume() {
   if (state === 'paused') show('running')
 }
+// The next of today's tracks still to race, if any.
+const nextTier = () => DAILY_TIERS.find((t) => t !== tier && !bestOf(t))
 function finish() {
   best = run.best
   finishedAt = performance.now()
-  if (run.record)
-    try {
-      localStorage.setItem(key, JSON.stringify(best))
-    } catch {}
+  if (run.record) store.set(key, best)
   show('finished')
   $('resume').hidden = true
-  const medal = medalFor(course.def, run.total)
-  $('status').textContent = (medal ? medal.toUpperCase() + ' MEDAL' : 'FINISH') + (run.record ? '  ·  PERSONAL BEST' : '')
-  $('result').textContent = run.total.toFixed(2) + ' s'
-  $('details').innerText =
-    (course.gates.length
-      ? run.time.toFixed(2) +
-        ' s + ' +
-        run.penalty +
-        ' s penalties' +
-        (run.bonus ? '  −  ' + run.bonus + ' s bonus' : '') +
-        '\n' +
-        run.passed +
-        '/' +
-        course.gates.length +
-        target +
-        '  ·  '
-      : run.crashes + ' crashes  ·  ' + run.scrapes + ' off piste  ·  ' + run.jumps + ' airs\n') +
-    Math.round(run.peak) +
-    ' MPH' +
-    (track
-      ? '  ·  ' +
-        run.lanes.size +
-        '/' +
-        (course.lanes.length - 1) +
-        ' shortcuts' +
-        (run.secrets ? '  ·  secret line found' : '')
-      : arcade
-      ? '  ·  ' + run.boosts + ' boosts'
-      : sprint
-        ? ''
-        : '  ·  ' + run.pumps + '/3 pumps') +
-    '\n' +
-    run.links +
-    ' linked carves  ·  Best  ' +
-    best.total.toFixed(2) +
-    ' s'
-  const today = rivals.finish(run, best)
-  if (today) $('details').innerText += '\n' + today
+  const medal = medalOf(course.def, run.total)
+  const lanes = course.lanes ? course.lanes.length - 1 : 0
+  overlay(
+    (ranked ? TIER_LABEL[tier].toUpperCase() + '  ·  ' : '') +
+      (medal ? medal.toUpperCase() + ' MEDAL' : 'FINISH') +
+      (run.record ? '  ·  PERSONAL BEST' : ''),
+    run.total.toFixed(2) + ' s',
+    [
+      run.crashes ? run.crashes + (run.crashes === 1 ? ' crash' : ' crashes') : 'No crashes',
+      run.falls ? run.falls + (run.falls === 1 ? ' fall' : ' falls') : '',
+      Math.round(run.peak) + ' mph top speed',
+    ]
+      .filter(Boolean)
+      .join('  ·  ') +
+      '\n' +
+      (lanes ? run.lanes.size + ' of ' + lanes + ' shortcuts' + (run.secrets ? '  ·  secret line found' : '') + '  ·  ' : '') +
+      'Best ' +
+      best.total.toFixed(2) +
+      ' s',
+  )
+  const versus = ai?.finish(run)
+  if (versus) $('details').innerText += '\n' + versus
+  const next = ranked && nextTier()
+  $('next-tier').hidden = !next
+  if (next) $('next-tier').textContent = TIER_LABEL[next] + ' track  →'
+  $('next-tier').onclick = () => (location.hash = next)
   $('share').hidden = !ranked
   $('standing').hidden = true
   standing = null
@@ -8713,62 +7952,27 @@ function finish() {
     standing = res
     $('standing').hidden = false
     $('standing').textContent =
-      telemetry.alias + '  ·  #' + res.rank + ' of ' + res.players.toLocaleString('en-US') + ' today'
+      telemetry.alias +
+      '  ·  #' +
+      res.rank +
+      ' of ' +
+      res.players.toLocaleString('en-US') +
+      ' on ' +
+      TIER_LABEL[tier].toLowerCase() +
+      ' today'
   })
 }
 function hud() {
-  const p = run.player,
-    d = -p.z,
-    g = course.gates[run.next]
+  const p = run.player
   $('time').textContent = run.total.toFixed(2) + ' s'
   $('stats').textContent =
-    (course.gates.length
-      ? run.passed +
-        '/' +
-        course.gates.length +
-        target +
-        '  ·  +' +
-        run.penalty +
-        ' s' +
-        (run.bonus ? '  −' + run.bonus + ' s' : '')
-      : Math.max(0, Math.ceil(course.length + p.z)) + ' m to go') +
-    (run.delta == null
-      ? ''
-      : '  /  ' + (run.delta > 0 ? '+' : '') + run.delta.toFixed(2))
+    Math.max(0, Math.ceil(course.length + p.z)) +
+    ' m to go' +
+    (run.delta == null ? '' : '  /  ' + (run.delta > 0 ? '+' : '') + run.delta.toFixed(2))
   $('dial').classList.toggle('boost', run.frames < run.boostUntil)
-  const mph = Math.round(p.speed * 2.236936)
-  $('speed').textContent = mph
+  $('speed').textContent = Math.round(p.speed * 2.236936)
   $('zone').textContent = course.getZoneName(p.z)
-  let hint = course.getZoneName(p.z)
-  if (g && g.z * -1 - d < 90)
-    hint =
-      (g.side === 'LEFT' ? '‹  Left of red' : 'Right of blue  ›') +
-      '   ' +
-      Math.ceil(-g.z - d) +
-      ' m'
-  else if (d < 75) hint = 'Pass left of red, right of blue'
-  else if (d < 400) hint = sprint ? 'Finish straight' : 'Ice ahead'
-  else if (!sprint && d > 540 && d < 716) hint = 'Tuck over green crests'
-  else if (!sprint && d > 938)
-    hint = 'Finish  ·  ' + Math.ceil(course.length - d) + ' m'
-  else if (p.surface !== 'GROOMED') hint = p.surface
-  if (track) hint = course.hint(run)
-  else if (arcade) {
-    const dx = g ? g.x - p.x : 0
-    hint = !g
-      ? 'Finish · ' + Math.max(0, Math.ceil(course.length - d)) + ' m'
-      : g.alternate != null
-        ? 'Take either arch'
-        : (dx > 3 ? 'Right  ›' : dx < -3 ? '‹  Left' : 'Ahead') +
-          '  ·  ' +
-          Math.ceil(-g.z - d) +
-          ' m'
-    if (d < 40) hint = 'Flag arches  ·  Groomed lanes'
-    if (course.jumps.some((j) => j - d > 0 && j - d < 44))
-      hint = 'Jump ahead  ·  Line up'
-    if (!p.grounded) hint = 'Airborne'
-  }
-  $('hint').textContent = hint
+  $('hint').textContent = course.hint ? course.hint(run) : course.getZoneName(p.z)
   $('flash').hidden = run.frames >= until
   edgeAudio.update(run)
 }
@@ -8793,7 +7997,7 @@ function frame(now) {
     acc -= tick
     const ev = run.advance(controls.read(now - acc * 1000)),
       p = run.player
-    rivals.tick()
+    ai?.tick()
     view.follow.advance(p, tick)
     cues.rebound ||= ev.rebound
     cues.boost ||= ev.boost
@@ -8815,31 +8019,17 @@ function frame(now) {
         true,
         true,
       )
-    view.snow.addTrail(
-      p.x,
-      p.z,
-      p.heading,
-      p.grounded,
-      run.frames - run.linkFrame < 14,
-      p.technique,
-    )
+    view.snow.addTrail(p.x, p.z, p.heading, p.grounded, run.frames - run.linkFrame < 14, p.technique)
     view.snow.updateParticles(tick)
   }
   view.draw(run, run.done ? 1 : acc / tick, false, cues, dt)
   hud()
   if (run.done) finish()
 }
-for (const [id, name] of [
-  ['daily', 'daily'],
-]) {
-  $(id).onclick = () => {
-    if (name !== route) location.hash = name
-  }
-}
 window.onhashchange = () => location.reload()
 function locker(open) {
   $('locker').hidden = !open
-  $('routes').hidden = $('best').hidden = open
+  $('tiers').hidden = $('about').hidden = open
   $('rider').setAttribute('aria-pressed', open)
   $('rider').textContent = open ? 'Done' : 'Skier'
 }
@@ -8849,19 +8039,9 @@ createLocker($('locker'), loadout, (next) => {
   view.draw(run, 0, true)
 })
 $('rider').onclick = () => locker($('locker').hidden)
-// Rivals: race alone, with three of today's skiers, and/or the RL-trained AI.
-let rivalMode = rivalsMode(location.search, storage)
-function showRivalMode() {
-  $('rivals').querySelector('b').textContent = rivalsLabel(rivalMode)
-  $('rivals').setAttribute('aria-pressed', rivalMode.count > 0 || rivalMode.ai)
-}
-showRivalMode()
-$('rivals').onclick = () => {
-  rivalMode = nextRivalsMode(rivalMode)
-  saveRivalsMode(storage, rivalMode)
-  rivals.setMode(rivalMode)
-  showRivalMode()
-}
+$('ai').title = 'Race ' + AI_NAME + ', an AI skier trained with reinforcement learning'
+$('ai').onclick = () => setAi(!ai)
+setAi(store.get('skiddle.ai') === true)
 $('share').onclick = async () => {
   const url = location.protocol.startsWith('http') ? location.origin + location.pathname : ''
   const text = shareText(course, run, standing, url)
@@ -8872,7 +8052,7 @@ $('share').onclick = async () => {
       $('share').textContent = 'Copied'
       setTimeout(() => ($('share').textContent = 'Share'), 1500)
     }
-    telemetry.track('share', { course: course.courseId })
+    telemetry.track('share', { course: course.courseId, tier })
   } catch {}
 }
 $('home').onclick = menu

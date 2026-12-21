@@ -206,6 +206,22 @@ h1 span {
 #launch .go {
   flex: 1;
 }
+#ai {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.15;
+  padding: 8px 16px;
+}
+#ai small {
+  font-size: 10px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+#ai b {
+  font-size: 15px;
+}
+#ai[aria-pressed="true"],
 #rider[aria-pressed="true"] {
   background: #133451;
   color: white;
@@ -521,7 +537,14 @@ article .go {
     gap: 3vw;
   }
   #menu header {
-    flex: 1;
+    flex: 0 0 34%;
+  }
+  #menu h1 {
+    font-size: min(8vw, 17vh);
+  }
+  .tier i {
+    left: 10px;
+    top: 11px;
   }
   #menu section {
     width: min(56vw, 480px);
