@@ -186,3 +186,73 @@ canvas {
 .clean #keys {
   display: none;
 }
+#brain {
+  position: absolute;
+  left: 18px;
+  bottom: 44px;
+  width: 270px;
+  background: #0c2946e6;
+  color: #fff;
+  border-radius: 16px;
+  padding: 12px 14px;
+  font: 12px Arial, sans-serif;
+}
+#brain h3 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #c7e6ff;
+}
+#brain .cols {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+#brain svg {
+  width: 96px;
+  height: 200px;
+  background: #ffffff12;
+  border-radius: 10px;
+}
+#brain rect.clear {
+  fill: #ffffff26;
+}
+#brain rect.rough {
+  fill: #ff8a5c;
+}
+#brain .lane {
+  fill: none;
+  stroke: #41f5d4;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#brain .me {
+  fill: #ffe348;
+}
+#brain .acts div {
+  display: grid;
+  grid-template-columns: 40px repeat(3, 32px);
+  gap: 4px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+#brain .acts small {
+  color: #c7e6ff;
+}
+#brain .acts b {
+  height: 28px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: rgb(123 92 255 / calc(0.12 + var(--p) * 0.88));
+  font-size: 11px;
+}
+#brain .acts b.on {
+  outline: 2px solid #ffe348;
+}
+#brain p {
+  margin: 8px 0 0;
+  color: #c7e6ff;
+}

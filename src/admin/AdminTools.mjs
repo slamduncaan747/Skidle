@@ -252,18 +252,12 @@ export function parseProgress(text) {
 
 // The localStorage keys the game and these tools use, grouped for the settings tab.
 export function storageReport(storage) {
-  const out = { records: [], rivals: [], policies: [], other: [] }
+  const out = { records: [], policies: [], other: [] }
   for (let i = 0; i < storage.length; i++) {
     const key = storage.key(i)
     if (!key?.startsWith('skiddle.')) continue
     const size = (storage.getItem(key) ?? '').length
-    const bucket = key.startsWith('skiddle.rivals.')
-      ? 'rivals'
-      : key.startsWith('skiddle.admin.policy.')
-        ? 'policies'
-        : /^skiddle\.v\d+\.surf\./.test(key)
-          ? 'records'
-          : 'other'
+    const bucket = key.startsWith('skiddle.admin.policy.') ? 'policies' : /^skiddle\.v\d+\.surf\./.test(key) ? 'records' : 'other'
     out[bucket].push({ key, size })
   }
   for (const list of Object.values(out)) list.sort((a, b) => a.key.localeCompare(b.key))

@@ -11,7 +11,8 @@ import { readLoadout, normalizeLoadout } from '../../character/Loadout.mjs'
 import { courseByName } from '../Courses.mjs'
 import { outfitFor } from '../Personas.mjs'
 import { Racer, botRacer, dailyField, entryPersona } from '../Field.mjs'
-import { PolicyDriver, loadPolicy } from '../PolicyDriver.mjs'
+import { PolicyDriver, loadPolicy, policyLogits } from '../PolicyDriver.mjs'
+import { SKI_ACTIONS, LOOK_AHEAD, LOOK_SIDE, LANE_AHEAD, OBS_NAMES } from '../Observation.mjs'
 import { hashSeed, seededRandom } from '../Random.mjs'
 import { createBroadcast, SHOT_KINDS } from './Broadcast.mjs'
 
@@ -28,6 +29,9 @@ const arenaOptions = {
   hud: params.get('hud') !== '0',
   slow: Number(params.get('slow') ?? 1),
   tags: params.get('tags') !== '0',
+  brain: params.get('brain') === '1', // show what the RL racer sees and wants to do
+  loop: params.get('loop') === '1', // restart a few seconds after everyone finishes
+  focus: params.get('focus'), // 'rl': cameras start on the first RL racer
 }
 const RL_COLORS = [0x22d3ee, 0xf0abfc, 0xbef264, 0xfdba74]
 const byId = (id) => document.getElementById(id)
@@ -83,6 +87,7 @@ function pickField(board, n) {
 let racers = []
 let visuals = []
 let humanIndex = -1
+let loopAt = null
 const controls = input(onKey)
 
 async function loadPolicies() {
@@ -178,7 +183,10 @@ function restart() {
   broadcast.auto = arenaOptions.cam === 'auto' && !arenaOptions.play
   broadcast.reset()
   const kind = SHOT_KINDS.includes(arenaOptions.cam) ? arenaOptions.cam : 'chase'
-  broadcast.cut(kind, Math.max(0, humanIndex), broadcast.auto ? 5 : 999)
+  const rl = racers.findIndex((r) => r.info.kind === 'rl')
+  const first = arenaOptions.focus === 'rl' && rl >= 0 ? rl : Math.max(0, humanIndex)
+  broadcast.cut(kind, first, broadcast.auto ? 5 : 999)
+  loopAt = null
   byId('results').hidden = true
 }
 
@@ -268,11 +276,62 @@ function standingsRow(entry, rank, leader, focus) {
   return `<li class="${entry.i === focus ? 'focus' : ''} ${r.run.done ? 'done' : ''}"><small>${rank}</small><i style="background:${hex(r.info.color)}"></i><span>${r.info.name}${misses}</span><b>${gap}</b></li>`
 }
 
+// ---- brain panel (?brain=1): the RL racer's inputs and action choice -----------
+// Left: a top-down sketch of what the observation holds (the 4x5 grid of rough
+// snow ahead, where the lane goes next). Right: the policy's probability for
+// each of its nine actions, steer x stance.
+let brainEl = null
+function drawBrain() {
+  const i = racers.findIndex((r) => r.info.kind === 'rl')
+  if (i < 0) return
+  if (!brainEl) {
+    brainEl = document.createElement('div')
+    brainEl.id = 'brain'
+    brainEl.innerHTML = `<h3>Inside the AI</h3><div class="cols"><svg viewBox="-12 -48 24 52"></svg><div class="acts"></div></div><p></p>`
+    byId('ui').append(brainEl)
+  }
+  const r = racers[i]
+  const driver = r.driver
+  const obs = driver.obs
+  const logits = policyLogits(driver.policy, obs)
+  const top = Math.max(...logits)
+  const w = logits.map((l) => Math.exp(l - top))
+  const sum = w.reduce((a, b) => a + b, 0)
+  const prob = w.map((v) => v / sum)
+  const at = (name) => obs[OBS_INDEX[name]]
+  // Grid cells: rough or powder ahead lights up.
+  let svg = ''
+  for (const a of LOOK_AHEAD)
+    for (const sd of LOOK_SIDE) {
+      const rough = at(`rough_${a}_${sd}`) > 0.5
+      svg += `<rect x="${sd / 1.2 - 1.6}" y="${-a - 1.6}" width="3.2" height="3.2" rx=".6" class="${rough ? 'rough' : 'clear'}"/>`
+    }
+  const lane = LANE_AHEAD.map((a) => `${(at('lane_dx_' + a) * 15) / 1.2},${-a}`)
+  svg += `<polyline points="0,0 ${lane.join(' ')}" class="lane"/><circle r="1.4" class="me"/>`
+  brainEl.querySelector('svg').innerHTML = svg
+  brainEl.querySelector('.acts').innerHTML = ['glide', 'tuck', 'brake']
+    .map(
+      (stance) =>
+        `<div><small>${stance}</small>` +
+        [-1, 0, 1]
+          .map((steer) => {
+            const k = SKI_ACTIONS.findIndex((a) => a.stance === stance && a.steer === steer)
+            return `<b style="--p:${prob[k].toFixed(3)}" class="${k === driver.action ? 'on' : ''}">${steer < 0 ? '◀' : steer > 0 ? '▶' : '▲'}</b>`
+          })
+          .join('') +
+        '</div>',
+    )
+    .join('')
+  brainEl.querySelector('p').textContent = `${Math.round(r.player.speed * 2.236936)} mph · ${obs.length} inputs · 20 decisions/s`
+}
+const OBS_INDEX = Object.fromEntries(OBS_NAMES.map((n, k) => [n, k]))
+
 let uiTimer = 0
 function drawUi(dt) {
   uiTimer -= dt
   if (uiTimer > 0) return
   uiTimer = 0.1
+  if (arenaOptions.brain) drawBrain()
   const order = broadcast.order(racers)
   const leader = order[0]
   byId('standings').innerHTML = order.slice(0, 12).map((e, k) => standingsRow(e, k + 1, leader, broadcast.shot.focus)).join('')
@@ -291,7 +350,9 @@ function drawUi(dt) {
         )
         .join('') +
       '<small>R restart · N new field</small>'
+    if (arenaOptions.loop) loopAt = performance.now() + 5000
   }
+  if (loopAt && performance.now() > loopAt) restart()
 }
 
 function frame(now) {
