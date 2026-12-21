@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
+import { runInThisContext } from 'node:vm'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Run } from '../src/race/Run.mjs'
@@ -294,7 +295,20 @@ function assertParses(source, label) {
 }
 
 test('opponent modules bundle next to the game without name clashes', () => {
-  const library = ['Random', 'RacingLine', 'Personas', 'BotDriver', 'Courses', 'Field', 'Observation', 'PolicyDriver', 'Rivals', 'arena/Broadcast']
+  const library = ['Random', 'RacingLine', 'Personas', 'BotDriver', 'Courses', 'Field', 'Observation', 'PolicyDriver', 'Rivals', 'AiRival', 'arena/Broadcast']
   assertParses(bundleLike(['src/main.mjs', ...library.map((m) => `src/opponents/${m}.mjs`)]), 'game + opponents')
   assertParses(bundleLike(['src/opponents/arena/Arena.mjs']), 'arena')
+})
+
+test('the AI rival skis the same time every run and reports the result', async () => {
+  // AiRival draws with Three.js, which the game loads as a global script.
+  if (!globalThis.THREE) runInThisContext(readFileSync(join(root, 'vendor/three.min.js'), 'utf8'))
+  const { aiResultLine, aiTime, AI_POLICY_URL } = await import('../src/opponents/AiRival.mjs')
+  const policy = JSON.parse(readFileSync(join(root, AI_POLICY_URL), 'utf8'))
+  const t = aiTime(sprint, policy)
+  assert.ok(Number.isFinite(t) && t < 25, 'the AI finishes the sprint: ' + t)
+  assert.equal(aiTime(sprint, policy), t, 'greedy and deterministic')
+  assert.match(aiResultLine(t - 1, t), /^You beat Glider \(AI\) by 1\.00 s$/)
+  assert.match(aiResultLine(t + 0.5, t), /beat you by 0\.50 s/)
+  assert.equal(aiResultLine(t, null), null)
 })
