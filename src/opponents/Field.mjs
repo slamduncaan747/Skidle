@@ -20,6 +20,9 @@ export function simulateRun(course, driver, maxSeconds = 600) {
     bonus: run.bonus ?? 0,
     passed: run.passed,
     gates: course.gates.length,
+    hits: run.crashes ?? 0, // trees and rocks
+    scrapes: run.scrapes ?? 0, // walls
+    short: run.short ?? 0, // gap jumps landed in the pit
     pumps: run.pumps,
     peak: run.peak,
     frames: run.frames,
@@ -134,6 +137,7 @@ export function* dailyFieldSteps(course, date, options = {}) {
       penalty: best.penalty,
       passed: best.passed,
       gates: best.gates,
+      hits: best.hits,
       route,
       ghost: best.ghost,
       splits: best.splits,

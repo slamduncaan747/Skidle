@@ -73,6 +73,7 @@ function runRow(course, result, extra = {}) {
     time: result.time,
     misses: result.penalty / 2,
     gates: result.gates,
+    hits: result.hits ?? 0,
     bonus: result.bonus ?? 0,
     peak: result.peak,
     mph: result.finished ? (course.length / result.time) * MPH : 0,
@@ -97,6 +98,7 @@ export function summarize(rows) {
     median: median(totals),
     missRate: gates ? rows.reduce((a, r) => a + r.misses, 0) / gates : 0,
     bonus: rows.length ? rows.reduce((a, r) => a + r.bonus, 0) / rows.length : 0,
+    hits: rows.length ? rows.reduce((a, r) => a + (r.hits ?? 0), 0) / rows.length : 0,
     mph: done.length ? done.reduce((a, r) => a + r.mph, 0) / done.length : 0,
   }
 }

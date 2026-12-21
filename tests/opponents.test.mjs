@@ -42,7 +42,9 @@ test('an ace bot without mistakes clears every sprint gate', () => {
   assert.ok(r.total < 18, 'ace sprint ' + r.total)
 })
 
-test('an ace bot rides every daily track clean, both ways, on any route', () => {
+test('an ace bot rides every daily track both ways on any route, barely touching a tree or rock', () => {
+  let runs = 0,
+    hits = 0
   for (const def of tracks)
     for (const mirror of ['', '/mirror']) {
       const course = courseByName(def.id + mirror)
@@ -54,10 +56,17 @@ test('an ace bot rides every daily track clean, both ways, on any route', () => 
         for (const seed of [5, 23, 37]) {
           const driver = new BotDriver(course, makePersona(seed, 1, { mistakeRate: 0, take }))
           const r = simulateRun(course, driver)
-          assert.ok(r.finished, course.name + ' finished')
-          assert.equal(r.penalty, 0, `${course.name} via ${take.join('+') || 'main'} (#${seed}): ${r.penalty / 2} misses`)
+          const via = `${course.name} via ${take.join('+') || 'main'} (#${seed})`
+          assert.ok(r.finished, via + ' finished')
+          assert.equal(r.penalty, 0, `${via}: ${r.penalty / 2} misses`)
+          assert.equal(r.short, 0, via + ' landed in a pit')
+          assert.ok(r.hits <= 2, `${via}: ${r.hits} trees or rocks`)
+          runs++
+          hits += r.hits
         }
     }
+  // Widowmaker's rock garden catches an ace now and then; nothing else should.
+  assert.ok(hits / runs < 0.2, `${hits} hits in ${runs} runs`)
   for (const name of ['comet', 'sunridge']) {
     const course = courseByName(name)
     const r = simulateRun(course, new BotDriver(course, makePersona(5, 1, { mistakeRate: 0 })))
@@ -73,23 +82,24 @@ test('bots who know the hill chase bonus gates and stand up in the moguls', () =
     while (!run.done) if (run.advance(driver.keys(run)).message === 'Too stiff for the bumps') stiff++
     return { run, stiff, driver }
   }
-  const moon = courseByName('moonlight')
-  const chase = ride(moon, { line: { bonus: true } }),
-    skip = ride(moon, { line: { bonus: false } })
+  // The daily tracks have no bonus gates now; a procedural trail does.
+  const trail = courseByName('trail:65')
+  const chase = ride(trail, { line: { bonus: true } }),
+    skip = ride(trail, { line: { bonus: false } })
   assert.equal(chase.run.penalty, 0)
-  assert.ok(chase.driver.line.bonus.length >= 3 && chase.run.bonus > skip.run.bonus, `bonus ${chase.run.bonus} vs ${skip.run.bonus}`)
+  assert.ok(chase.driver.line.bonus.length >= 2 && chase.run.bonus > skip.run.bonus, `bonus ${chase.run.bonus} vs ${skip.run.bonus}`)
   assert.ok(chase.run.total < skip.run.total, `chasing bonuses pays: ${chase.run.total} vs ${skip.run.total}`)
-  const whiteout = courseByName('whiteout')
-  const stand = ride(whiteout, { bumps: true }),
-    stiff = ride(whiteout, { bumps: false })
+  const widow = courseByName('widowmaker')
+  const stand = ride(widow, { bumps: true, take: [] }),
+    stiff = ride(widow, { bumps: false, take: [] })
   assert.equal(stand.stiff, 0)
   assert.ok(stiff.stiff > 0 && stand.run.total < stiff.run.total, `moguls: ${stand.run.total} vs ${stiff.run.total}`)
 })
 
 test('a bot carried past a branch rides on down the lane it is in', () => {
-  // Knock an ace planning the cave on Moonlight back onto the main run just
-  // after the cave branches off.
-  const course = courseByName('moonlight')
+  // Knock an ace planning the cave on Moonlight Gully back onto the main run
+  // just after the cave branches off.
+  const course = courseByName('moonlight-gully')
   const cave = course.lanes.find((l) => l.id === 'cave'),
     main = course.lanes.find((l) => l.id === 'main')
   const plan = [cave.id],
@@ -106,6 +116,23 @@ test('a bot carried past a branch rides on down the lane it is in', () => {
   assert.deepEqual(driver.take, [], 'rode on down the main run')
   driver.reset()
   assert.deepEqual(driver.take, plan, 'a new run starts from the plan')
+})
+
+test('without gates, mistakes happen at the trees and rocks', () => {
+  const glade = courseByName('larch-glade')
+  const ride = (skill, mistakes) =>
+    [1, 2, 3, 4, 5, 6].map((s) => {
+      const driver = new BotDriver(glade, makePersona(s * 31, skill, mistakes ? {} : { mistakeRate: 0 }))
+      return { ...simulateRun(glade, driver), mistakes: driver.mistakes }
+    })
+  const sum = (rows, key) => rows.reduce((a, r) => a + r[key], 0)
+  const careful = ride(0.3, false),
+    usual = ride(0.3, true),
+    ace = ride(1, true)
+  assert.equal(sum(careful, 'mistakes'), 0)
+  assert.ok(sum(usual, 'mistakes') > 3, 'casual skiers make mistakes in the trees')
+  assert.ok(sum(usual, 'hits') > sum(careful, 'hits'), `mistakes cost trees: ${sum(usual, 'hits')} vs ${sum(careful, 'hits')}`)
+  assert.ok(sum(usual, 'hits') > sum(ace, 'hits'), `aces hit fewer trees: ${sum(ace, 'hits')} vs ${sum(usual, 'hits')}`)
 })
 
 test('bots are deterministic and the daily field repeats for a date', () => {

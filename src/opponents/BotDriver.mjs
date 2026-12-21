@@ -3,7 +3,7 @@
 // person: it taps keys at a human rate, reacts late, wanders off its line,
 // tucks on straights, links its turns if it has the technique, sometimes
 // panics and brakes, and sometimes blows a gate.
-import { buildRacingLine, pickRoute } from './RacingLine.mjs'
+import { buildRacingLine, courseObstacles, pickRoute } from './RacingLine.mjs'
 import { seededRandom, gaussianFrom } from './Random.mjs'
 
 const IDLE_KEYS = Object.freeze({ left: false, right: false, tuck: false, brake: false, hop: false })
@@ -11,6 +11,13 @@ const IDLE_KEYS = Object.freeze({ left: false, right: false, tuck: false, brake:
 const LINK_READY = 0.5
 // Line slope still ridden standing up through moguls.
 const MOGUL_STRAIGHT = 0.1
+// Tuck while the line ahead turns less than this times the persona's tuck
+// tolerance (radians of direction change over 10 m).
+const BEND_TUCK = 1.2
+// Obstacle mistakes: a tree or rock this close to the line (metres past its
+// edge) is a hazard, and hazards closer together than HAZARD_GAP count once.
+const HAZARD_NEAR = 3
+const HAZARD_GAP = 20
 // Squaring up for a jump: seconds before the lip, and how far past it the
 // skis aim (metres).
 const LIP_TIME = 0.55
@@ -34,6 +41,7 @@ export class BotDriver {
     this.wait = 0
     this.drift = 0
     this.planGate = -1
+    this.hazardD = -Infinity
     this.plan = null
     this.frozen = 0
     this.hopped = -1
@@ -96,6 +104,35 @@ export class BotDriver {
     return { kind: 'freeze', ticks: Math.round(14 + this.rand() * 22), gate: gateIndex }
   }
 
+  // Tracks without gates: the same dice for each tree or rock the line passes
+  // close to (a cluster within HAZARD_GAP metres counts once). A mistake
+  // pushes the aim point towards the obstacle, or away from it ("wide").
+  planForObstacle(o) {
+    const P = this.persona
+    if (this.rand() >= P.mistakeRate) return null
+    this.mistakes++
+    const lineX = this.line.at(o.d)
+    const danger = Math.sign(o.x(o.d) - lineX) || 1
+    const room = Math.max(0.5, Math.abs(o.x(o.d) - lineX) - o.half - 0.55)
+    if (this.rand() < 0.25 * (1 - P.skill)) return { kind: 'blown', danger, shift: room + 0.6 + this.rand() * 1.5, at: o.d }
+    const r = this.rand()
+    if (r < 0.35) return { kind: 'late', danger, look: 2 + this.rand() * 4, shift: room * (0.5 + this.rand() * 0.6), at: o.d }
+    if (r < 0.65) return { kind: 'tight', danger, shift: room * (0.6 + this.rand() * 0.7), at: o.d }
+    if (r < 0.85) return { kind: 'wide', danger, shift: -Math.min(room + 1, 1 + this.rand() * 2.5), at: o.d }
+    return { kind: 'freeze', ticks: Math.round(14 + this.rand() * 22), at: o.d }
+  }
+
+  // The next tree or rock within 45 m that the line passes close to.
+  hazardAhead(d) {
+    this.obstacles ??= courseObstacles(this.course).sort((a, b) => a.d - b.d)
+    for (const o of this.obstacles) {
+      if (o.d <= d) continue
+      if (o.d - d > 45) return null
+      if (Math.abs(this.line.at(o.d) - o.x(o.d)) < o.half + HAZARD_NEAR) return o
+    }
+    return null
+  }
+
   // The next jump the skis will go over within `reach` metres, if any.
   lipAhead(d, x, reach) {
     for (const j of this.course.jumps ?? []) {
@@ -144,10 +181,22 @@ export class BotDriver {
       this.planGate = run.next
       this.plan = this.planFor(run.next)
     }
-    if (this.plan && gate && gateAhead < 45) {
+    // No gates: the trees and rocks near the line are where mistakes happen.
+    let hazardAhead = Infinity
+    if (!c.gates.length) {
+      const o = this.hazardAhead(d)
+      if (o && o.d - this.hazardD > HAZARD_GAP) {
+        this.hazardD = o.d
+        this.plan = this.planForObstacle(o)
+      }
+      if (this.plan && this.plan.at < d) this.plan = null
+      if (this.plan) hazardAhead = this.plan.at - d
+    }
+    const ahead0 = Math.min(gateAhead, hazardAhead)
+    if (this.plan && ahead0 < 45) {
       if (this.plan.kind === 'late') look -= this.plan.look
       if (this.plan.shift) offset = this.plan.danger * this.plan.shift
-      if (this.plan.kind === 'freeze' && gateAhead < 26) {
+      if (this.plan.kind === 'freeze' && ahead0 < 26) {
         this.frozen = this.plan.ticks
         this.plan = null
       }
@@ -187,7 +236,7 @@ export class BotDriver {
     const horizon = Math.max(8, p.speed * P.tuckHorizon)
     const demand = this.line.demand(d + 2, d + horizon)
     const onRollers = c.rollers.some((r) => d > r - 30 && d < r + 20)
-    let tuck = demand < P.tuckTolerance && Math.abs(err) < 0.3
+    let tuck = this.line.bend(d + 2, d + horizon) < P.tuckTolerance * BEND_TUCK && Math.abs(err) < 0.3
     if (onRollers && P.pumps) tuck = true
     if (this.line.tuckZones.some(([a, b]) => d > a && d < b) && Math.abs(err) < 0.45) tuck = true
     // Riders who know the hill stand up for the moguls, unless a turn is

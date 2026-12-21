@@ -335,9 +335,20 @@ export function buildRacingLine(course, style = {}) {
     for (let d = d0; d <= d1; d += 2) peak = Math.max(peak, Math.abs(at(d + 1) - at(d - 1)) / 2)
     return peak
   }
+  // Sharpest change of direction (radians over 10 m) between two distances.
+  // A line can run across the fall line and still be straight enough to tuck.
+  function bend(d0, d1) {
+    let peak = 0
+    for (let d = d0; d <= d1; d += 2) {
+      const a = Math.atan((at(d + 1) - at(d - 1)) / 2),
+        b = Math.atan((at(d + 11) - at(d + 9)) / 2)
+      peak = Math.max(peak, Math.abs(b - a))
+    }
+    return peak
+  }
   // Gap jumps need speed: tuck all the way in.
   const tuckZones = (course.jumps || [])
     .filter((j) => j.gap && (j.lane === 'main' || frame.take.includes(j.lane)))
     .map((j) => [j.d - 140, j.d])
-  return { at, demand, passes, frame, tuckZones, bonus, length: end }
+  return { at, demand, bend, passes, frame, tuckZones, bonus, length: end }
 }

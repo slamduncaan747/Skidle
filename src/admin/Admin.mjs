@@ -298,7 +298,7 @@ function renderBoard(pane) {
     out.innerHTML = `
       <div class="stats">
         ${stat('skiers', entries.length)}${stat('finished', pct(sum.finished))}${stat('best', fmt(sum.best) + ' s')}
-        ${stat('median', fmt(sum.median) + ' s')}${stat('gates missed', pct(sum.missRate))}${stat('bonus / skier', fmt(sum.bonus, 1))}
+        ${stat('median', fmt(sum.median) + ' s')}${course.gates.length ? stat('gates missed', pct(sum.missRate)) : ''}${stat('tree & rock hits / skier', fmt(sum.hits, 1))}${stat('bonus / skier', fmt(sum.bonus, 1))}
       </div>
       <div class="row">
         <button type="button" data-a="json">Download JSON</button>
@@ -316,6 +316,7 @@ function renderBoard(pane) {
           { label: 'Total', num: true, text: (e) => fmt(e.total) },
           { label: 'Time', num: true, text: (e) => fmt(e.time) },
           { label: 'Missed', num: true, text: (e) => e.penalty / 2 },
+          { label: 'Hits', num: true, text: (e) => e.hits ?? '' },
           { label: 'Bonus', num: true, text: bonusOf },
           { label: 'Tries', num: true, text: (e) => e.attempts },
           { label: 'Route', text: (e) => routeText(e.route) },
@@ -417,13 +418,14 @@ function renderBots(pane) {
       const s = summarize(rows)
       labOut.innerHTML = `
         <div class="stats">${stat('finished', pct(s.finished))}${stat('best', fmt(s.best) + ' s')}${stat('median', fmt(s.median) + ' s')}
-          ${stat('gates missed', pct(s.missRate))}${stat('bonus / run', fmt(s.bonus, 1))}${stat('average mph', fmt(s.mph, 1))}</div>
+          ${course.gates.length ? stat('gates missed', pct(s.missRate)) : ''}${stat('tree & rock hits / run', fmt(s.hits, 1))}${stat('bonus / run', fmt(s.bonus, 1))}${stat('average mph', fmt(s.mph, 1))}</div>
         ${table(
           [
             { label: 'Name', text: (r) => r.name },
             { label: 'Total', num: true, text: (r) => (r.finished ? fmt(r.total) : 'DNF') },
             { label: 'Time', num: true, text: (r) => fmt(r.time) },
             { label: 'Missed', num: true, text: (r) => r.misses },
+            { label: 'Hits', num: true, text: (r) => r.hits },
             { label: 'Bonus', num: true, text: (r) => r.bonus },
             { label: 'Top mph', num: true, text: (r) => Math.round(r.peak) },
             { label: 'Route', text: (r) => routeText(r.route) },
@@ -477,6 +479,7 @@ function renderBots(pane) {
           { label: 'Median', num: true, text: (r) => fmt(r.median) + ' s' },
           { label: 'Best', num: true, text: (r) => fmt(r.best) + ' s' },
           { label: 'Gates missed', num: true, text: (r) => pct(r.missRate) },
+          { label: 'Hits / run', num: true, text: (r) => fmt(r.hits, 1) },
           { label: 'Finished', num: true, text: (r) => pct(r.finished) },
           { label: 'Bonus / run', num: true, text: (r) => fmt(r.bonus, 1) },
         ],
@@ -681,7 +684,7 @@ function renderPolicies(pane) {
         b = summarize(fresh)
       evalOut.innerHTML = `
         <div class="stats">
-          ${named.length ? stat('named: gates missed', pct(a.missRate)) + stat('named: finished', pct(a.finished)) + stat('named: bonus / run', fmt(a.bonus, 1)) : ''}
+          ${named.length ? stat('named: gates missed', pct(a.missRate)) + stat('named: hits / run', fmt(a.hits, 1)) + stat('named: finished', pct(a.finished)) + stat('named: bonus / run', fmt(a.bonus, 1)) : ''}
           ${fresh.length ? stat('unseen: finished', pct(b.finished)) + stat('unseen: gates missed', pct(b.missRate)) + stat('unseen: average mph', fmt(b.mph, 1)) : ''}
         </div>
         ${table(
@@ -689,7 +692,8 @@ function renderPolicies(pane) {
             { label: 'Course', text: (r) => r.course },
             { label: 'Total', num: true, text: (r) => (r.finished ? fmt(r.total) : 'DNF') },
             { label: 'Time', num: true, text: (r) => fmt(r.time) },
-            { label: 'Missed', html: (r) => `<span class="${r.misses ? 'bad' : 'ok'}">${r.misses} / ${r.gates}</span>` },
+            { label: 'Missed', html: (r) => (r.gates ? `<span class="${r.misses ? 'bad' : 'ok'}">${r.misses} / ${r.gates}</span>` : '') },
+            { label: 'Hits', html: (r) => `<span class="${r.hits ? 'bad' : 'ok'}">${r.hits}</span>` },
             { label: 'Bonus', num: true, text: (r) => r.bonus },
             { label: 'Average mph', num: true, text: (r) => fmt(r.mph, 1) },
             { label: 'Top mph', num: true, text: (r) => Math.round(r.peak) },
@@ -735,6 +739,7 @@ function renderPolicies(pane) {
           { label: 'Total', num: true, text: (r) => (r.finished ? fmt(r.total) : 'DNF') },
           { label: 'Time', num: true, text: (r) => fmt(r.time) },
           { label: 'Missed', num: true, text: (r) => r.misses },
+          { label: 'Hits', num: true, text: (r) => r.hits },
           { label: 'Bonus', num: true, text: (r) => r.bonus },
           { label: 'Top mph', num: true, text: (r) => Math.round(r.peak) },
           { label: 'Route', text: (r) => (r.kind === 'bot' ? routeText(r.route) : '') },
