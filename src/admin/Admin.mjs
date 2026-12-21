@@ -19,7 +19,7 @@ import { dailyFieldSteps, localDay } from '../opponents/Field.mjs'
 import { makePersona } from '../opponents/Personas.mjs'
 import { checkPolicy, loadPolicy, LOCAL_POLICY_PREFIX } from '../opponents/PolicyDriver.mjs'
 import { OBS_VERSION } from '../opponents/Observation.mjs'
-import { RIVALS_SETTING_KEY, rivalsWanted, rivalsCacheKey } from '../opponents/Settings.mjs'
+import { RIVALS_SETTING_KEY, RIVALS_AI_KEY, rivalsWanted, aiWanted, rivalsCacheKey } from '../opponents/Settings.mjs'
 import { renderPlayers, renderVideos } from './Studio.mjs'
 
 // ---- small helpers ------------------------------------------------------------
@@ -1002,13 +1002,15 @@ function renderArena(pane) {
 function renderBrowser(pane) {
   pane.innerHTML = `
     <h2>This browser</h2>
-    <p class="lead">Settings and saved data in this browser only. Players are never affected.</p>
+    <p class="lead">Settings and saved data in this browser only. Other players are never affected.</p>
     <div class="card">
       <h3>Rivals in the game</h3>
-      <p>Show bots from the day's board racing alongside you, with name tags, live standings and a board on the menu.
-        For recording videos. Any browser can also add <code>?rivals=3</code> to the game's URL for one visit.</p>
+      <p>Show bots from the day's board racing alongside you, with name tags, live standings and a board on the menu,
+        plus the AI (the trained RL policy in <code>rl/policies/allround.json</code>). Players set this with the menu's
+        Rivals button; here you can pick any number. Any browser can also add <code>?rivals=3&amp;ai=1</code> to the game's URL for one visit.</p>
       <form class="rivals">
         <label>Rivals<select name="n"><option value="0">Off (what players get)</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <label><input type="checkbox" name="ai"> AI rival</label>
         <a class="button" href="index.html" target="_blank" rel="noopener">Open game ↗</a>
         <span class="status"></span>
       </form>
@@ -1016,12 +1018,16 @@ function renderBrowser(pane) {
     <div class="card"><h3>Saved data</h3><div class="data"></div></div>`
   const rivals = pane.querySelector('.rivals')
   rivals.n.value = String(rivalsWanted('', storage))
-  rivals.n.onchange = () => {
+  rivals.ai.checked = aiWanted('', storage)
+  rivals.n.onchange = rivals.ai.onchange = () => {
     const n = Number(rivals.n.value)
     try {
       if (n) storage.setItem(RIVALS_SETTING_KEY, String(n))
       else storage.removeItem(RIVALS_SETTING_KEY)
-      rivals.querySelector('.status').textContent = n ? `${n} rival${n > 1 ? 's' : ''} in this browser's game` : 'Off'
+      if (rivals.ai.checked) storage.setItem(RIVALS_AI_KEY, '1')
+      else storage.removeItem(RIVALS_AI_KEY)
+      const parts = [n ? `${n} rival${n > 1 ? 's' : ''}` : '', rivals.ai.checked ? 'the AI' : ''].filter(Boolean)
+      rivals.querySelector('.status').textContent = parts.length ? parts.join(' and ') + " in this browser's game" : 'Off'
     } catch (err) {
       rivals.querySelector('.status').textContent = err.message
     }

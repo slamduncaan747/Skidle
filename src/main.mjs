@@ -12,6 +12,7 @@ import { world } from './view/World.mjs'
 import { readLoadout, writeLoadout } from './character/Loadout.mjs'
 import { createLocker } from './view/Locker.mjs'
 import { createRivals } from './opponents/Rivals.mjs'
+import { rivalsMode, rivalsLabel, nextRivalsMode, saveRivalsMode } from './opponents/Settings.mjs'
 
 const $ = (id) => document.getElementById(id)
 const edgeAudio = createEdgeAudio($('sound'))
@@ -384,6 +385,19 @@ createLocker($('locker'), loadout, (next) => {
   view.draw(run, 0, true)
 })
 $('rider').onclick = () => locker($('locker').hidden)
+// Rivals: race alone, with three of today's skiers, and/or the RL-trained AI.
+let rivalMode = rivalsMode(location.search, storage)
+function showRivalMode() {
+  $('rivals').querySelector('b').textContent = rivalsLabel(rivalMode)
+  $('rivals').setAttribute('aria-pressed', rivalMode.count > 0 || rivalMode.ai)
+}
+showRivalMode()
+$('rivals').onclick = () => {
+  rivalMode = nextRivalsMode(rivalMode)
+  saveRivalsMode(storage, rivalMode)
+  rivals.setMode(rivalMode)
+  showRivalMode()
+}
 $('share').onclick = async () => {
   const url = location.protocol.startsWith('http') ? location.origin + location.pathname : ''
   const text = shareText(course, run, standing, url)
