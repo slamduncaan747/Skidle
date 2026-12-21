@@ -137,6 +137,35 @@ test('a legacy service_role key also goes on the Bearer header', () => {
   assert.deepEqual(supabaseAuth('eyJ.x.y'), { apikey: 'eyJ.x.y', authorization: 'Bearer eyJ.x.y' })
 })
 
+test('the admin route checks the key before the database, and says when there is none', async () => {
+  // A fresh copy of the wrapper, so no database is cached from other tests.
+  const { route } = await import('../server/http.mjs?admin-route')
+  const { admin, checkAdmin } = await import('../server/admin.mjs')
+  const handler = route('GET', (store, q, ctx) => admin(store, q, ctx), { before: (ctx) => checkAdmin(ctx) })
+  const call = async (headers = {}) => {
+    const res = { headers: {}, setHeader(k, v) { this.headers[k] = v }, end(body) { this.body = JSON.parse(body) } }
+    await handler({ method: 'GET', url: '/api/admin?op=ping', headers }, res)
+    return res
+  }
+  const saved = { ...process.env }
+  try {
+    for (const k of ['ADMIN_TOKEN', 'SKIDDLE_LOCAL', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY']) delete process.env[k]
+    process.env.VERCEL = '1'
+    let res = await call()
+    assert.equal(res.statusCode, 503)
+    assert.match(res.body.error, /ADMIN_TOKEN/)
+    process.env.ADMIN_TOKEN = 'secret'
+    res = await call({ 'x-admin-key': 'guess' })
+    assert.equal(res.statusCode, 401)
+    res = await call({ 'x-admin-key': 'secret' })
+    assert.equal(res.statusCode, 503)
+    assert.match(res.body.error, /SUPABASE_SECRET_KEY/)
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]
+    Object.assign(process.env, saved)
+  }
+})
+
 test('admin data needs the admin key, except on the local dev server', async () => {
   const { admin } = await import('../server/admin.mjs')
   const { simulateDay } = await import('../pipeline/lib/rehearsal.mjs')

@@ -2,7 +2,7 @@
 // the dev server. Bodies may arrive parsed (Vercel), as a string
 // (sendBeacon's text/plain) or as a raw stream (node:http).
 import { HttpError } from './handlers.mjs'
-import { storeFromEnv } from './stores/index.mjs'
+import { storeFromEnv, StoreMissing } from './stores/index.mjs'
 
 let store
 async function readBody(req) {
@@ -30,25 +30,28 @@ function send(res, status, data, cache) {
 }
 
 // needsStore: false for endpoints that never touch the database (they then
-// work before the Supabase secret key is configured).
-export function route(method, handler, { cache, needsStore = true } = {}) {
+// work before the Supabase secret key is configured). before(ctx) runs ahead
+// of opening the database, for checks such as the admin key.
+export function route(method, handler, { cache, needsStore = true, before } = {}) {
   return async (req, res) => {
     if (req.method === 'OPTIONS') return send(res, 204)
     if (req.method !== method) return send(res, 405, { error: 'Use ' + method })
     try {
-      if (needsStore) store ??= storeFromEnv()
-      const url = new URL(req.url, 'http://local')
-      const input =
-        method === 'GET' ? Object.fromEntries(url.searchParams) : await readBody(req)
       const ctx = {
         country: req.headers['x-vercel-ip-country'] || null,
         now: Date.now(),
         headers: req.headers,
       }
+      await before?.(ctx)
+      if (needsStore) store ??= storeFromEnv()
+      const url = new URL(req.url, 'http://local')
+      const input =
+        method === 'GET' ? Object.fromEntries(url.searchParams) : await readBody(req)
       const result = await handler(store, input, ctx)
       send(res, 200, result, typeof cache === 'function' ? cache(input) : cache)
     } catch (err) {
       if (err instanceof HttpError) return send(res, err.status, { error: err.message })
+      if (err instanceof StoreMissing) return send(res, 503, { error: err.message })
       if (err instanceof SyntaxError) return send(res, 400, { error: 'Invalid JSON' })
       console.error(err)
       send(res, 500, { error: 'Server error' })
