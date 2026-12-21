@@ -215,8 +215,8 @@ export function buildTrack(source, mirrored = false) {
   // Exposed stretches of a lane run along a knife edge: past the rough lip the
   // ground falls away, and a rider who goes over is fished out with a penalty.
   const exposure = (l, d) =>
-    l.exposed.reduce((m, [a, b]) => Math.max(m, ease(a - 6, a + 4, d) * (1 - ease(b - 4, b + 6, d))), 0)
-  const exposedAt = (l, d) => l.exposed.some(([a, b]) => d >= a && d <= b)
+    l.exposed.reduce((m, [a, b]) => Math.max(m, ease(a - 30, a, d) * (1 - ease(b, b + 30, d))), 0)
+  const exposedAt = (l, d) => l.exposed.length > 0 && exposure(l, d) > 0.5
   function fallAt(x, d) {
     const { lane: l, out } = laneAt(x, d)
     return out > FALL && exposedAt(l, d)
