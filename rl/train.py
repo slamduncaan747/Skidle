@@ -22,6 +22,8 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import shlex
+import sys
 import time
 from collections import deque
 from pathlib import Path
@@ -157,6 +159,7 @@ def train(args):
     best_score = -np.inf
     meta = {
         "name": args.name,
+        "command": "python rl/train.py " + shlex.join(sys.argv[1:]),
         "courses": args.courses,
         "reward": dict(env.reward_config, miss=game_miss, miss_ends_run=False),
         "hidden": hidden,

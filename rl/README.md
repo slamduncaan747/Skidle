@@ -69,6 +69,16 @@ Watch it on screen. Serve the repo root with `python3 -m http.server 8000`, then
 
 Live curves: `tensorboard --logdir rl/runs`. Every run also writes `rl/runs/<name>/progress.csv`.
 
+### Or use the admin page
+
+With the server running, `http://localhost:8000/admin.html` covers the same loop in the browser:
+
+- **Training** builds the `train.py` command from a form: presets, course weights, reward overrides and an Apple Silicon switch. It also gives the follow-up commands and the first-time Mac setup. Training itself still runs in your terminal.
+- **RL policies** takes `rl/runs/<name>/policy.json` (kept in that browser only) and charts `progress.csv`, even while the run is still going. It evaluates a policy on any courses plus unseen tracks, as `evaluate.py` does, and races it against a bot field, as `race.mjs` does.
+- **Arena** builds the link to watch your policies race. An added policy goes in the link as `policy=local:<name>`.
+
+`train.py` records the exact command behind each policy in its `meta.command`. The admin page shows it with a copy button.
+
 ## Recipes
 
 | Goal | Command |
@@ -153,6 +163,7 @@ Ideas to try next: add a recurrent layer or frame stacking and compare; train a 
 | `train_sb3.py` | The same task with Stable-Baselines3 PPO, A2C or DQN, exported to the same JSON |
 | `evaluate.py` | Greedy runs on named and unseen maps |
 | `race.mjs` | Headless race of policies against bots through the browser code path. `--ghost` saves a ghost the game can load. |
+| `../admin.html` | The same evaluate, race and arena steps in the browser, plus a training command builder and curves from `progress.csv` |
 | `policies/` | Trained policies kept in git |
 
 **Courses.** Every daily track by id, plain or mirrored (`fox-run`, `fox-run/mirror`, `widowmaker`, `whiteout`, `moonlight`, `glacier`, `larch`, `summit`), `daily` (today's) or `daily:2026-12-24`, `comet`, `sunridge`, `sprint`, any new level in `src/levels/` (found automatically when its exported function returns a course), `trail` (a fresh procedural daily-style track each run), `trail:<seed>` (one fixed one), and `training` / `training:<seed>` (the older slalom-style procedural maps). New tracks added to `src/tracks/Tracks.mjs` join the list on their own. Weight them with `*`, e.g. `"fox-run*2,trail"`. `node rl/bridge.mjs --selftest` lists nothing but benchmarks; Python's `skidle_gym.list_courses()` lists them all.

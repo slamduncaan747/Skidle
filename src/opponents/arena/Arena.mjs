@@ -11,7 +11,7 @@ import { readLoadout, normalizeLoadout } from '../../character/Loadout.mjs'
 import { courseByName } from '../Courses.mjs'
 import { outfitFor } from '../Personas.mjs'
 import { Racer, botRacer, dailyField, entryPersona } from '../Field.mjs'
-import { PolicyDriver } from '../PolicyDriver.mjs'
+import { PolicyDriver, loadPolicy } from '../PolicyDriver.mjs'
 import { hashSeed, seededRandom } from '../Random.mjs'
 import { createBroadcast, SHOT_KINDS } from './Broadcast.mjs'
 
@@ -89,8 +89,12 @@ async function loadPolicies() {
   const out = []
   for (const [i, path] of arenaOptions.policies.entries()) {
     try {
-      const policy = await (await fetch(path)).json()
-      const name = policy.meta?.name ?? path.split('/').slice(-2, -1)[0] ?? 'policy'
+      let storage = null
+      try {
+        storage = localStorage
+      } catch {}
+      const policy = await loadPolicy(path, storage)
+      const name = policy.meta?.name ?? (path.startsWith('local:') ? path.slice(6) : path.split('/').slice(-2, -1)[0]) ?? 'policy'
       out.push({ policy, name: 'RL ' + name, color: RL_COLORS[i % RL_COLORS.length] })
     } catch (err) {
       byId('shot').textContent = 'Could not load ' + path

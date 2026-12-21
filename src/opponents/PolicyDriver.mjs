@@ -14,6 +14,22 @@ export function checkPolicy(policy) {
   return policy
 }
 
+// Policies uploaded in admin.html live in this browser's localStorage under
+// this prefix, and pages load them as 'local:<name>'.
+export const LOCAL_POLICY_PREFIX = 'skiddle.admin.policy.'
+
+// A policy by path ('rl/policies/allround.json') or 'local:<name>'.
+export async function loadPolicy(ref, storage = null) {
+  if (ref.startsWith('local:')) {
+    const text = storage?.getItem(LOCAL_POLICY_PREFIX + ref.slice(6))
+    if (!text) throw new Error('No policy named ' + ref.slice(6) + ' in this browser')
+    return JSON.parse(text)
+  }
+  const res = await fetch(ref)
+  if (!res.ok) throw new Error(ref + ': ' + res.status)
+  return res.json()
+}
+
 // Forward pass: normalised observation -> action logits.
 export function policyLogits(policy, obs) {
   const clipAt = policy.obs_clip ?? 10

@@ -6134,6 +6134,34 @@ function pickRivals(board, best, count = 3) {
 }
 
 
+// Settings shared by the game's rivals (Rivals.mjs) and admin.html. No DOM
+// and no Three.js here, so the admin page and tests can import it.
+
+// How many rivals this browser shows in the game; admin.html sets it. 0 = off.
+const RIVALS_SETTING_KEY = 'skiddle.admin.rivals'
+
+// Bump when bots, physics or the field change, so cached boards are rebuilt.
+const RIVALS_BOARD_VERSION = 2
+const RIVALS_CACHE_PREFIX = 'skiddle.rivals.v' + RIVALS_BOARD_VERSION + '.'
+
+// Where the game caches a course's simulated board for one day.
+function rivalsCacheKey(course, date) {
+  return RIVALS_CACHE_PREFIX + (course.recordKey ?? course.name) + '.' + date
+}
+
+// How many rivals to show: ?rivals=N wins, then this browser's admin setting.
+// Players have neither, so they get the plain game.
+function rivalsWanted(search = '', storage = null) {
+  const asked = new URLSearchParams(search).get('rivals')
+  let saved = null
+  try {
+    saved = storage?.getItem(RIVALS_SETTING_KEY)
+  } catch {}
+  const n = Number(asked ?? saved ?? 0)
+  return Number.isFinite(n) ? Math.max(0, Math.min(6, Math.round(n))) : 0
+}
+
+
 // Rivals: today's other skiers, inside the game.
 //
 // - A daily board for the course: thirty skiers of every level, each with real
@@ -6147,15 +6175,15 @@ function pickRivals(board, best, count = 3) {
 // - At the finish, where your best ranks today.
 //
 // The game talks to this module through four calls (menu, start, tick,
-// finish) and one World draw hook. Add ?rivals=0 to the URL to turn it off,
-// ?rivals=5 for more company.
+// finish) and one World draw hook. Players get the plain game: rivals are off
+// unless the URL asks for them (?rivals=3) or this browser turned them on in
+// admin.html (for recording videos). Off, nothing here touches the page.
 
 
 
 
-// Bump when bots, physics or the field change, so cached boards are rebuilt.
-const RIVALS_BOARD_VERSION = 2
-const RIVALS_KEY = 'skiddle.rivals.v' + RIVALS_BOARD_VERSION + '.'
+
+const RIVALS_OFF = Object.freeze({ menu() {}, start() {}, tick() {}, finish: () => '', entries: null })
 
 const rivalsStyle = `
 .rival-tag{position:absolute;left:0;top:0;pointer-events:none;transform:translate(-50%,-100%);
@@ -6202,14 +6230,14 @@ function rivalEl(tag, className, parent) {
  * game calls. Everything fails soft: no storage, no board, no rivals.
  */
 function createRivals(course, view, options = {}) {
-  const params = new URLSearchParams(location.search)
-  const count = Math.max(0, Math.min(6, Number(params.get('rivals') ?? options.count ?? 3)))
-  const date = localDay()
-  const key = RIVALS_KEY + (course.recordKey ?? course.name) + '.' + date
   let storage = null
   try {
     storage = localStorage
   } catch {}
+  const count = options.count ?? rivalsWanted(location.search, storage)
+  if (!count || !view?.scene || !view.hooks) return RIVALS_OFF
+  const date = localDay()
+  const key = rivalsCacheKey(course, date)
 
   let entries = null
   let best = null

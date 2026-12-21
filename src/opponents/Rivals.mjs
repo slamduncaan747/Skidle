@@ -11,15 +11,15 @@
 // - At the finish, where your best ranks today.
 //
 // The game talks to this module through four calls (menu, start, tick,
-// finish) and one World draw hook. Add ?rivals=0 to the URL to turn it off,
-// ?rivals=5 for more company.
+// finish) and one World draw hook. Players get the plain game: rivals are off
+// unless the URL asks for them (?rivals=3) or this browser turned them on in
+// admin.html (for recording videos). Off, nothing here touches the page.
 import { createRider } from '../view/Rider.mjs'
 import { createSnow } from '../view/Snow.mjs'
 import { dailyFieldSteps, entryPersona, botRacer, visibleBoard, rankOn, pickRivals, localDay } from './Field.mjs'
+import { rivalsWanted, rivalsCacheKey } from './Settings.mjs'
 
-// Bump when bots, physics or the field change, so cached boards are rebuilt.
-const RIVALS_BOARD_VERSION = 2
-const RIVALS_KEY = 'skiddle.rivals.v' + RIVALS_BOARD_VERSION + '.'
+const RIVALS_OFF = Object.freeze({ menu() {}, start() {}, tick() {}, finish: () => '', entries: null })
 
 const rivalsStyle = `
 .rival-tag{position:absolute;left:0;top:0;pointer-events:none;transform:translate(-50%,-100%);
@@ -66,14 +66,14 @@ function rivalEl(tag, className, parent) {
  * game calls. Everything fails soft: no storage, no board, no rivals.
  */
 export function createRivals(course, view, options = {}) {
-  const params = new URLSearchParams(location.search)
-  const count = Math.max(0, Math.min(6, Number(params.get('rivals') ?? options.count ?? 3)))
-  const date = localDay()
-  const key = RIVALS_KEY + (course.recordKey ?? course.name) + '.' + date
   let storage = null
   try {
     storage = localStorage
   } catch {}
+  const count = options.count ?? rivalsWanted(location.search, storage)
+  if (!count || !view?.scene || !view.hooks) return RIVALS_OFF
+  const date = localDay()
+  const key = rivalsCacheKey(course, date)
 
   let entries = null
   let best = null

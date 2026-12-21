@@ -37,7 +37,17 @@ Tracks are plain data in [Tracks](src/tracks/Tracks.mjs). [Track](src/tracks/Tra
 
 ## Other skiers
 
-Each course has a daily board of thirty other skiers, from first-timers to aces, shown on the menu with your rank. Three of them race next to you, matched to your best time, with name tags and live standings. They are computer skiers that press the same keys you do on the same physics, and each skis its board time again, frame for frame. Add `?rivals=0` to the URL to ride alone. [Opponents](src/opponents/README.md) explains how they drive, and `arena.html` races them for videos. [rl/](rl/README.md) is a gym for training reinforcement-learning skiers on the same tracks.
+Players get the plain game. [admin.html](admin.html) holds the computer skiers and the RL gym. The game does not link to it, and it changes only the browser that opens it. Its tabs show:
+
+- today's track and the schedule
+- each day's board of thirty bots
+- a bot lab
+- RL policies to add, evaluate and race
+- a training command builder
+- the arena for videos
+- this browser's settings
+
+To record a race against rivals, turn them on in the admin page's **This browser** tab, or add `?rivals=3` to the game's URL for one visit. They then appear on the menu board and race next to you with name tags and live standings. They press the same keys you do on the same physics. [Opponents](src/opponents/README.md) explains how they drive, `arena.html` races them for videos, and [rl/](rl/README.md) trains reinforcement-learning skiers on the same tracks.
 
 ## Develop
 
