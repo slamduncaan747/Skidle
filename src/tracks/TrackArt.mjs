@@ -61,6 +61,7 @@ export function trackArt(level) {
     )
   // Free-form scenery: [prop, d, offset from the main lane centre, params].
   for (const [prop, d, offset = 0, params = {}] of def.decor || []) put({ prop, d, x: center(d) + offset, ...params })
+  for (const pad of level.pads) put({ prop: 'boostPad', d: pad.d, x: pad.x, color: 'gold' })
   for (const d of level.rollers) put({ prop: 'crestLine', d, x: center(d), half: halfAt(main, d) })
   // Snow caves: a run of ice arches over a lane.
   for (const [from, to, id = 'main'] of def.tunnels || []) {

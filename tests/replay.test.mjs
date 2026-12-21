@@ -109,9 +109,10 @@ test('date keys give the same course and number as the game', () => {
     assert.equal(course.name, game.name, key)
     assert.deepEqual(course.gates, game.gates, key)
   }
-  assert.equal(dailyCourse(LAUNCH_DATE).courseId, tracks[0].id + '@' + LAUNCH_DATE)
-  const mirror = dailyCourse(dateKeyForPuzzle(tracks.length + 1))
-  assert.equal(mirror.courseId, tracks[0].id + '/mirror@' + mirror.dateKey)
+  assert.equal(dailyCourse(LAUNCH_DATE).courseId, tracks.find((t) => t.tier === 'medium').id + '@' + LAUNCH_DATE)
+  const medium = tracks.filter((t) => t.tier === 'medium')
+  const mirror = dailyCourse(dateKeyForPuzzle(medium.length + 1))
+  assert.equal(mirror.courseId, medium[0].id + '/mirror@' + mirror.dateKey)
 })
 
 test('an ace finishes every daily course both ways, and its run verifies', () => {
@@ -136,7 +137,7 @@ test('random bots finish every track and take its shortcuts', () => {
       assert.ok(run.done, course.courseId)
       for (const l of run.lanes) taken.add(l)
     }
-    assert.ok(taken.size > 0, course.courseId + ' shortcuts')
+    if (course.lanes.length > 1) assert.ok(taken.size > 0, course.courseId + ' shortcuts')
   }
 })
 

@@ -65,10 +65,10 @@ export function dailyRandom(seed) {
 // leaderboard and the video pipeline need. courseId names the exact layout
 // (track, mirror, date), so a run can only be submitted for the course it
 // was skied on.
-export function dailyCourse(dateKey = localDateKey()) {
+export function dailyCourse(dateKey = localDateKey(), tier = 'medium') {
   const [y, m, d] = dateKey.split('-').map(Number)
-  // The game's own daily level (with its record key and puzzle number).
-  const level = dailyTrack(new Date(y, m - 1, d))
+  // The game's own daily level for this tier (with its record key and puzzle number).
+  const level = dailyTrack(new Date(y, m - 1, d), tier)
   return Object.assign(level, {
     courseId: level.def.id + (level.mirrored ? '/mirror' : '') + '@' + dateKey,
     mode: 'daily',
