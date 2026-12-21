@@ -34,7 +34,7 @@ export async function admin(store, query = {}, ctx = {}, env = process.env) {
     const day = Number(query.day)
     if (!Number.isInteger(day) || day < 1) throw new HttpError(400, 'Bad day')
     const offset = Math.max(0, Number(query.offset) || 0)
-    const all = await store.runsForDay(day, 'daily')
+    const all = await store.runsForDay(day, 'medium')
     const counted = all.filter((r) => COUNTED.includes(r.status))
     const page = counted.slice(offset, offset + PAGE).map((r) => ({
       id: r.id,

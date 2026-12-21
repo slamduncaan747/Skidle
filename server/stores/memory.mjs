@@ -27,7 +27,7 @@ export function overviewOf(runs, players, events) {
   const days = [...new Set(runs.map((r) => r.day))].sort((a, b) => b - a)
   const byId = new Map(players.map((p) => [p.id, p]))
   const summary = days.map((day) => {
-    const best = bestPerPlayer(runs.filter((r) => r.day === day && r.mode === 'daily'))
+    const best = bestPerPlayer(runs.filter((r) => r.day === day && r.mode === 'medium'))
     return {
       day,
       date_key: best[0]?.date_key ?? null,
@@ -140,7 +140,7 @@ export function memoryStore({
     async leaderboard(day, mode, limit) {
       return bestPerPlayer(forDay(day, mode)).slice(0, limit)
     },
-    async runsForDay(day, mode = 'daily') {
+    async runsForDay(day, mode = 'medium') {
       return forDay(day, mode)
     },
     async playersByIds(ids) {
