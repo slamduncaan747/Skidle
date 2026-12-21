@@ -68,10 +68,11 @@ test('verification accepts honest claims and flags forged ones', () => {
     verifyRun(course, inputs, { ...claim, frames: claim.frames - 600 }).status,
     'mismatch',
   )
-  // Same inputs on the next day's track, or on this track mirrored a week
-  // later, do not produce the claimed result. (Two weeks later the same
-  // layout returns, so a date's courseId, not its layout, ties a run to a day.)
-  for (const other of ['2026-12-21', '2026-12-27'])
+  // Same inputs on the next day's track, or on this track mirrored one lap
+  // of the rotation later, do not produce the claimed result.
+  const mirrored = dateKeyForPuzzle(tracks.length + 1)
+  assert.equal(dailyCourse(mirrored).def.id, course.def.id)
+  for (const other of ['2026-12-21', mirrored])
     assert.notEqual(verifyRun(dailyCourse(other), inputs, claim).status, 'verified', other)
   // Bonus gates count: claiming one the replay didn't hit is a mismatch.
   assert.equal(verifyRun(course, inputs, { ...claim, bonus: run.bonus + 1 }).status, 'mismatch')

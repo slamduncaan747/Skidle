@@ -31,13 +31,13 @@ Everything around the game: recording runs, the leaderboard API, player data and
 
 ## Daily courses
 
-The game owns the rotation: [tracks/Daily.mjs](../src/tracks/Daily.mjs) cycles the seven tracks in [Tracks.mjs](../src/tracks/Tracks.mjs), mirrored on alternate weeks, from puzzle #1 on 20 December 2026. Days roll over at each player's local midnight, like Wordle.
+The game owns the rotation: [tracks/Daily.mjs](../src/tracks/Daily.mjs) cycles the tracks in [Tracks.mjs](../src/tracks/Tracks.mjs) (five at the moment, green to double black), mirrored on alternate laps, from puzzle #1 on 20 December 2026. Days roll over at each player's local midnight, like Wordle.
 
 [daily/Daily.mjs](../src/daily/Daily.mjs) is the infrastructure's view of the same thing. `dailyCourse(dateKey)` builds the track for a calendar date and tags it with `day`, `courseId` (for example `fox-run/mirror@2026-12-27`), `dateKey` and `title`. The server, the pipeline and the client all go through it. A test checks it agrees with the game's own `dailyTrack()` for every date. `LAUNCH_DATE` there must match `FIRST_DAY` in the game.
 
 Only today's daily track is submitted and ranked. Practice routes (`#full`, `#sprint`, `#comet`, `#track/…`) stay on the device.
 
-The same layout comes back every 14 days, so inputs saved from a run two weeks earlier would verify again on the repeat. Doing that takes custom tooling and only replays a run that was once really skied; see hardening below.
+The same layout comes back every two laps of the rotation (10 days with five tracks), so inputs saved from a run on its last appearance would verify again on the repeat. Doing that takes custom tooling and only replays a run that was once really skied; see hardening below.
 
 ## What is tracked
 
@@ -123,4 +123,4 @@ The studio page is public but unlisted (`noindex`). Turn on Vercel deployment pr
 - Rate limiting per player and IP on `/api/runs`. Each run takes at least half a minute to play, so limits can be strict.
 - Detecting scripted inputs (impossibly regular key timing). Replays prove a run is physically possible, not that a human played it.
 - Keeping old simulation versions, so a rules change doesn't drop that day's earlier runs from the reel.
-- Flagging a submission whose inputs match an earlier run on the same layout 14 days before (store a hash of `inputs`).
+- Flagging a submission whose inputs match an earlier run on the same layout's last appearance (store a hash of `inputs`).
