@@ -19,35 +19,28 @@ On touchscreens hold a turn and tuck together. Release the turn to hold your hea
 
 ## Tracks
 
-Five tracks, ordered easiest to hardest. The menu lists all five and features one as today's track. The five rotate one per day from 20 December 2026, and every other lap runs mirrored. Today's track keeps its own best time and ghost, as does each track in practice. Old courses are still reachable at `#comet`, `#full` and `#sprint`.
+Ten tracks, ordered easiest to hardest. The menu lists them all and features one as today's track. They rotate one per day from 20 December 2026, and every other lap runs mirrored. Today's track keeps its own best time and ghost, as does each track in practice. Old courses are still reachable at `#comet`, `#full` and `#sprint`.
 
-There are no gates. Each track is a race to the bottom, and anywhere inside the piste counts, so the course itself is the challenge: find the fastest line. Riding into the wall scrubs speed, grazing a tree costs a third of it, a boulder stops you almost dead, and a gap jump taken too slowly drops you into the pit.
+There are no gates. Each track is a race to the bottom, and anywhere inside the piste counts, so the course itself is the challenge: find the fastest line. Riding into the wall scrubs speed, grazing a tree costs a third of it, a boulder stops you almost dead, and a gap jump or crevasse taken too slowly drops you into the pit. Every track has gold, silver and bronze times, and the menu shows your best medal.
 
-| Level | Track | Look | Idea |
-| --- | --- | --- | --- |
-| 1 Green | Fox Run | Sunny day | A wide valley of big sweeping turns. Cut the inside without touching the wall. The Fox Hole skips the big bend. Rollers and a last kicker. |
-| 2 Blue | Larch Glade | Dusk | Tree skiing. Larch glades fill the piste, so you pick gaps. The Needle is a short, tight tree line; the Cat Track goes round the deep glade. Hip jump and bumps. |
-| 3 Red | Kicker Canyon | Golden hour | A jump line. Three rhythm kickers, a step-down cliff, a gap you must clear at speed, then Big Line (a 30 m gap) or Chicken Run (bumps and boulders). |
-| 4 Black | Moonlight Gully | Night | A 12 m bobsled gully with banked turns and black ice. Boulders guard the apexes, so you can't just cut every corner. The Ice Cave is a slick straight shortcut. Night gap, then the Moon Jump. |
-| 5 Double black | Widowmaker | Storm | Steep and narrow. Cornice drop, hairpins or the rocky Goat Path, an icy boulder field, a tree choke, the Widow Gap, the Step cliff with a pit, knife esses, bumps, then the crevasse. |
+| Level | Track | Rating | Look | Idea |
+| --- | --- | --- | --- | --- |
+| 1 | Fox Run | Green | Sunny day | A wide valley of big sweeping turns. The Fox Hole skips the big bend. |
+| 2 | Larch Glade | Blue | Dusk | Tree skiing through golden larches. The Needle is short and tight; the Cat Track goes round the deep glade. |
+| 3 | Kicker Canyon | Red | Golden hour | A jump line: rhythm kickers, a step-down cliff, a must-clear gap, then Big Line or Chicken Run. |
+| 4 | Frozen Falls | Red | Sunrise | A frozen creek: ice, two frozen waterfalls to drop, a frozen lake of boulders, and a secret cave behind the falls. |
+| 5 | Moonlight Gully | Black | Night | A narrow banked bobsled gully on black ice with boulders on the apexes, and the Ice Cave. |
+| 6 | Avalanche Alley | Black | Bluebird | An old slide path: boulder fields, rubble bumps, the tight Fence Line, and a secret line through the trees. |
+| 7 | Widowmaker | Double black | Storm | Cornice, hairpins or the Goat Path, an icy boulder field, the Widow Gap, a cliff with a pit, then the crevasse. |
+| 8 | Crevasse Field | Double black | Northern lights | A glacier: jump each crevasse or thread a narrow snow bridge, the Serac Maze, and a secret moulin. |
+| 9 | Pillow Line | Double black | Golden hour | Steep old forest: a stack of pillow drops, the Staircase, a cliff gap, and deep powder unless you find the Spine. |
+| 10 | Summit Line | Extreme | Blizzard | Summit to valley in a whiteout: cornice, knife ridge, a hidden couloir, pillows, a rock garden, a crevasse and a final gap. |
 
-Each level narrows the piste and steepens the pitch, and the hazards get denser. Tucking through moguls bleeds speed, so stand up. Bends are banked.
+Secret lines have no signs or hints, only a small stone cairn beside the mouth.
 
-Tracks are plain data in [Tracks](src/tracks/Tracks.mjs), which also has `scatterRows`, a seeded generator for tree glades and boulder fields that always leaves a way through. [Track](src/tracks/Track.mjs) turns a definition into a level: a main lane plus branch lanes that leave and rejoin it, with ridges between them, trees and rocks, kickers, side hits, cliff drops, gap jumps, mogul fields, banked berms, ice caves, rollers, ice and powder. Gates and bonus gates are still supported for older courses but the daily tracks don't use them. It throws on authoring mistakes such as a branch that doesn't start inside another lane. [TrackArt](src/tracks/TrackArt.mjs) generates the scenery, and [Daily](src/tracks/Daily.mjs) picks the day's track. [tests/tracks.test.mjs](tests/tracks.test.mjs) has a racer plan its own line around every obstacle down every route of every track in both directions, and checks it can ride clean.
+Tracks are plain data in [Tracks](src/tracks/Tracks.mjs), which also holds the medal times and `scatterRows`, a seeded generator for tree glades and boulder fields that always leaves a way through. [Track](src/tracks/Track.mjs) turns a definition into a level: a main lane plus branch lanes (some secret) that leave and rejoin it, with ridges between them, trees and rocks, kickers, side hits, cliff drops and pillows, gap jumps, crevasses with snow bridges, mogul fields, banked berms, ice caves, rollers, ice and powder. `decor` places any catalog prop by hand. Gates and bonus gates are still supported for older courses, but the daily tracks don't use them. It throws on authoring mistakes such as a branch that doesn't start inside another lane. [TrackArt](src/tracks/TrackArt.mjs) generates the scenery, and [Daily](src/tracks/Daily.mjs) picks the day's track. [tests/tracks.test.mjs](tests/tracks.test.mjs) has a racer plan its own line around every obstacle down every route of every track in both directions, checks it can ride clean, and checks that gold is reachable.
 
-## Other skiers
-
-Players get the plain game. [admin.html](admin.html) holds the computer skiers and the RL gym. The game does not link to it, and it changes only the browser that opens it. Its tabs show:
-
-- today's track and the schedule
-- each day's board of thirty bots
-- a bot lab
-- RL policies to add, evaluate and race
-- a training command builder
-- the arena for videos
-- this browser's settings
-
-To record a race against rivals, turn them on in the admin page's **This browser** tab, or add `?rivals=3` to the game's URL for one visit. They then appear on the menu board and race next to you with name tags and live standings. They press the same keys you do on the same physics. [Opponents](src/opponents/README.md) explains how they drive, `arena.html` races them for videos, and [rl/](rl/README.md) trains reinforcement-learning skiers on the same tracks.
+Themes include alpine day, golden hour, dusk, storm, night, sunrise, bluebird, northern lights and blizzard. Storms, blizzards and the glacier night have falling snow ([Weather](src/view/Weather.mjs)).
 
 ## Develop
 
