@@ -29,12 +29,14 @@ function send(res, status, data, cache) {
   res.end(data === undefined ? '' : JSON.stringify(data))
 }
 
-export function route(method, handler, { cache } = {}) {
+// needsStore: false for endpoints that never touch the database (they then
+// work before the Supabase secret key is configured).
+export function route(method, handler, { cache, needsStore = true } = {}) {
   return async (req, res) => {
     if (req.method === 'OPTIONS') return send(res, 204)
     if (req.method !== method) return send(res, 405, { error: 'Use ' + method })
     try {
-      store ??= storeFromEnv()
+      if (needsStore) store ??= storeFromEnv()
       const url = new URL(req.url, 'http://local')
       const input =
         method === 'GET' ? Object.fromEntries(url.searchParams) : await readBody(req)

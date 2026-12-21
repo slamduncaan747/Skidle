@@ -2,4 +2,4 @@
 import { route } from '../server/http.mjs'
 import { reelIndex } from '../server/reels.mjs'
 
-export default route('GET', () => reelIndex(), { cache: 'public, s-maxage=60' })
+export default route('GET', () => reelIndex(), { cache: 'public, s-maxage=60', needsStore: false })
