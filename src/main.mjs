@@ -98,7 +98,9 @@ function menu() {
     (track && course !== today ? course.name + '   ·   ' : '') +
     (best
       ? 'Best  ' + best.total.toFixed(2) + ' s   ·   Ghost on'
-      : course.gates.length + target + '   ·   +2 s per miss')
+      : course.gates.length
+        ? course.gates.length + target + '   ·   +2 s per miss'
+        : 'Fastest line wins')
   view.snow.reset()
   view.follow.reset(run.player)
   view.draw(run, 0, true)
@@ -120,7 +122,7 @@ function pause() {
   $('result').textContent = 'Paused'
   $('details').textContent =
     (track
-      ? 'Pass between each pair of flags. ' + course.tip
+      ? (course.gates.length ? 'Pass between each pair of flags. ' : 'No gates: any line inside the piste counts. ') + course.tip
       : arcade
         ? 'Ski through the flag arches. Groomed lanes add speed.'
         : 'Left of red, right of blue.') +
@@ -142,17 +144,19 @@ function finish() {
   $('status').textContent = run.record ? 'NEW PERSONAL BEST' : 'FINISH'
   $('result').textContent = run.total.toFixed(2) + ' s'
   $('details').innerText =
-    run.time.toFixed(2) +
-    ' s + ' +
-    run.penalty +
-    ' s penalties' +
-    (run.bonus ? '  −  ' + run.bonus + ' s bonus' : '') +
-    '\n' +
-    run.passed +
-    '/' +
-    course.gates.length +
-    target +
-    '  ·  ' +
+    (course.gates.length
+      ? run.time.toFixed(2) +
+        ' s + ' +
+        run.penalty +
+        ' s penalties' +
+        (run.bonus ? '  −  ' + run.bonus + ' s bonus' : '') +
+        '\n' +
+        run.passed +
+        '/' +
+        course.gates.length +
+        target +
+        '  ·  '
+      : run.crashes + ' crashes  ·  ' + run.scrapes + ' wall scrapes  ·  ' + run.jumps + ' airs\n') +
     Math.round(run.peak) +
     ' MPH' +
     (track
@@ -178,14 +182,16 @@ function hud() {
     g = course.gates[run.next]
   $('time').textContent = run.total.toFixed(2) + ' s'
   $('stats').textContent =
-    run.passed +
-    '/' +
-    course.gates.length +
-    target +
-    '  ·  +' +
-    run.penalty +
-    ' s' +
-    (run.bonus ? '  −' + run.bonus + ' s' : '') +
+    (course.gates.length
+      ? run.passed +
+        '/' +
+        course.gates.length +
+        target +
+        '  ·  +' +
+        run.penalty +
+        ' s' +
+        (run.bonus ? '  −' + run.bonus + ' s' : '')
+      : Math.max(0, Math.ceil(course.length + p.z)) + ' m to go') +
     (run.delta == null
       ? ''
       : '  /  ' + (run.delta > 0 ? '+' : '') + run.delta.toFixed(2))

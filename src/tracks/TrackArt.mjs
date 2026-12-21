@@ -41,7 +41,8 @@ export function trackArt(level) {
         put({ prop: 'pistePole', d: land, x: laneX(l, land) + side * (halfAt(l, land) + 1), color: 'coral' })
     }
   }
-  for (const t of level.trees) put({ prop: 'pine', d: -t.z, x: t.x, h: 7 + rand() * 3 })
+  for (const t of level.trees)
+    put(t.kind === 'rock' ? { prop: 'rock', d: -t.z, x: t.x, s: t.r * 0.95 } : { prop: 'pine', d: -t.z, x: t.x, h: 5 + rand() * 2.5 })
   for (const d of level.rollers) put({ prop: 'crestLine', d, x: center(d), half: halfAt(main, d) })
   // Snow caves: a run of ice arches over a lane.
   for (const [from, to, id = 'main'] of def.tunnels || []) {
