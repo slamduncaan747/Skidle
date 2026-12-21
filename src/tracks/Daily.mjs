@@ -22,7 +22,7 @@ export function dailyTrack(date = new Date()) {
   const pick = dailyPick(date)
   const level = buildTrack(pick.def, pick.mirrored)
   level.daily = pick.number
-  level.recordKey = 'daily.v3.' + pick.number
+  level.recordKey = 'daily.v4.' + pick.number
   return level
 }
 
@@ -30,6 +30,6 @@ export function trackById(id, mirrored = false) {
   const def = tracks.find((t) => t.id === id)
   if (!def) return undefined
   const level = buildTrack(def, mirrored)
-  level.recordKey = 'track.v3.' + id + (mirrored ? '.mirror' : '')
+  level.recordKey = 'track.v4.' + id + (mirrored ? '.mirror' : '')
   return level
 }

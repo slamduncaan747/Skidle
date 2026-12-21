@@ -19,7 +19,7 @@ export class Run {
     this.ghost = []
     this.hit = new Set()
     this.lanes = new Set()
-    this.jumps = this.short = this.bonus = 0
+    this.jumps = this.short = this.bonus = this.crashes = this.scrapes = 0
     this.sample()
   }
   get time() {
@@ -72,8 +72,9 @@ export class Run {
       if (!this.hit.has(t) && Math.hypot(p.x - t.x, p.z - t.z) < t.r + 0.55) {
         this.hit.add(t)
         p.x = t.x + Math.sign(p.x - t.x || 1) * (t.r + 0.55)
-        p.speed = Math.max(3.5, p.speed * 0.65)
-        events.message = 'Tree graze'
+        p.speed = Math.max(3.5, p.speed * (t.kind === 'rock' ? 0.35 : 0.65))
+        this.crashes++
+        events.message = t.kind === 'rock' ? 'Rock strike' : 'Tree graze'
         events.graze = true
       }
     }
@@ -132,6 +133,12 @@ export class Run {
         events.boost = true
       }
     }
+    // Riding into the side wall scrubs speed. Count each new contact.
+    if (p.scraping && !this.scraping) {
+      this.scrapes++
+      events.message ||= 'Wall scrape'
+    }
+    this.scraping = p.scraping
     if (c.laneAt && p.grounded) {
       const here = c.laneAt(p.x, d).lane
       const offMain = Math.abs(p.x - c.center(d)) > c.halfAt(c.lanes[0], d)

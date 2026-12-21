@@ -169,6 +169,7 @@ export function stepSkier(skier, keys, terrain, dt, params = powderSurf) {
     ? terrain.limit(skier.x, -skier.z)
     : Math.max(middle - half, Math.min(middle + half, skier.x))
   const side = Math.sign(skier.x - bound)
+  skier.scraping = bound !== skier.x
   if (bound !== skier.x) {
     clearEdges(skier)
     skier.x = bound

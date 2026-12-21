@@ -14,15 +14,16 @@ test('five tracks with unique ids, ordered by level', () => {
   assert.deepEqual(tracks.map((t) => t.level), [1, 2, 3, 4, 5])
 })
 
-test('harder tracks have narrower lanes and smaller gates', () => {
+test('races, not slaloms: no gates, and harder tracks are narrower and steeper', () => {
   const stats = tracks.map((def) => {
     const level = buildTrack(def)
-    const gates = level.gates.flatMap((g) => g.rings.filter((r) => r.lane === 'main').map((r) => r.r))
-    return { half: level.halfAt(level.lanes[0], level.length / 2), gate: gates.reduce((a, b) => a + b) / gates.length }
+    assert.equal(level.gates.length, 0, def.id + ' has gates')
+    const drop = level.getTerrainHeight(level.center(0), 0) - level.getTerrainHeight(level.center(level.length), -level.length)
+    return { half: level.halfAt(level.lanes[0], level.length / 2), pitch: drop / level.length }
   })
   for (let i = 1; i < stats.length; i++) {
     assert.ok(stats[i].half <= stats[i - 1].half, 'lane width ' + i)
-    assert.ok(stats[i].gate < stats[i - 1].gate, 'gate size ' + i)
+    assert.ok(stats[i].pitch > stats[i - 1].pitch, 'pitch ' + i)
   }
 })
 
@@ -46,22 +47,24 @@ for (const def of tracks)
       assert.deepEqual(JSON.parse(JSON.stringify(level.art)), level.art)
       assert.deepEqual(JSON.parse(JSON.stringify(def)), def)
     })
-    test(name + ': clean main line and every shortcut', () => {
+    test(name + ': a clean line exists on the main run and every shortcut', () => {
       const main = drive(level)
       assert.ok(main.done)
-      assert.equal(main.penalty, 0, 'main line penalties')
+      assert.equal(main.crashes, 0, 'main line crashes')
+      assert.equal(main.short, 0, 'main line gaps')
       for (const l of level.lanes.slice(1)) {
         const r = drive(level, { take: [l.id] })
         assert.ok(r.done, l.id + ' finishes')
-        assert.equal(r.penalty, 0, l.id + ' penalties')
+        assert.equal(r.crashes, 0, l.id + ' crashes')
         assert.ok(r.lanes.has(l.id), l.id + ' was taken')
         assert.equal(r.short, 0, l.id + ' clears its gaps')
       }
     })
-    test(name + ': a straight tuck misses gates', () => {
+    test(name + ': pointing it straight down is slow and messy', () => {
       const r = new Run(level)
       for (let i = 0; i < 9000 && !r.done; i++) r.advance({ tuck: true })
-      assert.ok(r.penalty >= 12)
+      assert.ok(r.crashes + r.scrapes + r.short >= 5)
+      assert.ok(r.total > drive(level).total + 5)
     })
   }
 
@@ -99,19 +102,22 @@ test('riders stay inside the lanes and cannot cross ridges', () => {
 })
 
 test('track authoring errors are caught', () => {
-  const bad = { ...tracks[0], gates: [...tracks[0].gates, [300, 0, 'nope']] }
+  const bad = { ...tracks[0], trees: [...tracks[0].trees, [300, 0, 'nope']] }
   assert.throws(() => buildTrack(bad), /unknown lane/)
-  const orphan = { ...tracks[0], gates: tracks[0].gates.filter(([, , lane]) => lane !== 'fox') }
-  assert.throws(() => buildTrack(orphan), /no gate on lane fox/)
+  const stray = { ...tracks[0], lanes: [...tracks[0].lanes, { id: 'stray', path: [[400, 80], [600, 80]] }] }
+  assert.throws(() => buildTrack(stray), /outside the other lanes/)
 })
 
-test('bonus gates take a second off, air bonuses only count in the air', () => {
+test('a boulder stops you harder than a tree', () => {
   const level = buildTrack(tracks[0])
-  assert.ok(level.bonus.some((b) => b.air))
-  const plain = drive(level),
-    hunting = drive(level, { bonus: true })
-  assert.ok(hunting.bonus > plain.bonus)
-  assert.ok(Math.abs(hunting.total - (hunting.time + hunting.penalty - hunting.bonus)) < 1e-9)
+  const hit = (kind) => {
+    const r = new Run({ ...level, trees: [{ z: -40, x: level.center(40), r: 1, kind }] })
+    Object.assign(r.player, { z: -38, x: level.center(40), speed: 25, heading: 0, velAngle: 0 })
+    for (let i = 0; i < 10; i++) r.advance({})
+    assert.equal(r.crashes, 1, kind)
+    return r.player.speed
+  }
+  assert.ok(hit('rock') < hit('tree') - 6)
 })
 
 test('tucking through moguls is slower than standing up', () => {
