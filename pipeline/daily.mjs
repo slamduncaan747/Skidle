@@ -21,9 +21,9 @@ import { caption } from './lib/caption.mjs'
 import { folderBucket, publishPackage, supabaseBucket } from './lib/storage.mjs'
 import { publishReel } from './lib/instagram.mjs'
 import { renderMap, renderReel } from './render.mjs'
+// Synthetic players (pipeline/lib/rehearsal.mjs) use the 5e000000- id prefix.
+import { SYNTHETIC_ID } from './lib/rehearsal.mjs'
 
-// Synthetic players from pipeline/simulate.mjs use this id prefix.
-const SYNTHETIC_ID = /^5e000000-/
 
 export async function runDaily(opts) {
   const log = opts.log || console.log

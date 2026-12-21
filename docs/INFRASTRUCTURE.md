@@ -13,9 +13,24 @@ Everything around the game: recording runs, the leaderboard API, player data and
 
  GitHub Actions, daily 12:20 UTC
  pipeline/daily.mjs: load yesterday's runs ▶ replay and re-verify ▶ stats + caption
-   ▶ render reel.mp4 (every best run at once) + lines.png ▶ reels bucket ▶ studio.html
+   ▶ render reel.mp4 (every best run at once) + lines.png ▶ reels bucket ▶ admin page
    ▶ optionally post to Instagram
+
+ admin.html (Videos and Players tabs), in your browser
+ GET api/admin (needs ADMIN_TOKEN) ▶ same replay, stats and caption ▶ preview the reel
+   ▶ export reel.mp4, cover.jpg and lines.png right in the browser
 ```
+
+## The admin page
+
+`/admin.html` is where you run all of this by hand. Main's tabs (Today, Daily boards, Bot lab, RL policies, Training, Arena) cover the game and its bots; these two cover the infrastructure:
+
+- **Videos.** Pick a date and load it: real players from the API, or a rehearsal where synthetic bots ski that day right in the page. You get the day's numbers, the leaderboard and an editable caption with a copy button. **Preview** plays the reel live. **Export MP4** renders it frame by frame in the browser into a 1080×1920 H.264 file, plus `cover.jpg`. Expect a few minutes, and keep the tab in front while it runs. **Draw map** makes `lines.png`. "Skiers in the video" caps the swarm at the fastest N if a day gets very busy. Further down are the packages the daily GitHub Action published, with downloads and captions, and how to start that Action by hand. `#videos?frames=90` exports only the first 90 frames, as a quick test.
+- **Players.** Leaderboard for any date, then the tracking views: days (players, new players, runs, best and median time, % with no crashes, touch share, countries), the funnel, retention and where new players come from. These are the same numbers as the SQL views below.
+
+Player data needs a key: set `ADMIN_TOKEN` on Vercel (any long random string), then type it into the admin key box once. It is kept in that browser's local storage and sent as `x-admin-key`. Without `ADMIN_TOKEN`, `/api/admin` refuses everyone. Under `npm run dev` no key is needed: that server only listens on your own machine.
+
+Video export uses WebCodecs, which recent Chrome, Edge and Safari have (Firefox works for everything but export). It only runs on `https://` or `localhost`. The video is the same scene the GitHub Action renders. The Action's copy goes through ffmpeg and is a few MB larger.
 
 ## Why runs are stored as inputs
 
@@ -59,7 +74,7 @@ Aliases such as "Swift Marmot" are derived from the player id, so leaderboards a
 Run these in the Supabase SQL editor:
 
 ```sql
-select * from daily_summary order by day desc;   -- track, players, new players, median, clean %
+select * from daily_summary order by day desc;   -- track, players, new players, median, % with no crashes
 select * from daily_lines order by day desc;     -- % of players whose best run took each shortcut
 select * from daily_funnel order by day desc;    -- visitors, starters, abandons, sharers
 select * from retention order by cohort_day;     -- D1 / D7 / D30 return rates
@@ -88,7 +103,7 @@ Rendering steps headless Chromium frame by frame (WebGL on the CPU) and pipes fr
 
 Videos made from synthetic players carry a red "do not post" banner, and posting them is refused.
 
-Instagram's licensed music can't be added through the API. Posting by hand from the studio page lets you pick a trending track, which usually helps reach. Automatic posting is there for days you don't want to.
+Instagram's licensed music can't be added through the API. Posting by hand (download from the Videos tab and post from the Instagram app) lets you pick a trending track, which usually helps reach. Automatic posting is there for days you don't want to.
 
 ## Run it locally
 
@@ -98,25 +113,25 @@ node pipeline/simulate.mjs --date 2026-12-20 --players 300   # rehearsal players
 node pipeline/daily.mjs --day 1 --data .data --upload        # render into out/
 ```
 
-Then open `localhost:8000/studio.html`. `--frames 150` renders a five-second preview. `--no-video` skips rendering. Rendering needs ffmpeg and Playwright (`npm install playwright && npx playwright install chromium`).
+Then open `localhost:8000/admin.html#videos`, or skip the pipeline commands and load the day (or a rehearsal) there. `--frames 150` renders a five-second preview. `--no-video` skips rendering. Rendering needs ffmpeg and Playwright (`npm install playwright && npx playwright install chromium`).
 
 ## Production setup
 
 Already provisioned:
 
-- **Supabase** project `Skidle` (`https://hzzzwefftulmcxcuoxpr.supabase.co`) with both migrations applied. Schema changes go in a new migration file.
+- **Supabase** project `Skidle` (`https://hzzzwefftulmcxcuoxpr.supabase.co`) with every migration applied. Schema changes go in a new migration file.
 - **Vercel** project `skidle`, linked to this repository. Pushes deploy: `main` to production, other branches to previews. `SUPABASE_URL` is set.
 
-Still to do by hand: copy a secret key from Supabase and add it to Vercel and GitHub (steps 1–3), then step 4 if you want automatic posting. Until `SUPABASE_SECRET_KEY` is set on Vercel, `/api/runs` and `/api/leaderboard` answer 500 and the game keeps finished runs in its local outbox to retry.
+Still to do by hand: copy a secret key from Supabase and add it to Vercel and GitHub (steps 1–3), set `ADMIN_TOKEN` on Vercel (step 2), then step 4 if you want automatic posting. Until `SUPABASE_SECRET_KEY` is set on Vercel, `/api/runs` and `/api/leaderboard` answer 500 and the game keeps finished runs in its local outbox to retry.
 
 From scratch:
 
 1. **Supabase.** Create a project and apply `supabase/migrations/` (SQL editor or `supabase db push`). This makes the tables, views, functions and a public `reels` bucket. Copy the project URL and a secret key (Settings → API Keys → "Publishable and secret API keys", the `sb_secret_...` one; the legacy `service_role` key also works but Supabase retires legacy keys at the end of 2026). Keep the secret key server-side only. The code sends `sb_` keys on the `apikey` header alone, as Supabase requires.
-2. **Vercel.** Import the repository with no build command. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as environment variables. The game, `studio.html` and `/api/*` deploy together.
+2. **Vercel.** Import the repository with no build command. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as environment variables, and `ADMIN_TOKEN` (a long random string you make up, for example from a password manager) to open player data in the admin page. Mark the last two Sensitive. The game, `admin.html` and `/api/*` deploy together. After changing variables, redeploy.
 3. **GitHub Actions.** Add `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as repository secrets. `Daily reel` runs at 12:20 UTC, after the day has ended in every timezone, and can also be run by hand for any day.
 4. **Instagram (optional).** With a professional account linked to a Meta app that has `instagram_content_publish`, add `IG_USER_ID` and `IG_ACCESS_TOKEN` secrets. Run the workflow with "Post the reel", or set the repository variable `AUTO_POST=true` to post every day. Long-lived tokens expire after 60 days unless refreshed.
 
-The studio page is public but unlisted (`noindex`). Turn on Vercel deployment protection if it should be private.
+The admin page itself is public but unlisted (`noindex`). Its player data is behind `ADMIN_TOKEN`; everything else on it is the same code the game ships. Turn on Vercel deployment protection if the page itself should be private. `studio.html` now just redirects to the Videos tab.
 
 ## Hardening still to do
 

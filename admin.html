@@ -5,12 +5,15 @@
   <meta name="robots" content="noindex,nofollow" />
   <title>Skiddle • Admin</title>
   <link rel="stylesheet" href="src/admin/admin.css" />
+  <link rel="stylesheet" href="src/admin/studio.css" />
   <!--
-    Admin console: the daily schedule, simulated boards, a bot lab, RL policies
-    (evaluate, race, training curves, training commands), the arena and this
-    browser's settings. Nothing here changes the game for players: it runs in
-    your browser and saves only to your browser. Serve the repo root
-    (python3 -m http.server 8000) and open /admin.html.
+    Admin console: the daily schedule, the daily videos (load a day, preview,
+    export the reel and line map), player data, simulated boards, a bot lab, RL
+    policies (evaluate, race, training curves, training commands), the arena and
+    this browser's settings. Nothing here changes the game for players. Player
+    data needs the API: use the deployed site with its admin key, or run
+    npm run dev and open localhost:8000/admin.html. A static server
+    (python3 -m http.server 8000) runs everything else.
   -->
   <header>
     <h1>Skiddle <span>Admin</span></h1>

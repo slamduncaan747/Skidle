@@ -4,7 +4,7 @@
 import { dailyCourse, dateKeyForPuzzle } from '../../src/daily/Daily.mjs'
 import { playerAlias } from '../../src/daily/Alias.mjs'
 import { replayRun, simFingerprint } from '../../src/race/Replay.mjs'
-import { bestPerPlayer } from '../../server/stores/file.mjs'
+import { bestPerPlayer } from '../../server/stores/memory.mjs'
 
 const COUNTED = new Set(['verified', 'drift'])
 
@@ -23,7 +23,18 @@ function tally(values) {
 
 const pct = (n, d) => (d ? Math.round((1000 * n) / d) / 10 : 0)
 
-export function analyzeDay({ day, runs, players = [], mode = 'daily' }) {
+export function analyzeDay(input) {
+  const steps = analyzeDaySteps(input)
+  let step = steps.next()
+  while (!step.done) step = steps.next()
+  return step.value
+}
+
+// The same, one replayed run per step, so a browser can spread the work out:
+// call next() until done; the final value is { course, stats, cast }. Each
+// step's value is [runs replayed, runs to replay]. totalRuns: when only the
+// counted runs were fetched, how many runs the day had in all.
+export function* analyzeDaySteps({ day, runs, players = [], mode = 'daily', totalRuns }) {
   const dateKey = dateKeyForPuzzle(day)
   const course = dailyCourse(dateKey)
   const fingerprint = simFingerprint()
@@ -38,8 +49,9 @@ export function analyzeDay({ day, runs, players = [], mode = 'daily' }) {
   // Replay counted runs; keep the ones that still reproduce their result.
   const counted = []
   let diverged = 0
-  for (const r of runs) {
-    if (!COUNTED.has(r.status)) continue
+  const toReplay = runs.filter((r) => COUNTED.has(r.status))
+  for (const r of toReplay) {
+    yield [counted.length + diverged, toReplay.length]
     const replay = replayRun(course, r.inputs)
     if (
       !replay.done ||
@@ -120,7 +132,7 @@ export function analyzeDay({ day, runs, players = [], mode = 'daily' }) {
     track: { id: course.def.id, name: course.name, mirrored: course.mirrored, tagline: course.tagline },
     fingerprint,
     players: best.length,
-    runs: runs.length,
+    runs: totalRuns ?? runs.length,
     countedRuns: counted.length,
     attemptsPerPlayer: best.length ? Math.round((counted.length / best.length) * 10) / 10 : 0,
     newPlayers: dayPlayers.filter((p) => p.first_day === day).length,
@@ -129,9 +141,9 @@ export function analyzeDay({ day, runs, players = [], mode = 'daily' }) {
     medianMs: quantile(times, 0.5),
     p90Ms: quantile(times, 0.9),
     histogram: { fromMs: times.length ? Math.floor(times[0] / 2000) * 2000 : 0, binMs: 2000, counts: histogram },
-    // Clean: no missed gates on gated tracks; no tree or rock hits on races.
+    // Clean: no missed gate and no tree or rock hit.
     cleanPct: pct(
-      best.filter((r) => (course.gates.length ? r.penalty === 0 : r.hits.length === 0)).length,
+      best.filter((r) => r.penalty === 0 && r.hits.length === 0).length,
       best.length,
     ),
     allPumpsPct: course.rollers.length

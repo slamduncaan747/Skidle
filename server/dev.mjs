@@ -9,6 +9,10 @@ import runs from '../api/runs.mjs'
 import leaderboard from '../api/leaderboard.mjs'
 import events from '../api/events.mjs'
 import reels from '../api/reels.mjs'
+import admin from '../api/admin.mjs'
+
+// The admin page's data needs no key on this machine.
+process.env.SKIDDLE_LOCAL ??= '1'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const api = {
@@ -16,6 +20,7 @@ const api = {
   '/api/leaderboard': leaderboard,
   '/api/events': events,
   '/api/reels': reels,
+  '/api/admin': admin,
 }
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -27,6 +32,7 @@ const types = {
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.mp4': 'video/mp4',
+  '.pt': 'application/octet-stream',
   '.txt': 'text/plain; charset=utf-8',
 }
 

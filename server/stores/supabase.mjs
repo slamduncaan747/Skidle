@@ -66,6 +66,16 @@ export function supabaseStore({ url, key, fetch: doFetch = globalThis.fetch }) {
     async insertEvents(rows) {
       await call('POST', '/events', rows, { prefer: 'return=minimal' })
     },
+    // The analytics views (supabase/migrations), newest first.
+    async overview() {
+      const [summary, funnel, retention, acquisition] = await Promise.all([
+        call('GET', '/daily_summary?select=*&order=day.desc&limit=90'),
+        call('GET', '/daily_funnel?select=*&order=day.desc&limit=90'),
+        call('GET', '/retention?select=*&order=cohort_day.desc&limit=90'),
+        call('GET', '/acquisition?select=*&order=day.desc,new_players.desc&limit=500'),
+      ])
+      return { summary, funnel, retention, acquisition }
+    },
   }
 }
 

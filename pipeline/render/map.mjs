@@ -22,12 +22,13 @@ function draw(cfg) {
   const course = dailyCourse(cfg.dateKey)
   const cast = cfg.cast || []
   const canvas = document.getElementById('map')
-  canvas.width = W * devicePixelRatio
-  canvas.height = H * devicePixelRatio
+  const ratio = cfg.pixelRatio || devicePixelRatio
+  canvas.width = W * ratio
+  canvas.height = H * ratio
   canvas.style.width = W + 'px'
   canvas.style.height = H + 'px'
   const ctx = canvas.getContext('2d')
-  ctx.scale(devicePixelRatio, devicePixelRatio)
+  ctx.scale(ratio, ratio)
   ctx.fillStyle = '#eaf6ff'
   ctx.fillRect(0, 0, W, H)
 

@@ -24,7 +24,7 @@ function send(res, status, data, cache) {
   res.setHeader('content-type', 'application/json; charset=utf-8')
   res.setHeader('access-control-allow-origin', process.env.ALLOWED_ORIGIN || '*')
   res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS')
-  res.setHeader('access-control-allow-headers', 'content-type')
+  res.setHeader('access-control-allow-headers', 'content-type, x-admin-key')
   res.setHeader('cache-control', cache || 'no-store')
   res.end(data === undefined ? '' : JSON.stringify(data))
 }
@@ -43,6 +43,7 @@ export function route(method, handler, { cache, needsStore = true } = {}) {
       const ctx = {
         country: req.headers['x-vercel-ip-country'] || null,
         now: Date.now(),
+        headers: req.headers,
       }
       const result = await handler(store, input, ctx)
       send(res, 200, result, typeof cache === 'function' ? cache(input) : cache)

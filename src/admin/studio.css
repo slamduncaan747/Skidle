@@ -1,0 +1,113 @@
+/* Videos and Players tabs (Studio.mjs). */
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.grid2 > .card {
+  margin: 0;
+}
+h4 {
+  margin: 12px 0 6px;
+}
+.note {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff4e5;
+  color: #7a4a00;
+}
+textarea.caption {
+  width: 100%;
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+}
+.reel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-start;
+}
+.reel-frame {
+  position: relative;
+  width: 270px;
+  height: 480px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #ccedff;
+  flex: none;
+}
+.reel-frame iframe {
+  width: 540px;
+  height: 960px;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  transform: scale(0.5);
+  transform-origin: 0 0;
+}
+/* Until a preview or export loads the reel page into it. */
+.reel-frame iframe:not([src]) {
+  visibility: hidden;
+}
+.reel-frame:has(iframe:not([src]))::after {
+  content: 'Press ▶ Preview';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #35607f;
+  font-weight: 600;
+}
+.reel-side {
+  flex: 1;
+  min-width: 260px;
+}
+.reel-side video {
+  width: 270px;
+  max-width: 100%;
+  border-radius: 14px;
+  background: #102d48;
+  display: block;
+  margin: 8px 0;
+}
+iframe.offscreen {
+  position: fixed;
+  left: -12000px;
+  top: 0;
+  width: 1080px;
+  height: 1350px;
+  aspect-ratio: auto;
+}
+img.map {
+  display: block;
+  width: 100%;
+  max-width: 540px;
+  border-radius: 10px;
+  margin-top: 10px;
+}
+.pkg {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.pkg h4 {
+  margin: 0;
+}
+.pkg .media {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 10px 0;
+}
+.pkg video,
+.pkg img {
+  width: 240px;
+  border-radius: 10px;
+  background: #102d48;
+}
+.pkg pre {
+  white-space: pre-wrap;
+}
+.keybar .row {
+  margin-bottom: 4px;
+}

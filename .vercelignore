@@ -1,7 +1,12 @@
 .data
 out
 tests
-pipeline
+# The pipeline's Node-only scripts. pipeline/lib and pipeline/render deploy:
+# the admin page's Videos tab runs them in the browser.
+pipeline/*.mjs
+pipeline/lib/browser.mjs
+pipeline/lib/instagram.mjs
+pipeline/lib/storage.mjs
 supabase
 build.py
 Skiddle.html

@@ -31,7 +31,8 @@ function init(cfg) {
     antialias: true,
     preserveDrawingBuffer: true,
   })
-  renderer.setPixelRatio(devicePixelRatio)
+  // The admin page asks for 2, so a 540×960 frame renders at 1080×1920.
+  renderer.setPixelRatio(cfg.pixelRatio || devicePixelRatio)
   renderer.setSize(innerWidth, innerHeight, false)
   // The track's own look: sky, light and fog. The reel camera sits higher
   // and further back than the game's, so the fog starts a little later.
