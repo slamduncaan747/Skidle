@@ -3,6 +3,7 @@
 // the same against Supabase or a local folder.
 import {
   dailyCourse,
+  DAILY_TIERS,
   dateKeyForPuzzle,
   puzzleNumber,
   isDateKey,
@@ -28,13 +29,16 @@ const utcDateKey = (ms) => new Date(ms).toISOString().slice(0, 10)
 
 // Building a track takes a few milliseconds; warm functions reuse it.
 const courses = new Map()
-function courseFor(dateKey) {
-  if (!courses.has(dateKey)) {
-    if (courses.size > 8) courses.clear()
-    courses.set(dateKey, dailyCourse(dateKey))
+function courseFor(dateKey, tier) {
+  const k = dateKey + '#' + tier
+  if (!courses.has(k)) {
+    if (courses.size > 24) courses.clear()
+    courses.set(k, dailyCourse(dateKey, tier))
   }
-  return courses.get(dateKey)
+  return courses.get(k)
 }
+// Runs from before the three-tier days said 'daily'; they raced one track.
+const tierOf = (mode) => (mode === 'daily' ? 'medium' : mode)
 
 // Local calendar dates run from UTC-12 to UTC+14. Allow two extra days behind
 // so runs queued offline still land on their own day.
@@ -49,18 +53,18 @@ export function acceptsDate(dateKey, now = Date.now()) {
 export async function submitRun(store, body, ctx = {}) {
   const now = ctx.now ?? Date.now()
   if (!body || typeof body !== 'object') throw new HttpError(400, 'Expected a JSON body')
-  const { playerId, dateKey, mode, inputs, claim } = body
+  const { playerId, dateKey, inputs, claim } = body
+  const mode = tierOf(body.mode)
   if (!UUID.test(playerId || '')) throw new HttpError(400, 'Bad playerId')
-  // Only the daily track is ranked. Practice routes (#full, #sprint, #comet,
-  // #track/...) never submit.
-  if (mode !== 'daily') throw new HttpError(400, 'Bad mode')
+  // Only the day's three tracks are ranked, one board per tier.
+  if (!DAILY_TIERS.includes(mode)) throw new HttpError(400, 'Bad mode')
   if (!acceptsDate(dateKey, now)) throw new HttpError(400, 'Date is not open for runs')
   if (typeof inputs !== 'string' || inputs.length > 60000)
     throw new HttpError(400, 'Bad inputs')
   if (!claim || !Number.isInteger(claim.frames) || !Number.isInteger(claim.penalty))
     throw new HttpError(400, 'Bad claim')
   if (claim.bonus != null && !Number.isInteger(claim.bonus)) throw new HttpError(400, 'Bad claim')
-  const course = courseFor(dateKey)
+  const course = courseFor(dateKey, mode)
   if (body.course && body.course !== course.courseId) throw new HttpError(400, 'Wrong course')
 
   const check = verifyRun(course, inputs, claim)
@@ -127,7 +131,8 @@ export async function leaderboard(store, query = {}, ctx = {}) {
   const now = ctx.now ?? Date.now()
   const day = query.day ? Number(query.day) : puzzleNumber(utcDateKey(now))
   if (!Number.isInteger(day)) throw new HttpError(400, 'Bad day')
-  const mode = 'daily'
+  const mode = tierOf(query.mode || query.tier || 'medium')
+  if (!DAILY_TIERS.includes(mode)) throw new HttpError(400, 'Bad tier')
   const limit = Math.max(1, Math.min(100, Number(query.limit) || 10))
   const top = await store.leaderboard(day, mode, limit)
   const result = {

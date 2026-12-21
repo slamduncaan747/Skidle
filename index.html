@@ -2,27 +2,32 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
-  <title>Skiddle • Powder Surf</title>
+  <title>Skiddle · the daily ski race</title>
+  <meta name="description" content="Three new ski tracks every day: easy, medium and hard. Find the fastest line and race everyone on the same course." />
+  <meta name="theme-color" content="#102d48" />
   <link rel="stylesheet" href="style.css" />
   <canvas id="sky"></canvas
   ><canvas id="game"></canvas>
   <main id="menu">
     <header>
-      <div class="label">
-        <svg viewBox="0 0 48 22" width="41" fill="none" stroke="currentColor" stroke-width="3">
-          <path d="M1 20L15 3L22 12L30 2L46 20M13 20L21 11M26 19L32 12L39 20" />
-        </svg>
-        POWDER SURF
-      </div>
+      <div class="label">DAILY SKI RACE</div>
       <h1>SKIDDLE<span>.</span></h1>
+      <div class="label" id="day"></div>
     </header>
     <section>
-      <button id="daily" aria-pressed="false"><b id="dailyName">Today</b><small id="dailyInfo"></small></button>
-      <div id="routes" class="tracks"></div>
+      <div id="tiers"></div>
       <div id="locker" hidden></div>
-      <div id="launch"><button id="rider" aria-pressed="false">Skier</button><button id="rivals" aria-pressed="false" title="Race against today's skiers and the AI"><small>Rivals</small><b>Solo</b></button><button class="go" id="start">Race <b>→</b></button></div>
-      <div id="best"></div>
+      <p id="about"></p>
+      <div id="launch">
+        <button id="rider" aria-pressed="false">Skier</button
+        ><button class="go" id="start">Race <b>→</b></button>
+      </div>
     </section>
+    <footer id="help">
+      <span>A / D turn · W tuck · S brake · Space hop · R retry</span>
+      <span id="next"></span>
+      <a href="ai.html">How the AI skier learned</a>
+    </footer>
   </main>
   <div id="hud" hidden>
     <div id="clock">
@@ -45,29 +50,22 @@
       </div>
     </div>
   </div>
-  <footer id="help">
-    A / D &nbsp; Turn &nbsp; · &nbsp; W &nbsp; Tuck &nbsp; · &nbsp; S &nbsp; Brake &nbsp; · &nbsp; Space
-    &nbsp; Hop &nbsp; · &nbsp; R &nbsp; Retry
-  </footer>
   <aside hidden id="overlay">
     <article>
       <div class="label" id="status"></div>
       <h2 id="result"></h2>
       <p id="details"></p>
       <p id="standing" hidden></p>
-      <button class="go" id="resume">Resume</button><button id="retry">Restart</button
-      ><button id="home">Courses</button><button id="share" hidden>Share</button>
+      <button class="go" id="resume">Resume</button
+      ><button class="go" id="next-tier" hidden></button>
+      <div class="row">
+        <button id="retry">Retry</button><button id="share" hidden>Share</button
+        ><button id="home">Menu</button>
+      </div>
     </article>
   </aside>
   <button id="sound" aria-label="Sound" aria-pressed="true">
-    <svg
-      viewBox="0 0 24 24"
-      width="22"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-    >
+    <svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
       <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor" />
       <path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14" />
       <path id="muted" d="M16 9l6 6m0-6-6 6" />
