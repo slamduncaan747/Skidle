@@ -1,6 +1,6 @@
 import { FollowCamera, racePitch } from './FollowCamera.mjs'
 import { buildLevel } from '../gfx/Level.mjs'
-import { paintSky } from '../gfx/Sky.mjs'
+import { createSkyDome } from '../gfx/Sky.mjs'
 import { createRider } from './Rider.mjs'
 import { createSnow } from './Snow.mjs'
 import { createWeather } from './Weather.mjs'
@@ -13,6 +13,7 @@ export function world(course, loadout) {
     alpha: true,
     antialias: true,
   })
+  const dome = createSkyDome(scene, renderer)
   const level = buildLevel(scene, course, course.art),
     theme = level.theme,
     cull = level.cull
@@ -44,10 +45,10 @@ export function world(course, loadout) {
     slow = 0,
     range
   function resize() {
-    paintSky(document.querySelector('#sky'), theme.sky)
     camera.aspect = innerWidth / innerHeight
     camera.fov = camera.aspect < 0.9 ? 70 : 58
     camera.updateProjectionMatrix()
+    dome.paint(theme.sky, camera.fov, racePitch)
     ratio = Math.min(
       devicePixelRatio,
       2.5,
@@ -131,6 +132,7 @@ export function world(course, loadout) {
       camera.rotation.set(racePitch, 0, 0, 'XYZ')
     }
     cull(-p.z, range)
+    dome.follow(camera)
     weather.update(camera, dt)
     for (const hook of hooks) hook({ camera, run, alpha, intro, dt, pose })
     renderer.render(scene, camera)

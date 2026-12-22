@@ -7,7 +7,7 @@
   <script src="../vendor/three.min.js"></script>
   <script type="module">
     // Renders one frame of a course at a given distance for visual review.
-    // Usage: shots.html?course=comet|sunridge|sprint|<track id>&d=metres&x=offset&intro=1&lane=<id>
+    // Usage: shots.html?course=comet|sunridge|sprint|<track id>&d=metres&x=offset&intro=1&lane=<id>&orbit=seconds
     import { cometPass } from '../src/levels/Comet.mjs'
     import { sunridge } from '../src/levels/Sunridge.mjs'
     import { trackById } from '../src/tracks/Daily.mjs'
@@ -33,7 +33,7 @@
     const view = world(course)
     window.buildMs = performance.now() - t0
     view.follow.reset(p)
-    view.draw(run, 0, q.get('intro') === '1')
+    view.draw(run, 0, q.get('intro') === '1', { orbit: +(q.get('orbit') || 0) })
     document.title = 'ready'
   </script>
 </html>

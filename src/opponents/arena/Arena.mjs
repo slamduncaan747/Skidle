@@ -2,7 +2,8 @@
 // bots and RL policies race. Uses the game's own physics, level renderer,
 // rider rig and snow, without changing any game file.
 import { buildLevel } from '../../gfx/Level.mjs'
-import { paintSky } from '../../gfx/Sky.mjs'
+import { createSkyDome } from '../../gfx/Sky.mjs'
+import { racePitch } from '../../view/FollowCamera.mjs'
 import { createRider } from '../../view/Rider.mjs'
 import { createSnow } from '../../view/Snow.mjs'
 import { input } from '../../player/Input.mjs'
@@ -45,6 +46,7 @@ let fieldSeed = arenaOptions.seed
 const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(58, 1, 0.12, 360)
 const renderer = new THREE.WebGLRenderer({ canvas: byId('game'), alpha: true, antialias: true })
+const dome = createSkyDome(scene, renderer)
 const level = buildLevel(scene, arenaCourse, arenaCourse.art)
 const { fog, light } = level.theme
 scene.fog = new THREE.Fog(fog.color, fog.near, Math.max(fog.far, 200))
@@ -53,9 +55,10 @@ sun.position.set(...light.sun.position)
 scene.add(sun, new THREE.HemisphereLight(light.sky.color, light.sky.ground, light.sky.intensity))
 const broadcast = createBroadcast(camera, arenaCourse)
 function resizeArena() {
-  paintSky(byId('sky'), level.theme.sky)
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
+  // The broadcast changes fov per shot; paint for the game's own framing.
+  dome.paint(level.theme.sky, camera.aspect < 0.9 ? 70 : 58, racePitch)
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.setSize(innerWidth, innerHeight, false)
 }
@@ -383,6 +386,7 @@ function frame(now) {
     v.shadow.rotateZ(-0.68)
   })
   level.cull(near, 260)
+  dome.follow(camera)
   renderer.render(scene, camera)
   drawTags()
   drawUi(dt)
